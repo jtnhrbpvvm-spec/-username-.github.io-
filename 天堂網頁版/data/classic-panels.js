@@ -99,17 +99,79 @@ function showItemDetails(item,detail,entry,bringToFront=true,origin){
   detail.append(uiElement('p','','雙擊／連點兩下使用'),uiElement('small','',item.allowed.join('／')+' · 重量 '+ItemProperties.weight(item)));
   if(item.bookSkill)detail.append(uiElement('p','','學習等級 '+item.minLevel+' · 使用時消耗 1 本'));
  }
+ const kind=!entry.slot&&window.ItemEffects?.upgradeKind(entry.key);
+ if(kind){
+  const goal=uiElement('input');goal.type='number';goal.step='1';goal.required=true;goal.setAttribute('aria-label','停止強化階級');
+  goal.value=String(defaultEnchantGoal(entry,kind));goal.style.width='5em';
+  const label=uiElement('label','','停止階級 ');label.append(goal);
+  const batch=uiElement('button','classic-use','批次強化');batch.type='button';
+  batch.onclick=()=>{if(goal.reportValidity())beginBagEnchant(entry,true,goal.valueAsNumber);};
+  detail.append(label,batch);
+ }
  const soul=window.TdjSystems?.enchant.soulLabel(entry);
  if(soul)detail.append(uiElement('p','classic-weapon-soul','BOSS 附魔：'+soul));
- const b=uiElement('button','classic-use',entry.slot?'卸下':slotForItem(item)?'穿戴':'使用');b.onclick=()=>OwnedInventory.use(entry.uid);detail.append(b);const quick=uiElement('button','classic-use','放入快捷欄');quick.onclick=()=>QuickSlots.pick({kind:'item',key:entry.key});detail.append(quick);if(['weapon','armor'].includes(item.kind)){const unlocked=OwnedInventory.hasCollection(entry.key),collect=uiElement('button','classic-use',unlocked?'已加入圖鑑':'加入圖鑑');collect.type='button';collect.disabled=unlocked||!!entry.slot;collect.onclick=()=>{if(OwnedInventory.collect(entry.uid)){window.BagDetails?.hide();detail.replaceChildren(uiElement('p','',item.name+' 已開圖。'));}};detail.append(uiElement('small','',unlocked?'圖鑑已開啟，收藏永久保留。':entry.slot?'請先卸下裝備，再加入圖鑑。':'消耗 1 件未穿戴道具，永久開啟對應圖鑑。'),collect);}window.BagDetails?.show(detail,entry,bringToFront,origin)}
+ const b=uiElement('button','classic-use',entry.slot?'卸下':slotForItem(item)?'穿戴':'使用');b.onclick=()=>kind?beginBagEnchant(entry):OwnedInventory.use(entry.uid);detail.append(b);const quick=uiElement('button','classic-use','放入快捷欄');quick.onclick=()=>QuickSlots.pick({kind:'item',key:entry.key});detail.append(quick);if(['weapon','armor'].includes(item.kind)){const unlocked=OwnedInventory.hasCollection(entry.key),collect=uiElement('button','classic-use',unlocked?'已加入圖鑑':'加入圖鑑');collect.type='button';collect.disabled=unlocked||!!entry.slot;collect.onclick=()=>{if(OwnedInventory.collect(entry.uid)){window.BagDetails?.hide();detail.replaceChildren(uiElement('p','',item.name+' 已開圖。'));}};detail.append(uiElement('small','',unlocked?'圖鑑已開啟，收藏永久保留。':entry.slot?'請先卸下裝備，再加入圖鑑。':'消耗 1 件未穿戴道具，永久開啟對應圖鑑。'),collect);}window.BagDetails?.show(detail,entry,bringToFront,origin)}
 let lastInventoryTap=null,suppressInventoryDblClickUntil=-Infinity;
+let bagEnchant=null;
+function activeBagEnchant(){
+ if(bagEnchant&&(bagEnchant.owner!==window.activeCharacterId||!OwnedInventory.items.some(e=>e.uid===bagEnchant.scroll.uid&&!e.slot)))bagEnchant=null;
+ return bagEnchant;
+}
+function refreshBagEnchant(){
+ if(window.FloatingWindows)FloatingWindows.refreshInventory();
+ else panel('bag');
+}
+function defaultEnchantGoal(entry,kind){
+ if(entry.bless===2||entry.key==='etcitem:240074'||entry.key==='etcitem:240087')return -1;
+ return kind==='attribute'?5:kind==='meisterEarring'?8:6;
+}
+function beginBagEnchant(entry,batch=false,goal){
+ const kind=window.ItemEffects?.upgradeKind(entry.key);
+ if(!kind||entry.slot)return OwnedInventory.use(entry.uid);
+ if(window.gameFlowState!=='playing'||CharacterActions.dead||InventoryTools.selecting)return false;
+ if(!OwnedInventory.items.some(target=>!ItemEffects.upgradeError(entry,target))){toast('背包沒有可用這張卷軸強化的裝備。');return false;}
+ bagEnchant={owner:window.activeCharacterId,scroll:entry,kind,batch,goal:goal??defaultEnchantGoal(entry,kind),selected:new Set()};
+ lastInventoryTap=null;
+ catalogKind='all';catalogQuery='';catalogPage=0;
+ window.BagDetails?.hide();
+ refreshBagEnchant();
+ return true;
+}
+function makeBagEnchantBar(mode,refresh){
+ const bar=uiElement('div','bag-enchant-bar');
+ if(!mode?.batch){bar.hidden=true;return bar;}
+ const prompt=uiElement('p','','選取裝備後確認。超過安定值強化可能使裝備消失。');
+ prompt.setAttribute('role','status');bar.append(prompt);
+ const actions=uiElement('div','bag-enchant-actions');
+ const cancel=uiElement('button','','取消');cancel.type='button';
+ cancel.onclick=()=>{bagEnchant=null;refresh();};
+ if(mode.batch){
+  const goal=uiElement('input');goal.type='number';goal.step='1';goal.required=true;goal.value=mode.goal;
+  goal.setAttribute('aria-label','停止強化階級');
+  if(mode.kind==='attribute'||mode.kind==='meisterEarring'){goal.min='1';goal.max=mode.kind==='attribute'?'5':'8';}
+  const label=uiElement('label','','停止階級 ');label.append(goal);bar.append(label);
+  goal.oninput=()=>{mode.goal=goal.value;};
+  const submit=uiElement('button','','確認強化（'+mode.selected.size+' 件）');
+  submit.type='button';submit.disabled=!mode.selected.size;
+  submit.onclick=()=>{
+   if(!goal.reportValidity()||!Number.isSafeInteger(goal.valueAsNumber))return;
+   if(ItemEffects.batchEnchant(mode.scroll.uid,mode.selected,goal.valueAsNumber)){bagEnchant=null;refreshBagEnchant();}
+  };
+  actions.append(submit);
+  bar.updateSelection=()=>{submit.disabled=!mode.selected.size;submit.textContent='確認強化（'+mode.selected.size+' 件）';};
+ }
+ actions.append(cancel);bar.append(actions);return bar;
+}
+const bagEnchantStyle=document.createElement('style');
+bagEnchantStyle.textContent='.bag-enchant-bar{padding:8px;border:1px solid #a68d58;border-radius:5px;background:#202a2b;color:#f5e6bd;font:13px/1.4 system-ui;flex:none;box-sizing:border-box}.bag-enchant-bar[hidden]{display:none}.bag-enchant-bar p{margin:0 0 5px}.bag-enchant-bar label{display:flex;gap:6px;align-items:center;margin:0 0 5px}.bag-enchant-bar input{width:5em;padding:3px;color:#f5e6bd;background:#111a1c;border:1px solid #a68d58}.bag-enchant-actions{display:flex;gap:6px}.bag-enchant-actions button{padding:3px 8px;min-height:30px;border:1px solid #a68d58;border-radius:3px;background:#343b30;color:#f5e6bd}.bag-enchant-actions button:disabled{opacity:.5}.bag-enchant-batch .qy-bag-main{flex:1;min-height:0}.bag-enchant-active .qy-bf-tool,.bag-enchant-active .qy-bf-delete{display:none!important}.bag-enchant-mark{position:absolute;right:2px;top:1px;color:#fff1bb;background:#514327;border-radius:3px;padding:0 3px;font-size:12px;line-height:1.35;pointer-events:none}';
+document.head.append(bagEnchantStyle);
 function bindOwnedItemButton(button,entry,detail){
  window.QuickSlots?.bindSource(button,{kind:'item',key:entry.key});
  let press=null;button.onclick=()=>showItemDetails(entry.item,detail,entry,true,button.closest('.inventory-window'));
- button.ondblclick=event=>{event?.preventDefault();if(movementTime()<suppressInventoryDblClickUntil)return;lastInventoryTap=null;OwnedInventory.use(entry.uid)};
+ button.ondblclick=event=>{event?.preventDefault();if(movementTime()<suppressInventoryDblClickUntil)return;lastInventoryTap=null;beginBagEnchant(entry)};
  button.onpointerdown=e=>{if(e.pointerType==='touch'||e.pointerType==='pen')press={id:e.pointerId,x:e.clientX,y:e.clientY}};
  button.onpointercancel=()=>{press=null;lastInventoryTap=null};
- button.onpointerup=e=>{if(!press||press.id!==e.pointerId||!['touch','pen'].includes(e.pointerType))return;const moved=Math.hypot(e.clientX-press.x,e.clientY-press.y);press=null;if(moved>12){lastInventoryTap=null;return}const now=movementTime();if(lastInventoryTap?.uid===entry.uid&&now-lastInventoryTap.at<=350){e.preventDefault();lastInventoryTap=null;suppressInventoryDblClickUntil=now+500;OwnedInventory.use(entry.uid)}else lastInventoryTap={uid:entry.uid,at:now}};
+ button.onpointerup=e=>{if(!press||press.id!==e.pointerId||!['touch','pen'].includes(e.pointerType))return;const moved=Math.hypot(e.clientX-press.x,e.clientY-press.y);press=null;if(moved>12){lastInventoryTap=null;return}const now=movementTime();if(lastInventoryTap?.uid===entry.uid&&now-lastInventoryTap.at<=350){e.preventDefault();lastInventoryTap=null;suppressInventoryDblClickUntil=now+500;beginBagEnchant(entry)}else lastInventoryTap={uid:entry.uid,at:now}};
 }
 function renderEquipmentPane(){
  const pane=makeClassicWindow('裝備'),sheet=uiElement('div','equipment-sheet');const portraitRef=document.createElement('img');portraitRef.src=currentPortrait();sheet.style.setProperty('--equipment-portrait','url("'+portraitRef.src+'")');
@@ -123,13 +185,34 @@ function renderInventoryPane(){
  const pane=makeClassicWindow('背包'),filter=uiElement('div','classic-filter'),query=uiElement('input'),select=uiElement('select');query.type='search';query.placeholder='搜尋持有物品';query.value=catalogQuery;query.setAttribute('aria-label','搜尋持有物品');for(const [value,label] of [['all','全部'],['weapon','武器'],['armor','防具'],['etcitem','道具']]){const o=uiElement('option','',label);o.value=value;select.append(o)}select.value=catalogKind;
  const scroll=uiElement('div','classic-grid-scroll'),grid=uiElement('div','classic-item-grid'),detail=uiElement('div','classic-item-detail'),pager=uiElement('div','classic-pager'),prev=uiElement('button','','‹'),next=uiElement('button','','›'),count=uiElement('span');prev.setAttribute('aria-label','上一頁背包');next.setAttribute('aria-label','下一頁背包');
  const tools=InventoryTools.mount(pane,refresh);
- function refresh(){const rows=catalogMatches(),pages=Math.max(1,Math.ceil(rows.length/inventoryPageSize));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));grid.replaceChildren();const page=rows.slice(catalogPage*inventoryPageSize,catalogPage*inventoryPageSize+inventoryPageSize);for(const entry of page){const item=entry.item,b=uiElement('button','item-slot');b.type='button';b.title=(entry.enchant?(entry.enchant>0?'+':'')+entry.enchant+' ':'')+item.name+' × '+entry.count;b.setAttribute('aria-label',b.title);b.append(itemIcon(item));if(entry.count>1)b.append(uiElement('span','inventory-count',String(entry.count)));if(entry.slot)b.append(uiElement('span','equipped-mark','E'));
+ let enchantBar;
+ function refresh(){
+  const mode=activeBagEnchant();
+  pane.classList.toggle('bag-enchant-active',!!mode);
+  pane.classList.toggle('bag-enchant-batch',!!mode?.batch);
+  const nextBar=makeBagEnchantBar(mode,refreshBagEnchant);
+  if(enchantBar)enchantBar.replaceWith(nextBar);else pane.prepend(nextBar);
+  enchantBar=nextBar;
+  const rows=catalogMatches(),pages=Math.max(1,Math.ceil(rows.length/inventoryPageSize));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));grid.replaceChildren();const page=rows.slice(catalogPage*inventoryPageSize,catalogPage*inventoryPageSize+inventoryPageSize);for(const entry of page){const item=entry.item,b=uiElement('button','item-slot');b.type='button';b.title=(entry.enchant?(entry.enchant>0?'+':'')+entry.enchant+' ':'')+item.name+' × '+entry.count;b.setAttribute('aria-label',b.title);b.append(itemIcon(item));if(entry.count>1)b.append(uiElement('span','inventory-count',String(entry.count)));if(entry.slot)b.append(uiElement('span','equipped-mark','E'));
   if(entry.enchant&&(item.kind==='weapon'||item.kind==='armor')){
    const mark=uiElement('span','inventory-enchant',(entry.enchant>0?'+':'')+entry.enchant);
    mark.setAttribute('aria-hidden','true');
    b.append(mark);
   }
-  if(InventoryTools.selecting){b.disabled=!InventoryTools.canDiscard(entry.uid);b.classList.toggle('delete-selected',InventoryTools.selected.has(entry.uid));b.setAttribute('aria-pressed',String(InventoryTools.selected.has(entry.uid)));b.onclick=()=>{InventoryTools.toggle(entry.uid);refresh()};b.ondblclick=e=>e.preventDefault();}else bindOwnedItemButton(b,entry,detail);grid.append(b)}for(let i=page.length;i<24;i++){const blank=uiElement('div','item-slot empty');blank.setAttribute('aria-hidden','true');grid.append(blank)}count.textContent=(catalogPage+1)+' / '+pages+'　'+rows.length+' 格';prev.disabled=catalogPage===0;next.disabled=catalogPage>=pages-1;InventoryTools.update()}
+  if(mode){
+   const error=ItemEffects.upgradeError(mode.scroll,entry);
+   b.disabled=!!error;
+   if(error)b.title+=' · '+error;
+   else if(mode.batch){
+    const mark=uiElement('span','bag-enchant-mark');
+    const update=()=>{const chosen=mode.selected.has(entry.uid);b.setAttribute('aria-pressed',String(chosen));mark.textContent=chosen?'✓':'□';};
+    b.append(mark);update();
+    b.onclick=()=>{if(mode.selected.has(entry.uid))mode.selected.delete(entry.uid);else mode.selected.add(entry.uid);update();enchantBar.updateSelection();};
+   }else{
+    b.onclick=()=>{if(ItemEffects.applyEnchant(mode.scroll.uid,entry.uid,mode.kind)){bagEnchant=null;refreshBagEnchant();}};
+   }
+   b.ondblclick=e=>e.preventDefault();
+  }else if(InventoryTools.selecting){b.disabled=!InventoryTools.canDiscard(entry.uid);b.classList.toggle('delete-selected',InventoryTools.selected.has(entry.uid));b.setAttribute('aria-pressed',String(InventoryTools.selected.has(entry.uid)));b.onclick=()=>{InventoryTools.toggle(entry.uid);refresh()};b.ondblclick=e=>e.preventDefault();}else bindOwnedItemButton(b,entry,detail);grid.append(b)}for(let i=page.length;i<24;i++){const blank=uiElement('div','item-slot empty');blank.setAttribute('aria-hidden','true');grid.append(blank)}count.textContent=(catalogPage+1)+' / '+pages+'　'+rows.length+' 格';prev.disabled=catalogPage===0;next.disabled=catalogPage>=pages-1;InventoryTools.update()}
  query.oninput=()=>{catalogQuery=query.value.trim();catalogPage=0;refresh()};select.onchange=()=>{catalogKind=select.value;catalogPage=0;refresh()};prev.onclick=()=>{catalogPage--;refresh()};next.onclick=()=>{catalogPage++;refresh()};filter.append(query,select);scroll.append(grid);pager.append(prev,count,next);detail.append(uiElement('p','',OwnedInventory.items.length?'單擊查看，雙擊使用；拖曳至快捷欄可設定快捷鍵。':'背包是空的。取得道具後會出現在這裡。'));pane.append(filter,scroll,pager,detail,tools);refresh();return pane;
 }
 function statusVital(key,text){const row=uiElement('p','',text);row.dataset.playerVital=key;return row}

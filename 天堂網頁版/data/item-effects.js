@@ -71,43 +71,88 @@ const ItemEffects=(()=>{
   const roll=1+Math.floor(Math.random()*100);
   return {change:current<=2?(roll>=77?3:roll>=33?2:1):roll<50?2:1};
  }
+ const upgradeKind=key=>elements[key]?'attribute':enchantKind(key);
+ function upgradeError(scroll,target){
+  const kind=scroll&&upgradeKind(scroll.key);
+  if(!kind||scroll.slot)return '卷軸已變更，請重新選擇。';
+  if(kind==='attribute')return attributeError(scroll,target);
+  if(!canEnchant(target,kind))return '這件裝備無法使用此卷軸。';
+  const bless=scroll.bless??defs()[scroll.key].bless;
+  if(OilParasolRules.isWeapon(target.item)&&(target.enchant||0)>=(target.item.sourceRules?.safenchant??0)&&bless!==2)
+   return target.item.name+'已達最高強化 +'+(target.item.sourceRules?.safenchant??0)+'。';
+  return '';
+ }
+ function upgradeLevel(entry,kind){
+  if(kind==='attribute')return entry.attributeRank||0;
+  if(kind==='meisterEarring')return meisterEarringStage(entry.item.id);
+  return entry.enchant||0;
+ }
+ function stageEnchant(next,scroll,target,kind){
+  const row=next.find(e=>e.uid===target.uid),used=next.find(e=>e.uid===scroll.uid);
+  if(!row||!used?.count)return null;
+  let destroyed=false,message;
+  if(kind==='attribute'){
+   const rank=row.attributeRank||0,success=Math.random()*100<ranks[rank].rate;
+   if(success){row.attributeScroll=scroll.key;row.attributeRank=rank+1;}
+   message=success?'屬性強化成功：'+elementInfo(row).name+'（'+row.attributeRank+' 階）。':'屬性強化失敗，維持原階級。';
+  }else if(kind==='meisterEarring'){
+   const success=Math.random()*100<meisterEarringRates[meisterEarringStage(target.item.id)];
+   if(success){const id=target.item.id+1;row.key='armor:'+id;target.item={...target.item,id};}
+   else destroyed=true;
+   message=success?'麥斯特耳環強化成功。':'強化失敗，麥斯特耳環已消失。';
+  }else{
+   const bless=scroll.bless??defs()[scroll.key].bless,current=target.enchant||0,safe=target.item.sourceRules?.safenchant??0;
+   const outcome=scroll.key==='etcitem:49147'?{change:1}:enchantOutcome(current,safe,kind,bless);
+   destroyed=!!outcome.destroyed;
+   if(!destroyed)row.enchant=OilParasolRules.isWeapon(target.item)?Math.min(safe,current+outcome.change):current+outcome.change;
+   message=destroyed?'強化失敗，'+enchantLabel(target)+' 已消失。':outcome.change?'強化結果：'+enchantLabel({...target,enchant:row.enchant})+'。':'強化值維持原樣。';
+  }
+  if(--used.count===0)next.splice(next.indexOf(used),1);
+  if(destroyed)next.splice(next.indexOf(row),1);
+  else Object.assign(target,row);
+  return {destroyed,message};
+ }
  function applyEnchant(scrollUid,targetUid,kind){
   if(window.gameFlowState!=='playing'||CharacterActions.dead)return false;
   const target=OwnedInventory.items.find(e=>e.uid===targetUid),scroll=OwnedInventory.items.find(e=>e.uid===scrollUid);
-  if(kind==='attribute'){
-   if(!scroll||scroll.slot||!elements[scroll.key])return say('卷軸已變更，請重新選擇。');
-   const error=attributeError(scroll,target);
-   if(error)return say(error);
-   const next=OwnedInventory.snapshot,row=next.find(e=>e.uid===targetUid),used=next.find(e=>e.uid===scrollUid);
-   const rank=row.attributeRank||0,success=Math.random()*100<ranks[rank].rate;
-   if(--used.count===0)next.splice(next.indexOf(used),1);
-   if(success){row.attributeScroll=scroll.key;row.attributeRank=rank+1;}
-   if(!OwnedInventory.applyChange(next))return false;
-   toast(success?'屬性強化成功：'+elementInfo(row).name+'（'+row.attributeRank+' 階）。':'屬性強化失敗，維持原階級。');
-   return true;
+  if(!scroll||upgradeKind(scroll.key)!==kind)return say('卷軸已變更，請重新選擇。');
+  const error=upgradeError(scroll,target);
+  if(error)return say(error);
+  const next=OwnedInventory.snapshot,result=stageEnchant(next,scroll,{...target},kind);
+  if(!result||!OwnedInventory.applyChange(next))return false;
+  toast(result.message);
+  return true;
+ }
+ function batchEnchant(scrollUid,targetUids,goal){
+  if(window.gameFlowState!=='playing'||CharacterActions.dead||!Number.isSafeInteger(goal))return false;
+  const items=new Map(OwnedInventory.items.map(entry=>[entry.uid,entry])),scroll=items.get(scrollUid),kind=scroll&&upgradeKind(scroll.key);
+  if(!kind||scroll.slot)return say('卷軸已變更，請重新選擇。');
+  const cursed=(scroll.bless??defs()[scroll.key].bless)===2;
+  if(kind==='attribute'&&(goal<1||goal>ranks.length)||kind==='meisterEarring'&&(goal<1||goal>meisterEarringRates.length)||cursed&&goal< -7)
+   return say('請輸入此卷軸可達到的停止階級。');
+  const targets=[...new Set(targetUids)].map(uid=>{
+   const entry=items.get(uid);
+   return upgradeError(scroll,entry)?null:{entry:{...entry},done:false};
+  }).filter(Boolean);
+  const reached=entry=>cursed?upgradeLevel(entry,kind)<=goal:upgradeLevel(entry,kind)>=goal;
+  const next=OwnedInventory.snapshot;
+  let remaining=scroll.count,used=0,destroyed=0;
+  let pending=targets.filter(target=>!reached(target.entry));
+  while(remaining&&pending.length){
+   for(const target of pending){
+    if(!remaining)break;
+    const result=stageEnchant(next,scroll,target.entry,kind);
+    if(!result){target.done=true;continue;}
+    remaining--;used++;
+    if(result.destroyed){destroyed++;target.entry.count=0;target.done=true;}
+    else if(reached(target.entry)||upgradeError(scroll,target.entry))target.done=true;
+   }
+   pending=pending.filter(target=>!target.done);
   }
-  if(!scroll||scroll.slot||enchantKind(scroll.key)!==kind||!canEnchant(target,kind))return say('卷軸或裝備已變更，請重新選擇。');
-  if(kind==='meisterEarring'){
-   const next=OwnedInventory.snapshot,row=next.find(e=>e.uid===targetUid),used=next.find(e=>e.uid===scrollUid);
-   const success=Math.random()*100<meisterEarringRates[meisterEarringStage(target.item.id)];
-   if(--used.count===0)next.splice(next.indexOf(used),1);
-   if(success)row.key='armor:'+(target.item.id+1);
-   else next.splice(next.indexOf(row),1);
-   if(!OwnedInventory.applyChange(next))return false;
-   toast(success?'麥斯特耳環強化成功。':'強化失敗，麥斯特耳環已消失。');
-   return true;
-  }
-  const rule=defs()[scroll.key],bless=scroll.bless??rule.bless;
-  const current=target.enchant||0,safe=target.item.sourceRules?.safenchant??0;
-  const signature=OilParasolRules.isWeapon(target.item);
-  if(signature&&current>=safe&&bless!==2)return say(target.item.name+'已達最高強化 +'+safe+'。');
-  const {destroyed,change}=scroll.key==='etcitem:49147'?{change:1}:enchantOutcome(current,safe,kind,bless);
-  const next=OwnedInventory.snapshot,row=next.find(e=>e.uid===targetUid),used=next.find(e=>e.uid===scrollUid);
-  if(--used.count===0)next.splice(next.indexOf(used),1);
-  if(destroyed)next.splice(next.indexOf(row),1);else row.enchant=signature?Math.min(safe,current+change):current+change;
+  if(!used)return say('所選裝備已達停止階級，或目前無法強化。');
   if(!OwnedInventory.applyChange(next))return false;
-  const message=destroyed?'強化失敗，'+enchantLabel(target)+' 已消失。':change?'強化結果：'+enchantLabel({...target,enchant:row.enchant})+'。':'強化值維持原樣。';
-  toast(message);
+  const completed=targets.filter(target=>target.entry.count&&reached(target.entry)).length;
+  toast('消耗 '+used+' 張卷軸 · 達標 '+completed+' 件 · 消失 '+destroyed+' 件'+(pending.length?' · 卷軸已用完':''));
   return true;
  }
  function openEnchant(scroll,kind){
@@ -207,5 +252,5 @@ const ItemEffects=(()=>{
   if(p.kind==='removeCurse')return removeCurse(e,rule);
   return p.kind==='exp'?useExp(e,p):useScroll(e,p);}
  const expRate=()=>Number(window.activePotionBuffs?.exp)>Date.now()?Number(window.activePotionBuffs.expRate)||1:1;
- return {use,parse,expRate,elementInfo,elementalHit,isExp:e=>parse(e)?.kind==='exp'};
+ return {use,parse,upgradeKind,upgradeError,upgradeLevel,applyEnchant,batchEnchant,expRate,elementInfo,elementalHit,isExp:e=>parse(e)?.kind==='exp'};
 })();window.ItemEffects=ItemEffects;

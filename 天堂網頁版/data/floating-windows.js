@@ -48,7 +48,7 @@ const FloatingWindows=(()=>{
   let rec=windows.get(type);if(!rec){const frame=uiElement('section','floating-game-window'+(type==='settings'?' floating-settings':''));frame.dataset.windowType=type;frame.setAttribute('role','dialog');frame.setAttribute('aria-modal','false');frame.setAttribute('aria-label',titles[type]);frame.tabIndex=-1;rec={type,frame,x:0,y:0};windows.set(type,rec);game.append(frame);geometry(rec,true);render(rec);}else render(rec);
   root.setAttribute('aria-modal','false');front(rec);rec.frame.focus({preventScroll:true});
  }
- function closeWindow(type){const rec=windows.get(type);if(!rec)return;if(type==='bag')window.BagDetails?.hide();rec.frame.remove();windows.delete(type);if(active===type)active=null;}
+ function closeWindow(type){const rec=windows.get(type);if(!rec)return;if(type==='bag'){bagEnchant=null;window.BagDetails?.hide();}rec.frame.remove();windows.delete(type);if(active===type)active=null;}
  function closeAll(){for(const type of [...windows.keys()])closeWindow(type);}
  function refreshInventory(){for(const rec of windows.values())if(rec.type!=='settings')render(rec);}
  panel=function(type){if(Object.hasOwn(titles,type))return open(type);return originalPanel(type);};
@@ -57,7 +57,7 @@ const FloatingWindows=(()=>{
  game.addEventListener('pointerdown',e=>{const host=e.target.closest('.floating-game-window');if(host){front(windows.get(host.dataset.windowType));}else if(e.target.closest('.bag-detail-floating'))front(windows.get('bag'));else active=null;},true);
  function frontRoot(){if(!suppressRoot&&!root.hidden){active=null;root.style.setProperty('z-index',String(++level),'important');root.setAttribute('aria-modal','false');}}
  root.addEventListener('pointerdown',frontRoot,true);new MutationObserver(frontRoot).observe(root,{attributes:true,attributeFilter:['hidden']});new MutationObserver(frontRoot).observe(content,{childList:true});
- addEventListener('keydown',e=>{if(e.key!=='Escape'||e.target?.closest?.('dialog[open]'))return;const rec=active&&windows.get(active);if(rec){e.preventDefault();e.stopImmediatePropagation();closeWindow(rec.type);}},true);
+ addEventListener('keydown',e=>{if(e.key!=='Escape'||e.target?.closest?.('dialog[open]'))return;const rec=active&&windows.get(active);if(rec){e.preventDefault();e.stopImmediatePropagation();if(rec.type==='bag'&&activeBagEnchant()){bagEnchant=null;render(rec);}else closeWindow(rec.type);}},true);
  new ResizeObserver(()=>{for(const rec of windows.values())geometry(rec);}).observe(game);
  return {open,close:closeWindow,closeAll,refreshInventory,frontLevel:()=>++level,get types(){return [...windows.keys()]}};
 })();window.FloatingWindows=FloatingWindows;
