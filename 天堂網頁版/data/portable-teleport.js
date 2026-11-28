@@ -56,10 +56,12 @@ window.PortableTeleport=(()=>{
   for(const b of win.querySelectorAll('[data-category]')){b.setAttribute('aria-selected',String(b.dataset.category===tab));b.disabled=busy;}
   if(selected){
    const route=selected;body.append(button(group?'‹ 返回 '+group:'‹ 返回地點列表',()=>{selected=null;render();}));body.append(el('h3','',route.name),el('p','pt-muted',WorldMaps.name(route.mapId)+' · '+route.x+', '+route.y));
-   if(route.levels)body.append(el('p','', '附近怪物 Lv.'+route.levels.join('～')));
+   const dreamLevels=IslandMonsters.dreamIslandLevelRange(route.mapId,false);
+   if(dreamLevels)body.append(el('p','', '小怪隨機 Lv.'+dreamLevels.join('～')+' · BOSS 固定 Lv.'+IslandMonsters.dreamIslandLevelRange(route.mapId,true)[0]));
+   else if(route.levels)body.append(el('p','', '附近怪物 Lv.'+route.levels.join('～')));
    if(route.minLevel>1||route.maxLevel<100)body.append(el('p','', '進入等級 Lv.'+route.minLevel+'～'+route.maxLevel));
    const go=button(busy?'讀取目的地中…':'傳送 · '+route.price.toLocaleString()+' 天幣',async()=>{const result=await travel(route.id);if(win&&!result.ok)render(result.message);},'pt-button pt-go');go.disabled=busy||!!blocked()||gold()<route.price;body.append(go);
-   if(route.category==='island'&&route.monsterDetails?.length){body.append(el('h4','','原始怪物配置'));for(const m of route.monsterDetails)body.append(el('p','pt-monster',m.name+' · Lv.'+m.level+' · HP '+m.hp.toLocaleString()+' · '+m.count+' 隻 · 重生 '+m.respawn.join('～')+' 秒'));}else body.append(el('p','pt-muted',route.monsters.length?'怪物：'+route.monsters.slice(0,12).join('、'):'村莊／傳送據點'));
+   if(route.category==='island'&&route.monsterDetails?.length){body.append(el('h4','',dreamLevels?'怪物配置':'原始怪物配置'));for(const m of route.monsterDetails){const levels=IslandMonsters.dreamIslandLevelRange(route.mapId,m.name.startsWith('[BOSS]'));const level=levels&&levels[0]!==levels[1]?levels.join('～'):levels?.[0]??m.level;body.append(el('p','pt-monster',m.name+' · Lv.'+level+' · HP '+m.hp.toLocaleString()+' · '+m.count+' 隻 · 重生 '+m.respawn.join('～')+' 秒'));}}else body.append(el('p','pt-muted',route.monsters.length?'怪物：'+route.monsters.slice(0,12).join('、'):'村莊／傳送據點'));
    body.append(el('h4','','掉落物'));const drops=el('div','pt-drops'),q=query.trim().toLowerCase(),available=routeDrops(route),filtered=available.filter(n=>n.toLowerCase().includes(q)),shown=(q&&filtered.length?filtered:available).slice(0,40);for(const name of shown)drops.append(el('span','',name));if(!shown.length)drops.append(el('p','pt-muted','此據點附近沒有已登錄的怪物掉落。'));body.append(drops);return;
   }
   const visible=routes.filter(r=>r.category===tab&&matches(r,query)&&(!group||r.group===group));
