@@ -61,12 +61,15 @@ const ItemEffects=(()=>{
    const roll=1+Math.floor(Math.random()*100);
    if(roll>=chance)return current>=9&&roll<chance*2?{change:0}:{destroyed:true};
   }
-  let change=1;
-  if(bless===0&&current<=5){
-   const roll=1+Math.floor(Math.random()*100);
-   change=current<=2?(roll>=77?3:roll>=33?2:1):roll<50?2:1;
+  if(bless!==0)return {change:1};
+  if(kind==='weapon'||kind==='armor'){
+   const roll=Math.floor(Math.random()*100);
+   const [plusOne,plusTwo]=current<=2?[32,44]:current<=5?[45,40]:[90,10];
+   return {change:roll<plusOne?1:roll<plusOne+plusTwo?2:3};
   }
-  return {change};
+  if(current>5)return {change:1};
+  const roll=1+Math.floor(Math.random()*100);
+  return {change:current<=2?(roll>=77?3:roll>=33?2:1):roll<50?2:1};
  }
  function applyEnchant(scrollUid,targetUid,kind){
   if(window.gameFlowState!=='playing'||CharacterActions.dead)return false;

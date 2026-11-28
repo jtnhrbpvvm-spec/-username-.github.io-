@@ -9,7 +9,7 @@ const DBGameRules = (() => {
   const duplicateElixirRecipes = new Set([855, 856, 857, 858, 859, 860]);
   tables.set('system_item_blend', rows('system_item_blend')
     .filter(row => !duplicateElixirRecipes.has(row.id))
-    .map(row => elixirRecipes.has(row.id) ? {...row, rnd: 30} : row));
+    .map(row => elixirRecipes.has(row.id) ? {...row, rnd: 30, residue_item: 0, residue_count: 0} : row));
   const roleCode={'王族':0,'騎士':1,'法師':2,'妖精':3,'黑妖':4};
   const roleFlag={'王族':1,'騎士':2,'妖精':4,'法師':8,'黑妖':16};
   const byId=new Map(INTERFACE_CATALOG.items.map(item=>[item.id,item]));
