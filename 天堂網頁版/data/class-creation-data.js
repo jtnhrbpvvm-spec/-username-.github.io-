@@ -25,7 +25,7 @@ window.CreationRules=(()=>{
   function canEquip(role,item){
     if(role!=='油傘女')return !!item?.allowed.includes(role);
     if(item?.kind==='weapon')return item.allowed.includes(role);
-    return item?.kind==='armor'&&item.type!=='shield'&&item.type!=='guarder'&&item.allowed.length>=5;
+    return item?.kind==='armor';
   }
   const minStat=7,maxStat=20,totalStats=75;
   function hasTotal(stats){return !!stats&&keys.every(k=>Number.isInteger(stats[k]))&&keys.reduce((sum,k)=>sum+stats[k],0)===totalStats;}

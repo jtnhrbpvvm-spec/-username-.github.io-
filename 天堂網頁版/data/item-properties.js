@@ -27,7 +27,12 @@
   for(const [key,label]of Object.entries({stun:'昏迷耐性',stone:'石化耐性',sleep:'睡眠耐性',freeze:'寒冰耐性',sustain:'支撐耐性',blind:'暗黑耐性'})){const n=Number(native.control?.[key]??r['regist_'+key])||0;if(n)add(label,sign(n));}
   if(Number(native.critical))add('魔法暴擊',sign(Number(native.critical))+'%');
   if(['weapon','armor'].includes(item.kind)&&Number.isFinite(Number(r.safenchant)))add('強化安定值',Number(r.safenchant)<0?'無法強化':r.safenchant);
-  if(item.allowed?.length&&['weapon','armor'].includes(item.kind))add('可用職業',item.allowed.join('／'));
+  if(['weapon','armor'].includes(item.kind)){
+   const allowed=item.allowed||[];
+   const oilParasolCanEquip=item.kind==='armor'&&root.OwnedInventory?.slotFor(item);
+   const roles=oilParasolCanEquip&&!allowed.includes('油傘女')?[...allowed,'油傘女']:allowed;
+   if(roles.length)add('可用職業',roles.join('／'));
+  }
   if(Number.isFinite(item.weight)||isWeightlessStack(item,options.rule))add('重量',weight(item,options.rule));
   for(const effect of options.effects||[])add('效果',effect);
   if(item.kind==='etcitem'&&!(options.effects?.length)){
