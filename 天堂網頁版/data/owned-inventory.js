@@ -50,10 +50,14 @@ window.OwnedInventory=(()=>{
  function refresh(){sync();if(window.FloatingWindows){FloatingWindows.refreshInventory();return;}if(document.querySelector('#panel.classic-panel:not([hidden])')&&typeof classicTab!=='undefined'&&['bag','equipment','status'].includes(classicTab))panel(classicTab)}
  function transact(next,effect={}){
   if(window.gameFlowState!=='playing'||!owner||owner!==window.activeCharacterId)return false;const autoResult=window.AutoSell?.processRows(next);if(autoResult?.error){toast(autoResult.error);return false;}if(autoResult)next=autoResult.rows;const error=validate(next,job,level());if(error){toast(error);return false}
-  const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;entries=clone(next);collection=effect.collection??collection;warehouse=effect.warehouse??warehouse;skillState=effect.skills??skillState;window.activePotionBuffs=effect.potionBuffs??window.activePotionBuffs;hp=effect.hp??hp;mp=effect.mp??mp;
+  const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldElixirs=window.activeElixirStats,oldAttributes=window.playerAttributes,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;entries=clone(next);collection=effect.collection??collection;warehouse=effect.warehouse??warehouse;skillState=effect.skills??skillState;window.activePotionBuffs=effect.potionBuffs??window.activePotionBuffs;hp=effect.hp??hp;mp=effect.mp??mp;
+  if(effect.elixirStats){
+    window.activeElixirStats=effect.elixirStats;
+    window.playerAttributes=PlayerGrowth.attributesWithPoints(window.initialPlayerAttributes,[...window.activeStatAllocations,...effect.elixirStats]);
+  }
   if(effect.position){worldX=effect.position.x;worldY=effect.position.y;}
   const mode=visualMode(entries);if(mode!==oldMode||CharacterActions.dead!==(hp<=0))CharacterActions.reset(mode);
-  if(!window.GameEntry?.saveActive()){entries=old;warehouse=oldStorage;collection=oldCollection;skillState=oldSkills;window.activePotionBuffs=oldBuffs;hp=oldHp;mp=oldMp;worldX=oldX;worldY=oldY;if(CharacterActions.weapon!==oldMode||CharacterActions.dead!==(oldHp<=0))CharacterActions.reset(oldMode);sync();toast('儲存失敗，物品與狀態未變更。');return false}
+  if(!window.GameEntry?.saveActive()){entries=old;warehouse=oldStorage;collection=oldCollection;skillState=oldSkills;window.activeElixirStats=oldElixirs;window.playerAttributes=oldAttributes;window.activePotionBuffs=oldBuffs;hp=oldHp;mp=oldMp;worldX=oldX;worldY=oldY;if(CharacterActions.weapon!==oldMode||CharacterActions.dead!==(oldHp<=0))CharacterActions.reset(oldMode);sync();toast('儲存失敗，物品與狀態未變更。');return false}
   refresh();return true;
  }
  function reward(gain,loot,consumeUid=null){
@@ -257,6 +261,24 @@ window.OwnedInventory=(()=>{
   next.find(i=>i.uid===uid).slot=target;return transact(next);
  }
  function gaussian(){return Math.sqrt(-2*Math.log(Math.max(Number.MIN_VALUE,Math.random())))*Math.cos(2*Math.PI*Math.random())}
+ const elixirAttributes={
+  'power.PanaceaStr':'str','power.PanaceaCon':'con','power.PanaceaDex':'dex',
+  'power.PanaceaInt':'int','power.PanaceaWis':'wis','power.PanaceaCha':'cha'
+ };
+ for(const [key,item] of catalog){
+  if(elixirAttributes[rules.definitions[key]?.handler]&&!item.allowed.includes('油傘女'))item.allowed.push('油傘女');
+ }
+ function useElixir(entry,key){
+  const rule=config(entry),characterLevel=level(),used=window.activeElixirStats||[];
+  if(characterLevel<rule.minLevel||rule.maxLevel&&characterLevel>rule.maxLevel){toast('需要等級 '+rule.minLevel+' 才能使用萬能藥。');return false;}
+  if(used.length>=PlayerGrowth.elixirLimit){toast('已達萬能藥使用上限 '+PlayerGrowth.elixirLimit+' 瓶。');return false;}
+  const stat=PlayerGrowth.statNames[key];
+  if(window.playerAttributes[key]>=PlayerGrowth.elixirStatLimit){toast(stat+'已達萬能藥上限 '+PlayerGrowth.elixirStatLimit+'。');return false;}
+  const next=clone(entries);
+  if(!deduct(next,entry.uid,1)||!transact(next,{elixirStats:[...used,{key,level:characterLevel}]}))return false;
+  toast('使用 '+definition(entry).name+'，'+stat+'永久 +1。');
+  return true;
+ }
  function use(uid){
   if(window.gameFlowState!=='playing'||owner!==window.activeCharacterId)return false;const e=entries.find(i=>i.uid===uid);if(!e){toast('背包中沒有這個物品。');return false}if(CharacterActions.dead){toast('倒地時無法使用物品。');return false}
   if(e.key==='etcitem:990103'){
@@ -266,6 +288,8 @@ window.OwnedInventory=(()=>{
    if(!reward(target-current,[],uid))return false;
    toast('使用立即10等藥水，等級提升至10等！');window.updateReferenceHud?.();return true;
   }
+  const elixir=elixirAttributes[config(e)?.handler];
+  if(elixir)return useElixir(e,elixir);
   if(window.PlayerSkills?.isBook(e.key))return PlayerSkills.learn(uid);
   const tdjUse=window.TdjSystems?.useItem?.(uid);if(tdjUse!==undefined&&tdjUse!==null)return tdjUse; // 魔法娃娃／武魂道具雙擊收進圖鑑（data/tdj-systems.js）
   const identifyUse=window.ItemIdentify?.use(uid);if(identifyUse!==undefined&&identifyUse!==null)return identifyUse; // 鑑定卷軸（data/item-identify.js）

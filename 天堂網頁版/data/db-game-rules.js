@@ -172,7 +172,7 @@ const DBGameRules = (() => {
     const cacheKey=window.activeCharacterId+'/'+uid;
     let selected=boxRolls.get(cacheKey);
     if(!selected){
-      selected=fixed.filter(row=>(row.use_type&roleFlag[job])!==0).map(row=>({id:row.get_item_id,count:row.count,enchant:row.enchant,bless:row.bless}));
+      selected=fixed.filter(row=>job==='油傘女'?row.use_type===255:(row.use_type&roleFlag[job])!==0).map(row=>({id:row.get_item_id,count:row.count,enchant:row.enchant,bless:row.bless}));
       if(random.length){
         const roll=Math.floor(Math.random()*random[0].randomint);
         let sum=0;

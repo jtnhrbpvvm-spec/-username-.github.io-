@@ -13,9 +13,7 @@ const NativePotions=(()=>{
     40015,140015,42027,82193,            // 藍色藥水
     49138,82213                          // 巧克力蛋糕
   ]);
-  for(const item of INTERFACE_CATALOG.items){
-    if(item.kind==='etcitem'&&oilParasolPotions.has(item.id)&&!item.allowed.includes('油傘女'))item.allowed.push('油傘女');
-  }
+
   const bar=document.createElement('div');
   bar.className='native-potion-buffs';
   bar.style.cssText='position:absolute;left:var(--ui-left,12px);top:calc(var(--ui-top,12px) + 60px);z-index:3;display:flex;gap:4px;max-width:260px;flex-wrap:wrap;pointer-events:none';
@@ -112,8 +110,16 @@ const NativePotions=(()=>{
     if(!/^(hp\.UserAddHp(?:_FR)?|mp\.UserAddMp|mp\.UserMprBlue|brave\.Status(?:Haste|Brave|ElfBrave|WisdomPotion|BraveCake|Ribrave)(?:_FR)?|Disintoxicat_Potion)$/.test(handler))return null;
     return {handler,parameters,rule};
   }
+  function oilCanUse(key,handler,parameters){
+    return oilParasolPotions.has(Number(key.split(':')[1]))||(!handler.startsWith('brave.StatusElfBrave')&&(!handler.startsWith('brave.')||Number(parameters[2])===255));
+  }
+  for(const item of INTERFACE_CATALOG.items){
+    if(item.kind!=='etcitem'||item.allowed.includes('油傘女'))continue;
+    const key='etcitem:'+item.id,config=parse(key);
+    if(config&&oilCanUse(key,config.handler,config.parameters))item.allowed.push('油傘女');
+  }
   function canUseForClass(key,handler,parameters){
-    if(job==='油傘女'&&oilParasolPotions.has(Number(key.split(':')[1])))return true;
+    if(job==='油傘女')return oilCanUse(key,handler,parameters);
     if(handler.startsWith('brave.StatusElfBrave'))return job==='妖精';
     if(!handler.startsWith('brave.'))return true;
     if(handler.startsWith('brave.StatusWisdomPotion')&&job==='幻術師')return true;
@@ -206,7 +212,7 @@ const NativePotions=(()=>{
     if(window.gameFlowState!=='playing'||CharacterActions.dead)return false;
     const {handler,parameters:p,rule}=config;
     if(!canUseForClass(entry.key,handler,p)){
-      if(handler.startsWith('brave.StatusElfBrave'))toast('只有妖精可以使用精靈餅乾。');
+      toast(handler.startsWith('brave.StatusElfBrave')?'只有妖精可以使用精靈餅乾。':'目前職業無法使用這個道具。');
       return false;
     }
     if((activeCharacterLevel||1)<rule.minLevel||rule.maxLevel&&(activeCharacterLevel||1)>rule.maxLevel)return false;

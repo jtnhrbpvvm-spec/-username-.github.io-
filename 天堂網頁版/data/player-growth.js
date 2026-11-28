@@ -6,6 +6,12 @@ const PlayerGrowth = (() => {
     return Math.floor(hash/4294967296*size);
   }
   const statNames={str:'力量',dex:'敏捷',con:'體質',int:'智力',wis:'精神',cha:'魅力'};
+  const elixirLimit=10,elixirStatLimit=35;
+  function elixirs(value,level){
+    if(!Array.isArray(value))return [];
+    return value.filter(point=>point&&Object.hasOwn(statNames,point.key)&&Number.isInteger(point.level)&&point.level>=5&&point.level<=level)
+      .slice(0,elixirLimit).map(({key,level})=>({key,level}));
+  }
   const earned=level=>Math.max(0,level-50);
   function allocations(value,level){
     if(!Array.isArray(value))return [];
@@ -62,7 +68,7 @@ const PlayerGrowth = (() => {
     const saved=character.vitalGrowth;
     const valid=saved&&Number.isInteger(saved.level)&&saved.level>=1&&saved.level<=target&&Number.isInteger(saved.maxHp)&&Number.isInteger(saved.maxMp);
     let initial=valid?{...saved}:{level:1,maxHp:base.hp,maxMp:base.mp};delete initial.repairedHp;delete initial.repairedMp;
-    const points=allocations(character.statAllocations,target);
+    const points=[...allocations(character.statAllocations,target),...elixirs(character.elixirStats,target)].sort((a,b)=>a.level-b.level);
     if(valid){
       const start={level:1,maxHp:base.hp,maxMp:base.mp};
       const growToSaved=random=>grow(start,character.role,character.stats,character.id,saved.level,points,random);
@@ -86,6 +92,6 @@ const PlayerGrowth = (() => {
     maxHp=next.maxHp+hpGear;maxMp=next.maxMp+mpGear;
     window.activeVitalGrowth=next;
   }
-  return {fromCharacter,advance,allocations,attributesWithPoints,available,allocate,statNames};
+  return {fromCharacter,advance,allocations,elixirs,elixirLimit,elixirStatLimit,attributesWithPoints,available,allocate,statNames};
 })();
 window.PlayerGrowth=PlayerGrowth;

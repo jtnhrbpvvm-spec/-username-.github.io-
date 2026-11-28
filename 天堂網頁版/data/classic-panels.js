@@ -97,6 +97,8 @@ function showItemDetails(item,detail,entry,bringToFront=true,origin){
   detail.append(properties);
  }else{
   detail.append(uiElement('p','','雙擊／連點兩下使用'),uiElement('small','',item.allowed.join('／')+' · 重量 '+ItemProperties.weight(item)));
+  const rule=ITEM_USE_RULES.definitions[entry.key];
+  if(/^power\.Panacea/.test(rule?.handler||''))detail.append(uiElement('p','','需要 '+rule.minLevel+' 等。永久增加對應能力 1 點，最多服用 '+PlayerGrowth.elixirLimit+' 瓶，能力上限 '+PlayerGrowth.elixirStatLimit+'。'));
   if(item.bookSkill)detail.append(uiElement('p','','學習等級 '+item.minLevel+' · 使用時消耗 1 本'));
  }
  const kind=!entry.slot&&window.ItemEffects?.upgradeKind(entry.key);
