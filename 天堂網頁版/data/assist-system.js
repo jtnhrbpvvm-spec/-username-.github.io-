@@ -71,7 +71,7 @@ const AssistSystem=(()=>{
  const owned=()=>OwnedInventory.owner===owner?OwnedInventory.items.filter(e=>!e.slot):[];
  const handler=e=>ITEM_USE_RULES.definitions[e.key]?.handler||'';
  const learned=()=>OwnedInventory.owner===owner?PlayerSkills.availableIds():[];
- const busy=()=>characterMovementBlocked()||movementAnimating();
+ const busy=()=>characterMovementBlocked()||movementAnimating()||IslandCombat.hasQueuedSkill;
  const tpScrollBless=entry=>entry.bless??ITEM_USE_RULES.definitions[entry.key]?.bless;
  function teleportScrolls(){
   const scrolls=owned().filter(e=>handler(e)==='teleport.Move_Reel');

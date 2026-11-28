@@ -49,7 +49,7 @@ const OilParasolRules = (() => {
     [32,skillIds.twinSweep],[32,skillIds.shieldMastery]
   ];
   const skill = (id, name, mp, reuse, duration, target, range) =>
-    ({id, name, circle:31, mp, fixedMp:true, hp:0, material:0, materialCount:0, reuse, duration, target, range, damage:[0,0,0], gfx:0});
+    ({id, name, icon:'assets/interface/skills/oil-parasol/'+id+'.png', circle:31, mp, fixedMp:true, hp:0, material:0, materialCount:0, reuse, duration, target, range, damage:[0,0,0], gfx:0});
   const skills = {
     [skillIds.slash]: {...skill(skillIds.slash, '傘鋒斬', 2, 3500, 0, 'attack', 1), description: '近身揮傘斬擊。持傘時敏捷提高命中與傷害。'},
     [skillIds.shield]: {...skill(skillIds.shield, '張傘護身', 4, 12000, 8, 'none', 0), description: '需裝備傘類武器。8 秒內可吸收 10＋敏捷一半（捨去小數）＋武器護盾量的傷害。'},
@@ -96,7 +96,7 @@ else {
   INTERFACE_CATALOG.items.push(...OilParasolRules.weapons,...OilParasolRules.bookItems);
   for(const book of OilParasolRules.bookItems){
     const skill=OilParasolRules.skills[book.bookSkill];
-    INTERFACE_CATALOG.skills.push({...skill,level:book.minLevel,icon:book.icon});
+    INTERFACE_CATALOG.skills.push({...skill,level:book.minLevel});
   }
   Object.assign(ITEM_USE_RULES.definitions,OilParasolRules.itemRules);
 }

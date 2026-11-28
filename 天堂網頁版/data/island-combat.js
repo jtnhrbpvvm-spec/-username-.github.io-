@@ -1,5 +1,5 @@
 const IslandCombat=(()=>{
-  let mode=null,target=null,pending=null,owner=null,followUp=null,retaliation=null;
+  let mode=null,target=null,pending=null,owner=null,followUp=null,retaliation=null,queuedSkill=null;
   const huntLimit=40;
   let returningToPoint=false,returnPointKey='',returnRetryAt=0;
   const insideHuntPoint=(point,x,y)=>!point||Math.max(Math.abs(point.x-x),Math.abs(point.y-y))<=huntLimit;
@@ -20,6 +20,7 @@ const IslandCombat=(()=>{
     return ranged()?(source>0?source:15):Math.max(1,source||1);
   }
   function stop(){
+    queuedSkill=null;
     if(mode&&navigationPath.length)cancelNavigation();
     mode=null;target=null;retaliation=null;returningToPoint=false;returnPointKey='';returnRetryAt=0;
   }
@@ -178,9 +179,16 @@ const IslandCombat=(()=>{
     }
     return true;
   }
+  function queueManualSkill(name,cast){
+    if(window.gameFlowState!=='playing'||CharacterActions.dead||!window.activeCharacterId)return false;
+    if(!queuedSkill&&!pending&&!(characterActionState?.action==='attack'&&characterMovementBlocked()))return false;
+    if(queuedSkill?.name!==name)toast('已排入：'+name+'，普攻結束後施放。');
+    queuedSkill={name,cast,owner:window.activeCharacterId,map:window.activeMapId,expires:movementTime()+3000};
+    return true;
+  }
   function tick(){
     const id=window.gameFlowState==='playing'?window.activeCharacterId:null;
-    if(id!==owner){owner=id;stop();pending=null;}
+    if(id!==owner){const request=queuedSkill;owner=id;stop();pending=null;if(request?.owner===id)queuedSkill=request;}
     if(!id||CharacterActions.dead){stop();pending=null;followUp=null;return;}
     if(retaliation&&(!canRetaliate(retaliation.mob)||!window.FakePlayers?.canFight(retaliation.mob)))finishRetaliation(retaliation.mob);
     if(followUp&&movementTime()>=followUp.at){if(followUp.mob.hp)IslandMonsters.damage(followUp.mob,followUp.damage);followUp=null;} // 副手斧追擊（晚一點出數字，不跟主手疊在一起）
@@ -199,6 +207,18 @@ const IslandCombat=(()=>{
       pending=null;
       // 2026-11-19 手機：擊殺結算（經驗、掉寶、存檔、介面）和「找下一隻怪」擠在同一格會頓一下，找怪延到下一個節拍（0.1 秒）
       if(!target?.hp&&mode==='auto')return;
+    }
+    if(queuedSkill){
+      if(queuedSkill.owner!==id||queuedSkill.map!==window.activeMapId)queuedSkill=null;
+      else if(movementTime()>queuedSkill.expires){
+        toast(queuedSkill.name+'未能施放，請再試一次。');
+        queuedSkill=null;
+      }else{
+        if(pending||characterMovementBlocked()||movementAnimating())return;
+        const {cast}=queuedSkill;
+        queuedSkill=null;
+        if(cast())return;
+      }
     }
     if(mode&&!TransformCards.canAttack()){stop();return;}
     if(!mode||pending||characterMovementBlocked())return;
@@ -236,5 +256,5 @@ const IslandCombat=(()=>{
   }
   setInterval(tick,100);
   function resetAfterTeleport(){const auto=mode==='auto';stop();pending=null;IslandMonsters.setTarget(null);if(auto)mode='auto';}
-  return {resetAfterTeleport,tick,begin,stop,attack,canRetaliate,retaliateAgainst,finishRetaliation,clearShot,setAutoRange,pickAutoTarget,get autoRange(){return autoScanRange},get range(){return attackRange()},get mode(){return mode}};
+  return {resetAfterTeleport,tick,begin,stop,attack,queueManualSkill,get hasQueuedSkill(){return !!queuedSkill;},canRetaliate,retaliateAgainst,finishRetaliation,clearShot,setAutoRange,pickAutoTarget,get autoRange(){return autoScanRange},get range(){return attackRange()},get mode(){return mode}};
 })();

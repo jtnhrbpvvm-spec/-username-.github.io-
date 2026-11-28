@@ -250,7 +250,9 @@ const ClassBuffs=(()=>{
  function cast(id,options={}){
   const skill=sk(id);if(!skill||!options.scroll&&!knows(id))return false;
   const parasolProfile=Object.hasOwn(OilParasolRules.skills,id)?PlayerClassStats.read():null;
-  if(parasolProfile&&(job!=='油傘女'||!knows(id)||!OilParasolRules.isWeapon(parasolProfile.weapon)))return say('油傘女技能需要裝備傘類武器。');
+  const reject=message=>{if(parasolProfile)toast(message);return say(message);};
+  if(parasolProfile&&PASSIVE[id])return reject('「'+skill.name+'」是被動技能，學會後自動生效。');
+  if(parasolProfile&&(job!=='油傘女'||!knows(id)||!OilParasolRules.isWeapon(parasolProfile.weapon)))return reject('油傘女技能需要裝備傘類武器。');
   if(owner!==window.activeCharacterId){reset();owner=window.activeCharacterId;}
 
   if(PASSIVE[id])return say('「'+skill.name+'」是被動技能，學會後自動生效。');
@@ -258,30 +260,33 @@ const ClassBuffs=(()=>{
   if(UTIL[id]){if(CharacterActions.dead||window.gameFlowState!=='playing'||characterMovementBlocked()||movementAnimating()||!TransformCards.canCast||now()<(cooldowns.get(id)||0))return false;return utility(id,skill,options);}
   const pay=options.pay;
   invisible=false;
-  if(CharacterActions.dead||window.gameFlowState!=='playing'||characterMovementBlocked()||movementAnimating()||!TransformCards.canCast)return false;
-  if(now()<(cooldowns.get(id)||0))return false;
+  if(CharacterActions.dead||window.gameFlowState!=='playing'||!TransformCards.canCast)return false;
+  if(characterMovementBlocked()||movementAnimating())return parasolProfile?reject('請等目前的動作結束再施放。'):false;
+  const remaining=(cooldowns.get(id)||0)-now();
+  if(remaining>0)return parasolProfile?reject(skill.name+'冷卻中，剩 '+Math.ceil(remaining/1000)+' 秒。'):false;
   // 2026-11-20 手動施放可對他人放的增益（DB target＝buff 且有持續時間）：有輔助目標就放在對方身上
   if(options.support&&SELF[id]&&!PASSIVE[id]&&skill.target==='buff'&&(skill.duration||0)>0){const ally=supportTarget(skill);if(ally===false)return false;if(ally)return castAlly(id,skill,ally,pay);}
   if(id===132&&!['bow','singlebow'].includes(OwnedInventory.equippedWeaponType))return say('三重矢需要裝備弓。');
   if(id===90&&!OwnedInventory.items.some(e=>e.slot&&e.item.type==='shield'))return say('堅固防護需要裝備盾牌。');
   let mob=null;
   if(id===133&&!OwnedInventory.skills.element)return say('請先選擇精靈屬性。');
-  if(TARGET[id]||ATTACK[id]){mob=targetInRange(skill);if(!mob)return say('請先選擇範圍內的目標。');}
+  if(TARGET[id]||ATTACK[id]){mob=targetInRange(skill);if(!mob)return reject(parasolProfile?'請先選取相鄰且未被障礙物擋住的怪物。':'請先選擇範圍內的目標。');}
   let shadowCast=null,parasolMobs=null;
   const area=oilArea[id];
   if(id===oil.decoy){
    shadowCast=window.Summons?.prepareShadow(skill);
-   if(!shadowCast)return say('身旁沒有可召出分身的位置。');
+   if(!shadowCast)return reject('身旁沒有可召出分身的位置。');
   }
   if(area){
    const shadow=id===oil.twinSweep?window.Summons?.activeShadow():null;
-   if(id===oil.twinSweep&&!shadow)return say('雙影旋傘需要存活的油傘影分身。');
+   if(id===oil.twinSweep&&!shadow)return reject('雙影旋傘需要存活的油傘影分身。');
    const nearby=parasolTargets(worldX,worldY);
    if(shadow)nearby.push(...parasolTargets(shadow.x,shadow.y));
    parasolMobs=[...new Set(nearby)].slice(0,area.limit);
-   if(!parasolMobs.length)return say('範圍內沒有怪物。');
+   if(!parasolMobs.length)return reject('範圍內沒有怪物。');
   }
-  if(!(pay?pay():OwnedInventory.castCost(id===132?{...skill,arrows:3}:skill)))return say('魔力、體力、箭矢或材料不足。');
+  if(parasolProfile&&!pay&&mp<skill.mp)return reject(skill.name+'需要 '+skill.mp+' MP，目前 '+mp+' MP。');
+  if(!(pay?pay():OwnedInventory.castCost(id===132?{...skill,arrows:3}:skill)))return reject('魔力、體力、箭矢或材料不足。');
   if(!CharacterActions.play('skill'))return false;
   const t=now(),dur=(skill.duration||0)*1000;cooldowns.set(id,t+(skill.reuse||0));
   if(skill.gfx)IslandMonsters.playEffect(skill.gfx,mob?mob.x:worldX,mob?mob.y:worldY,t);

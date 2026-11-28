@@ -18,7 +18,8 @@ window.AreaLoot=(()=>{
   if(data.treasures.length&&!q){const section=el('section','al-summary');section.append(el('h3','','本區寶物'));for(const drop of data.treasures.slice(0,8)){const b=button('',()=>{query=drop.name;search.value=query;render();},'al-treasure');b.append(dropRow(drop,true));section.append(b);}body.append(section);}
   const visible=data.monsters.filter(m=>!q||m.npc.name.toLowerCase().includes(q)||m.drops.some(d=>d.name.toLowerCase().includes(q)));
   for(const m of visible){const card=el('section','al-monster'),head=el('div','al-monster-head'),level=m.levels&&m.levels[0]!==m.levels[1]?m.levels.join('～'):m.levels?.[0]??m.npc.level;head.append(el('strong','',m.npc.name),el('small','', (m.npc.aggressive?'主動':'被動')+' · Lv.'+level));card.append(head);
-   const stats=el('div','al-stats');for(const [label,value]of [['HP',m.npc.hp],['AC',m.npc.ac],['魔防',m.npc.mr],['基礎經驗',m.npc.exp]])stats.append(el('span','',label+' '+(value??'—')));card.append(stats);
+   const maxHp=m.levels&&m.levels[0]!==m.levels[1]?m.levels.map(lv=>IslandMonsters.dreamIslandHpAtLevel(m.npc.dreamIslandBaseHp??m.npc.hp,lv)).join('～'):m.npc.hp;
+   const stats=el('div','al-stats');for(const [label,value]of [['HP',maxHp],['AC',m.npc.ac],['魔防',m.npc.mr],['基礎經驗',m.npc.exp]])stats.append(el('span','',label+' '+(value??'—')));card.append(stats);
    const list=m.drops.filter(d=>!q||m.npc.name.toLowerCase().includes(q)||d.name.toLowerCase().includes(q));for(const drop of list)card.append(dropRow(drop));if(!list.length)card.append(el('p','al-note','沒有已登錄的掉落物。'));body.append(card);
   }
   if(!visible.length)body.append(el('p','al-empty',data.monsters.length?'附近怪物沒有符合搜尋的掉落物。':'附近沒有已登錄的怪物，可移動到野外查看。'));
