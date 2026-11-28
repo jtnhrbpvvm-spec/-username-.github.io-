@@ -26,3 +26,131 @@ for(const item of INTERFACE_CATALOG.items)if(item.kind==="etcitem"&&!item.icon&&
 
 // 使用玩家提供的古老寶箱圖示。
 for(const item of INTERFACE_CATALOG.items)if(item.kind==="etcitem"&&item.id===39185)item.icon="assets/interface/items/ancient-chest-transparent.png";
+
+// 依武器原始圖像編號套用客戶端背包圖示。
+{
+ const weaponGfx = new Set([
+  294, 1350, 3133, 3135, 3139, 3141, 3143, 3145, 3146, 3152, 3172, 3176,
+  3178, 3213, 3216, 3259, 3261, 3265, 3269, 3271, 3303, 3324, 3330, 3528,
+  3709, 3711, 3715, 3719, 3759, 3761, 3931, 3935, 3937, 4681, 4683, 4685,
+  4687, 4693, 5200, 5202, 5204, 5206, 5208, 5436, 5438, 5740, 5744, 5746,
+  5748, 5750, 5752, 5754, 5789, 6115, 6127, 6152, 6154, 6163, 6479, 6480,
+  6512, 6513, 6517, 6797, 7201, 7548, 7550, 7564, 7566, 7568, 7590, 7594,
+  7600, 10120
+ ]);
+ for(const item of INTERFACE_CATALOG.items){
+  if(item.kind==='weapon'&&!item.icon&&weaponGfx.has(item.gfx))item.icon='assets/interface/client-icons/'+item.gfx+'.png';
+ }
+}
+
+// 依防具與飾品原始圖像編號套用客戶端背包圖示。
+{
+ const armorGfx = new Set([
+  712, 866, 2041, 2043, 2044, 2281, 2328, 2645, 2670, 2671, 2673, 2675,
+  2768, 2777, 2780, 2781, 2782, 2783, 2785, 2786, 2787, 2788, 2789, 2790,
+  2791, 2796, 2798, 2800, 2801, 2805, 2806, 2808, 2809, 2810, 2812, 2813,
+  2814, 2843, 2845, 2847, 2849, 2851, 2853, 2855, 2857, 2861, 2863, 2865,
+  3292, 3364, 3512, 3514, 3516, 3518, 3755, 4689, 4690, 4691, 4707, 4708,
+  4795, 4797, 4799, 4803, 4805, 4996, 5136, 5144, 5146, 5148, 5235, 5236,
+  5237, 5238, 5239, 5567, 5618, 5620, 5622, 5653, 5673, 5706, 5708, 5710,
+  5712, 5768, 5903, 5911, 5958, 5960, 5962, 5964, 6074, 6076, 6078, 6080,
+  6130, 6459, 6465, 6548, 6550, 6552, 6554, 6556, 6770, 6778, 6784, 7250,
+  7252, 7382, 7469, 7473, 7475, 7488, 7500, 7504, 7506, 7760, 7762, 7873,
+  7874, 7875, 7876, 8579, 8581, 8583
+ ]);
+ for(const item of INTERFACE_CATALOG.items){
+  if(item.kind==='armor'&&!item.icon&&armorGfx.has(item.gfx))item.icon='assets/interface/client-icons/'+item.gfx+'.png';
+ }
+}
+
+// 其他道具優先採用原始客戶端圖示，缺少原圖時採用同名裝備或相近類型。
+{
+ const nativeGfx = new Set([
+  0, 217, 233, 323, 512, 515, 525, 537, 1173, 1174, 1180, 1185, 1247, 1417,
+  1479, 1543, 1550, 1700, 1704, 1706, 1708, 1712, 1851, 1960, 2090, 2144, 2260, 2336,
+  2352, 2473, 2491, 2798, 2950, 2976, 2981, 3120, 3146, 3160, 3232, 3263, 3281, 3285,
+  3286, 3293, 3298, 3308, 3310, 3316, 3318, 3476, 3477, 3478, 3479, 3480, 3483, 3486,
+  3565, 3580, 3582, 3585, 3611, 3614, 3635, 3638, 3679, 3743, 3744, 3748, 3749, 3750,
+  3751, 3752, 3753, 3772, 3775, 3792, 3890, 3902, 3905, 3913, 3926, 3944, 3948, 3968,
+  3969, 4036, 4037, 4038, 4039, 4069, 4071, 4073, 4104, 4106, 4108, 4183, 4185, 4186,
+  4189, 4471, 4679, 4701, 4714, 4772, 4773, 4774, 4775, 4777, 4779, 4816, 4827, 4900,
+  4936, 4944, 4955, 4956, 4958, 4978, 5103, 5169, 5170, 5171, 5172, 5173, 5174, 5190,
+  5191, 5192, 5193, 5210, 5212, 5216, 5218, 5232, 5233, 5234, 5428, 5429, 5430, 5432,
+  5440, 5442, 5444, 5446, 5455, 5467, 5510, 5514, 5516, 5521, 5600, 5601, 5624, 5626,
+  5630, 5646, 5655, 5660, 5667, 5676, 5690, 5691, 5697, 5698, 5699, 5700, 5723, 5724,
+  5725, 5726, 5737, 5764, 5766, 5782, 5792, 5801, 5833, 5843, 5897, 5899, 5901, 5916,
+  5974, 5976, 5992, 5994, 5996, 5998, 6000, 6069, 6072, 6083, 6085, 6089, 6117, 6123,
+  6134, 6180, 6188, 6191, 6209, 6227, 6246, 6293, 6295, 6296, 6299, 6458, 6501, 6523,
+  6525, 6527, 6530, 6605, 6639, 6666, 6668, 6672, 6674, 6709, 6710, 6711, 6712, 6713,
+  6714, 6715, 6716, 6717, 6729, 6736, 6742, 6743, 6744, 6745, 6746, 6747, 6748, 6749,
+  6750, 6751, 6769, 6778, 6786, 6834, 6836, 6858, 6944, 6963, 6965, 6969, 6973, 6989,
+  6990, 7196, 7232, 7241, 7267, 7271, 7273, 7275, 7289, 7291, 7328, 7330, 7336, 7342,
+  7347, 7350, 7351, 7410, 7607, 7681, 7698, 7757, 7762, 7838, 7905, 7907, 7909, 7911,
+  8002, 8004, 8005, 8006, 8007, 8011, 8012, 8014, 8015, 8016, 8018, 8022, 8026, 8035,
+  8039, 8041, 8042, 8043, 8044, 8045, 8048, 8050, 8052, 8053, 8054, 8055, 8082, 8083,
+  8084, 8085, 8086, 8087, 8088, 8361, 8365, 8367, 8645, 8661, 8828, 8875, 8942, 8945,
+  8947, 8949, 8966, 9004, 9006, 9014, 9077, 9140, 9149, 9170, 9601, 9602, 9603, 9604,
+  9605, 15000, 15004, 15005, 15006, 15007, 15009, 15032, 15033, 15034, 15035, 15056, 15057, 15058,
+  15060, 15061, 15062, 15063, 16528
+ ]);
+ const fallback = {
+  41215: "assets/interface/items/weapon-325.png",
+  44132: "assets/interface/client-icons/2275.png",
+  44133: "assets/interface/client-icons/2275.png",
+  44190: "assets/interface/client-icons/6990.png",
+  44191: "assets/interface/client-icons/6989.png",
+  56069: "assets/interface/items/etcitem-59.png",
+  56090: "assets/interface/client-icons/5525.png",
+  56091: "assets/interface/client-icons/6025.png",
+  56093: "assets/interface/client-icons/7346.png",
+  56094: "assets/interface/items/etcitem-242.png",
+  56095: "assets/interface/items/etcitem-245.png",
+  56096: "assets/interface/items/etcitem-239.png",
+  56097: "assets/interface/items/etcitem-1928.png",
+  56328: "assets/interface/client-icons/3562.png",
+  56329: "assets/interface/client-icons/998.png",
+  80400: "assets/interface/items/etcitem-2183.png",
+  80401: "assets/interface/items/etcitem-2183.png",
+  80402: "assets/interface/items/etcitem-2183.png",
+  80403: "assets/interface/items/etcitem-2183.png",
+  80404: "assets/interface/items/etcitem-2183.png",
+  80405: "assets/interface/items/etcitem-2183.png",
+  300403: "assets/interface/client-icons/5516.png",
+  300404: "assets/interface/client-icons/3072.png",
+  300500: "assets/interface/items/weapon-293.png",
+  300507: "assets/interface/client-icons/712.png",
+  300511: "assets/interface/items/weapon-1240.png",
+  300512: "assets/interface/items/armor-1231.png",
+  300514: "assets/interface/items/armor-1233.png",
+  300518: "assets/interface/client-icons/1260.png",
+  300519: "assets/interface/items/weapon-1259.png",
+  300520: "assets/interface/client-icons/7873.png",
+  300521: "assets/interface/client-icons/7874.png",
+  300522: "assets/interface/client-icons/7875.png",
+  300523: "assets/interface/client-icons/7876.png",
+  300526: "assets/interface/items/armor-1229.png",
+  300528: "assets/interface/client-icons/6778.png",
+  300532: "assets/interface/client-icons/7760.png",
+  300543: "assets/interface/client-icons/2041.png",
+  300545: "assets/interface/items/weapon-293.png",
+  300547: "assets/interface/client-icons/2805.png",
+  300549: "assets/interface/client-icons/5343.png",
+  300550: "assets/interface/client-icons/7488.png",
+  300551: "assets/interface/client-icons/1252.png",
+  300552: "assets/interface/client-icons/1253.png",
+  300553: "assets/interface/items/armor-1248.png",
+  300554: "assets/interface/items/armor-1249.png",
+  300558: "assets/interface/items/armor-1518.png",
+  300563: "assets/interface/client-icons/1291.png",
+  300564: "assets/interface/client-icons/1289.png",
+  300565: "assets/interface/client-icons/1290.png",
+  350080: "assets/interface/client-icons/3727.png",
+  350533: "assets/interface/client-icons/614.png",
+  350538: "assets/interface/client-icons/1397.png"
+ };
+ for(const item of INTERFACE_CATALOG.items){
+  if(item.kind!=='etcitem'||item.icon)continue;
+  if(nativeGfx.has(item.gfx))item.icon='assets/interface/client-icons/'+item.gfx+'.png';
+  else if(fallback[item.id])item.icon=fallback[item.id];
+ }
+}
