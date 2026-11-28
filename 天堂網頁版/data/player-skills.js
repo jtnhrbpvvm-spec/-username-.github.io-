@@ -29,6 +29,38 @@ const PlayerSkills = (() => {
     if(ok){signature='';syncQuickSlots();}
     return ok;
   }
+  function description(id, catalogSkill){
+    const skill=skills[id];
+    if(!skill)return null;
+    const oil=OilParasolRules.skillIds,oilSkill=Object.hasOwn(OilParasolRules.skills,id);
+    const passive=!!window.ClassBuffs?.isPassive(id);
+    const oilUsage={
+      [oil.slash]:'選取相鄰 1 格內的怪物。',
+      [oil.counter]:'選取相鄰 1 格內的怪物。',
+      [oil.sweep]:'以自己為中心施放，無須先選怪物。',
+      [oil.riposte]:'以自己為中心施放，無須先選怪物。有剩餘護盾時才會追加傷害。',
+      [oil.twinSweep]:'先施放油傘影分身，並在分身消失前使用。',
+      [oil.shield]:'對自己施放。',
+      [oil.step]:'對自己施放。',
+      [oil.decoy]:'直接施放，分身會出現在身旁。',
+      [oil.lightfoot]:'學會後持傘時自動生效。',
+      [oil.shieldMastery]:'學會後，施放張傘護身時自動生效。'
+    };
+    const [describedEffect,describedUsage]=playerSkillDescriptions[id]||[];
+    const usage=oilUsage[id]||describedUsage||(skill.target==='attack'&&skill.range>0?'選取 '+skill.range+' 格內的目標。':'');
+    const material=skill.materialCount?interfaceCatalog.items.find(item=>item.id===skill.material)?.name:'';
+    return {
+      effect:skill.description||describedEffect||catalogSkill?.description||'',
+      usage:oilSkill&&!passive?'需裝備傘類武器。'+usage:usage,
+      passive,oilSkill,
+      learningLevel:oilSkill?OilParasolRules.bookItems.find(book=>book.bookSkill===id)?.minLevel:null,
+      cooldown:skill.reuse>0?skill.reuse/1000:0,
+      duration:skill.duration||0,
+      mana:window.PlayerAbilityRules?.manaCost(skill)??skill.mp,
+      hp:skill.hp||0,
+      material:material?material+' ×'+skill.materialCount:''
+    };
+  }
   function supports(id){
     const skill=skills[id];
     // Support／debuff／passive skills of every class go to data/class-buffs.js (ClassBuffs). Here: direct damage and healing;
@@ -157,6 +189,6 @@ const PlayerSkills = (() => {
     return pane;
   };
   syncQuickSlots();
-  return {validate,knows,availableIds,isBook,learn,supports,cast,syncQuickSlots};
+  return {validate,knows,availableIds,isBook,learn,description,supports,cast,syncQuickSlots};
 })();
 window.PlayerSkills=PlayerSkills;

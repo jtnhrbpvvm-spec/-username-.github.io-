@@ -217,7 +217,58 @@ function renderInventoryPane(){
 }
 function statusVital(key,text){const row=uiElement('p','',text);row.dataset.playerVital=key;return row}
 function renderStatusPane(){const profile=PlayerClassStats.read();const pane=makeClassicWindow('人物狀態'),name=uiElement('h3','status-name',window.activeCharacterName||job),statsGrid=uiElement('div','classic-stats-grid');pane.classList.add('status-window');for(const [key,label] of [['str','力量'],['dex','敏捷'],['con','體質'],['int','智力'],['wis','精神'],['cha','魅力']]){const row=uiElement('div');row.append(uiElement('span','',label),uiElement('strong','',String(profile.attributes[key]??'—')));statsGrid.append(row)}pane.append(name,uiElement('p','',job+' · Lv. '+profile.level),statsGrid,statusVital('hp','生命　'+hp+' / '+maxHp),statusVital('mp','魔力　'+mp+' / '+maxMp),uiElement('p','','基礎 HP／MP　'+(window.activeVitalGrowth?.maxHp??maxHp)+' ／ '+(window.activeVitalGrowth?.maxMp??maxMp)),uiElement('p','','額外 HP／MP　'+(maxHp-(window.activeVitalGrowth?.maxHp??maxHp))+' ／ '+(maxMp-(window.activeVitalGrowth?.maxMp??maxMp))),uiElement('p','','裝備 HP／MP　'+(window.NativeCombatRules?.vitals().gearHp||0)+' ／ '+(window.NativeCombatRules?.vitals().gearMp||0)),uiElement('p','','套裝 HP／MP　'+(window.NativeCombatRules?.vitals().setHp||0)+' ／ '+(window.NativeCombatRules?.vitals().setMp||0)),uiElement('p','','變身 HP／MP　'+(window.NativeCombatRules?.vitals().polyHp||0)+' ／ '+(window.NativeCombatRules?.vitals().polyMp||0)),uiElement('p','','初始體質／精神　'+playerAttributes.con+' ／ '+playerAttributes.wis),uiElement('p','','總防禦 AC　'+previewArmorClass()),uiElement('p','','魔法防禦 MR　'+(window.NativeCombatRules?.defense().mr||0)),uiElement('p','','自然回血　'+profile.hpRecoveryText),uiElement('p','','自然回魔　'+profile.mpRecoveryText),uiElement('p','','職業傷害加成　近 '+profile.meleeBonus+' ／ 遠 '+profile.rangedBonus),uiElement('p','','武器傷害（小型／大型）　'+(profile.weapon?.damage.join('／')??'空手')),uiElement('p','','套裝加成　'+(profile.equipmentSets.active.length?profile.equipmentSets.active.join('、')+'（'+EquipmentSets.label(profile.equipmentSets)+'）':'未生效')),uiElement('p','classic-note','屬性含已穿戴裝備；武器傷害為原始武器資料。'));return pane}
-function renderMagicPane(){const pane=makeClassicWindow('魔法'),query=uiElement('input','magic-search'),scroll=uiElement('div','classic-grid-scroll'),grid=uiElement('div','classic-item-grid magic-grid'),detail=uiElement('div','classic-item-detail');pane.classList.add('magic-window');query.type='search';query.placeholder='搜尋魔法';query.setAttribute('aria-label','搜尋魔法');function refresh(){grid.replaceChildren();const list=interfaceCatalog.skills.filter(s=>PlayerSkills.knows(s.id)&&s.name&&s.name!=='NULL'&&(!query.value||s.name.includes(query.value)));for(const skill of list){const b=uiElement('button','item-slot');b.title=skill.name;b.setAttribute('aria-label',skill.name);window.QuickSlots?.bindSource(b,{kind:'skill',id:skill.id});b.append(itemIcon(skill));b.onclick=()=>{detail.replaceChildren(uiElement('strong','',skill.name),uiElement('p','','消耗 MP '+(window.PlayerAbilityRules?.manaCost(playerSkillData.skills[skill.id])??skill.mp)+'（原始 '+skill.mp+'）'+' · HP '+skill.hp),uiElement('small','',(Object.hasOwn(OilParasolRules.skills,skill.id)?'學習等級 ':'等級 ')+skill.level+' · 持續 '+skill.duration+' 秒'));if(skill.description)detail.append(uiElement('p','',skill.description));const passive=skill.id===OilParasolRules.skillIds.lightfoot||skill.id===OilParasolRules.skillIds.shieldMastery;const cast=uiElement('button','classic-use',passive?'被動技能':'施放技能');cast.disabled=passive||!PlayerSkills.supports(skill.id);cast.onclick=()=>{if(PlayerSkills.cast(skill.id,{support:true,manual:true}))closePanel()};detail.append(cast);const quick=uiElement('button','classic-use','放入快捷欄');quick.onclick=()=>QuickSlots.pick({kind:'skill',id:skill.id});detail.append(quick);if(!passive&&cast.disabled)detail.append(uiElement('small','','此技能的效果尚待接入。'))};grid.append(b)}}query.oninput=refresh;scroll.append(grid);detail.append(uiElement('p','','只顯示已學會的魔法與職業技能。'));pane.append(query,scroll,detail,uiElement('p','classic-note','使用背包中的魔法書、技術書或精靈水晶學習。'));refresh();return pane}
+function renderMagicPane(){
+ const pane=makeClassicWindow('魔法'),query=uiElement('input','magic-search'),scroll=uiElement('div','classic-grid-scroll');
+ const grid=uiElement('div','classic-item-grid magic-grid'),detail=uiElement('section','classic-item-detail');
+ pane.classList.add('magic-window');
+ query.type='search';query.placeholder='搜尋魔法';query.setAttribute('aria-label','搜尋魔法');
+ detail.setAttribute('aria-label','技能說明');
+ function show(skill,info){
+  detail.replaceChildren(uiElement('strong','',skill.name),uiElement('small','',info?.oilSkill?'學習等級 '+info.learningLevel:'技能階級 '+skill.level));
+  if(info?.effect)detail.append(uiElement('p','skill-effect',info.effect));
+  if(info?.usage)detail.append(uiElement('p','skill-usage',info.usage));
+  const facts=[];
+  if(info?.passive)facts.push('被動技能');
+  else{
+   const mana=info?.mana??skill.mp;
+   facts.push('消耗 '+mana+' MP'+(info?.hp?'、'+info.hp+' HP':''));
+   if(info?.material)facts.push('材料 '+info.material);
+   if(info?.duration)facts.push('持續 '+info.duration+' 秒');
+   if(info?.cooldown)facts.push('冷卻 '+info.cooldown+' 秒');
+  }
+  detail.append(uiElement('p','skill-facts',facts.join(' · ')));
+  const available=PlayerSkills.supports(skill.id);
+  const cast=uiElement('button','classic-use',info?.passive?'被動技能':'施放技能');
+  cast.disabled=!!info?.passive||!available;
+  cast.onclick=()=>{if(PlayerSkills.cast(skill.id,{support:true,manual:true}))closePanel();};
+  const quick=uiElement('button','classic-use','放入快捷欄');
+  quick.onclick=()=>QuickSlots.pick({kind:'skill',id:skill.id});
+  detail.append(cast,quick);
+  if(!info?.passive&&!available)detail.append(uiElement('small','','此技能的效果尚待接入。'));
+ }
+ function refresh(){
+  grid.replaceChildren();
+  const filter=query.value.trim();
+  for(const skill of interfaceCatalog.skills){
+   if(!PlayerSkills.knows(skill.id)||!skill.name||skill.name==='NULL')continue;
+   const info=PlayerSkills.description(skill.id,skill);
+   if(filter&&!skill.name.includes(filter)&&!info?.effect.includes(filter)&&!info?.usage.includes(filter))continue;
+   const button=uiElement('button','item-slot');
+   button.title=info?.effect?skill.name+'：'+info.effect:skill.name;
+   button.setAttribute('aria-label',skill.name);
+   window.QuickSlots?.bindSource(button,{kind:'skill',id:skill.id});
+   button.append(itemIcon(skill));
+   button.onclick=()=>show(skill,info);
+   grid.append(button);
+  }
+ }
+ query.oninput=refresh;
+ scroll.append(grid);
+ detail.append(uiElement('p','','點選技能圖示查看說明。'));
+ pane.append(query,scroll,detail);
+ refresh();
+ return pane;
+}
 const priorClassicPanel=panel;
 panel=function(type){
  if(!['bag','equipment','status','magic'].includes(type)){document.querySelector('#close').hidden=false;document.querySelector('#panel').classList.remove('classic-panel');document.querySelector('#panel').setAttribute('aria-label','遊戲選單');return priorClassicPanel(type)}

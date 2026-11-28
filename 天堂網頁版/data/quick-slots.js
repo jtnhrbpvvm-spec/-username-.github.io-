@@ -88,6 +88,10 @@ const QuickSlots=(()=>{
       button.onclick=()=>{if(performance.now()>=suppressUntil)activate(index);};
       if(payload){
         const data=payload.kind==='item'?catalog.get(payload.key):interfaceCatalog.skills.find(s=>s.id===payload.id);
+        if(payload.kind==='skill'){
+          const info=window.PlayerSkills?.description(payload.id,data);
+          if(info){const summary=info.passive?'被動技能':info.mana+' MP'+(info.cooldown?' · 冷卻 '+info.cooldown+' 秒':'');button.title=[name+' · '+summary,info.effect,info.usage,'拖曳交換，向下拉切換自動使用，右鍵清空'].filter(Boolean).join('\n');}
+        }
         if(data?.icon){const img=document.createElement('img');img.src=data.icon;img.alt='';img.draggable=false;button.prepend(img);}
         else button.prepend(uiElement('span','',name.slice(0,1)));
         if(payload.kind==='item')button.append(uiElement('b','shortcut-potions',String(amounts[payload.key]||0)));
