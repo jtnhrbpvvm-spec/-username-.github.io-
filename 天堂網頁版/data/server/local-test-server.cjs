@@ -11,7 +11,7 @@ function createGameServer(options={}){
  const root=options.root||path.resolve(__dirname,'../..');
  const database=options.database||path.join(__dirname,'runtime.sqlite');
  const settings=options.settings||JSON.parse(fs.readFileSync(path.join(__dirname,'server-settings.json'),'utf8'));
- if(!options.settings)Object.assign(settings.items,OIL_PARASOL.itemRules);
+ if(!options.settings){Object.assign(settings.items,OIL_PARASOL.itemRules);settings.items['etcitem:990201']={...settings.items['etcitem:40087']};}
  if(!options.settings)for(const key of require('../item-properties.js').stackableMaterialKeys){
   if(settings.items[key])settings.items[key].stackable=true;
  }
@@ -64,6 +64,8 @@ function createGameServer(options={}){
    const rule=Object.hasOwn(settings.items,item.key)?settings.items[item.key]:null;
    if(!rule||typeof item.uid!=='string'||!item.uid||item.uid.length>80||ids.has(item.uid))fail(400,'物品資料有誤。');
    ids.add(item.uid);int(item.count);
+   if(item.weaponBlessing!==undefined&&(rule.kind!=='weapon'||!['blessed','damaged'].includes(item.weaponBlessing)))fail(400,'武器祝福資料有誤。');
+   if(item.weaponBlessing==='damaged'&&item.slot)fail(400,'毀損的武器無法穿戴。');
    if((item.attributeScroll!==undefined||item.attributeRank!==undefined)&&
       (rule.kind!=='weapon'||!/^etcitem:5626[1-4]$/.test(item.attributeScroll)||!Number.isInteger(item.attributeRank)||item.attributeRank<1||item.attributeRank>5))fail(400,'武器屬性資料有誤。');
    if(!rule.stackable&&item.count!==1||warehouse&&item.slot)fail(400,'物品堆疊或穿戴資料有誤。');

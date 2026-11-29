@@ -99,7 +99,7 @@ const DBGameRules = (() => {
   function take(next,key,count,enchant=null){
     let needed=count;
     for(const entry of next){
-      if(entry.key!==key||entry.slot||enchant!==null&&(entry.enchant||0)!==enchant)continue;
+      if(entry.key!==key||entry.slot||entry.weaponBlessing==='damaged'||enchant!==null&&(entry.enchant||0)!==enchant)continue;
       const used=Math.min(needed,entry.count);entry.count-=used;needed-=used;
       if(!needed)break;
     }

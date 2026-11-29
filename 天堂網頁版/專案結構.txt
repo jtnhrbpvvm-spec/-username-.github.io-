@@ -601,3 +601,10 @@ NPC 穿衣服（2026-11-13）：
   addMob 時還沒到就直接以死亡狀態生成 → 重新整理、重進遊戲不會提早重生（同一台瀏覽器共用）。
 - 清單：BOSS資料清單.md 第〇節。
 - 2026-11-22 使用者指定（build.js BOSS_EXTRA）：克特→說話之島碼頭 32631,32977（8h）、傑羅斯→龍之谷地監 6 樓（3h，借古代巨人外觀）、巨大飛龍→龍之谷 [BOSS] 飛龍同範圍（6h＝飛龍兩倍）。共 85 隻。
+
+【2026-11-29 賦予祝福卷軸（v20261129a）】
+- data/weapon-blessing.js：新增 etcitem:990201「賦予祝福卷軸」，沿用武器卷軸圖示；僅註冊物品與使用功能，沒有商店、掉落、合成或新手贈送管道。index.html 在 level10-potion-data.js 後、owned-inventory.js 前載入。
+- WeaponBlessing.{id,key,present,use,apply,error}：選取單把武器，三種結果以 Math.floor(Math.random()*3) 等機率判定，每次消耗一張。成功寫入 entry.weaponBlessing="blessed"，名稱前綴「祝福的」，傷害 +3、命中 +1（近／遠攻依武器種類），不能重複祝福；不變可再次嘗試；毀損寫入 "damaged"，名稱後綴「(毀損)」、強制卸下，禁止裝備、使用、再祝福及強化。
+- owned-inventory.js 保留原有 bless（祝福／詛咒）、enchant、soul 及屬性強化；祝福狀態跟隨武器存檔、倉庫及角色轉移，缺欄位的舊物品維持普通狀態。存檔失敗整筆回復，包含卷軸、穿戴與武器狀態。毀損武器不可當製作材料；auto-sell.js 保護祝福／毀損裝備，手動出售優先普通物品。
+- classic-panels.js 顯示祝福加成／毀損說明；毀損裝備停用穿戴按鈕。data/server/local-test-server.cjs 同步新道具與狀態驗證。
+- tools/weapon-blessing.test.cjs：機率邊界、成功／不變／毀損、裝備中強制卸下、重複與無效使用、存檔失敗、倉庫與讀檔保存、弓箭與近戰加成。
