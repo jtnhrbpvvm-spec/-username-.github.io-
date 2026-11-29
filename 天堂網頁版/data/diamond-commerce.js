@@ -99,7 +99,7 @@ const DiamondCommerce=(()=>{
   try{let results;
    if(kind==='style'){const drawn=TransformCards.draw(count);if(drawn.length!==count)throw new Error('變身卡抽取失敗。');results=drawn.map(card=>({id:card.n,tier:STYLE_GRADES[card.g]}));}
    else if(window.LocalServerClient?.online){results=(await LocalServerClient.act(cfg.route,{count})).results||[];}
-   else if(G.free){if(window.gameFlowState!=='playing'||!window.OwnedInventory)throw new Error('請先進入遊戲角色。');if(OwnedInventory.items.length+count>179)throw new Error('背包空間不足，請先整理背包。');
+   else if(G.free){if(window.gameFlowState!=='playing'||!window.OwnedInventory)throw new Error('請先進入遊戲角色。');
     const rolled=G.draw(count,Math.random);if(!OwnedInventory.reward(0,rolled.map(r=>({key:r.key,count:1}))))throw new Error('背包空間不足或無法放入，請先整理背包。');results=rolled.map(r=>({id:r.id,tier:r.tier}));}
    else throw new Error(cfg.title+'需要登入本機多人伺服器。');
    const shown=await film;st.results=results;if(shown)resultOverlay(shown,cfg,results);const rank=r=>G.tiers.findIndex(t=>t.tier===r.tier),best=results.reduce((a,b)=>rank(b)>rank(a)?b:a,results[0]);

@@ -1,6 +1,7 @@
 // 角色持有物品；原始物品定義不是背包內容。所有變更與角色狀態一併保存。
 window.OwnedInventory=(()=>{
  const catalog=new Map(INTERFACE_CATALOG.items.map(i=>[i.kind+':'+i.id,i])),rules=ITEM_USE_RULES,cooldowns=new Map();
+ const inventoryCapacity=rules.maxSizeExclusive-1,warehouseCapacity=rules.warehouseCapacity??inventoryCapacity;
  let owner='',entries=[],warehouse=[],collection=[],skillState={ids:[],element:''},sequence=0;
  const isEquipmentKey=key=>/^(weapon|armor):/.test(key);
  for(const [key,rule] of Object.entries(rules.definitions))if(isEquipmentKey(key))rule.stackable=false;
@@ -8,7 +9,7 @@ window.OwnedInventory=(()=>{
   if(!Array.isArray(rows))return rows;
   const extra=rows.reduce((n,e)=>n+(isEquipmentKey(e?.key)&&Number.isSafeInteger(e.count)&&e.count>1?e.count-1:0),0);
   if(!extra)return rows;
-  if(rows.length+extra>=rules.maxSizeExclusive)return null;
+  if(rows.length+extra>warehouseCapacity)return null;
   const used=new Set(rows.map(e=>e?.uid));
   return rows.flatMap(e=>{
    if(!isEquipmentKey(e?.key)||!Number.isSafeInteger(e.count)||e.count<=1)return [e];
@@ -36,8 +37,9 @@ window.OwnedInventory=(()=>{
   const attribute=window.ItemEffects?.elementInfo(e);
   return attribute?{...item,attribute}:item;
  },config=e=>({...rules.definitions[e.key],bless:e.bless??rules.definitions[e.key]?.bless});
- function validate(rows,role=null,charLevel=1){
-  if(!Array.isArray(rows)||rows.length>=rules.maxSizeExclusive)return '背包格式或容量有誤';
+ // 舊存檔可讀取原有格數，交易只允許維持或縮減超額格數。
+ function validate(rows,role=null,charLevel=1,capacity=warehouseCapacity){
+  if(!Array.isArray(rows)||rows.length>capacity)return '背包格式或容量有誤';
   const ids=new Set(),used=new Set();for(const e of rows){
    if(!e||typeof e.uid!=='string'||!e.uid||e.uid.length>80||ids.has(e.uid)||!catalog.has(e.key)||!Number.isSafeInteger(e.count)||e.count<=0||e.count>2147483647)return '背包物品資料有誤';ids.add(e.uid);
    const r=config(e),item=definition(e);if(!r)return '道具設定不存在';if(!r.stackable&&e.count!==1)return '非堆疊物品數量有誤';if(e.slot!==undefined&&e.slot!==null&&typeof e.slot!=='string')return '穿戴欄位格式有誤';
@@ -52,7 +54,7 @@ window.OwnedInventory=(()=>{
  function sync(){window.DBGameRules?.syncVitals();potions=entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').reduce((n,e)=>n+e.count,0);stats();if(typeof updateReferenceHud==='function')updateReferenceHud()}
  function refresh(){sync();if(window.FloatingWindows){FloatingWindows.refreshInventory();return;}if(document.querySelector('#panel.classic-panel:not([hidden])')&&typeof classicTab!=='undefined'&&['bag','equipment','status'].includes(classicTab))panel(classicTab)}
  function transact(next,effect={}){
-  if(window.gameFlowState!=='playing'||!owner||owner!==window.activeCharacterId)return false;const autoResult=window.AutoSell?.processRows(next);if(autoResult?.error){toast(autoResult.error);return false;}if(autoResult)next=autoResult.rows;const error=validate(next,job,level());if(error){toast(error);return false}
+  if(window.gameFlowState!=='playing'||!owner||owner!==window.activeCharacterId)return false;const autoResult=window.AutoSell?.processRows(next);if(autoResult?.error){toast(autoResult.error);return false;}if(autoResult)next=autoResult.rows;const error=validate(next,job,level(),Math.max(inventoryCapacity,entries.length));if(error){toast(error);return false}
   const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldElixirs=window.activeElixirStats,oldAttributes=window.playerAttributes,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;entries=clone(next);collection=effect.collection??collection;warehouse=effect.warehouse??warehouse;skillState=effect.skills??skillState;window.activePotionBuffs=effect.potionBuffs??window.activePotionBuffs;hp=effect.hp??hp;mp=effect.mp??mp;
   if(effect.elixirStats){
     window.activeElixirStats=effect.elixirStats;
@@ -180,7 +182,7 @@ window.OwnedInventory=(()=>{
     if(stack.count+count>2147483647)return '欄位不足或堆疊已滿。';
     stack.count+=count;
    }else{
-    if(to.length+1>=rules.maxSizeExclusive)return '欄位不足或堆疊已滿。';
+    if(to.length>=(withdraw?inventoryCapacity:warehouseCapacity))return '欄位不足或堆疊已滿。';
     const movedUid=count<item.count||to.some(entry=>entry.uid===uid)?nextItemUid([...next,...storage]):uid;
     to.push({...item,count,uid:movedUid,slot:null});
    }
@@ -384,5 +386,5 @@ window.OwnedInventory=(()=>{
  function sortInventory(){return transact(sortedItems(entries));}
  function usePotion(){const e=entries.find(i=>i.key==='etcitem:40010')||entries.find(i=>window.NativePotions?.isHealing(i.key)||rules.handlers[config(i).handler]?.kind==='hpGaussian');if(!e){toast('背包中沒有回復藥水。');return false}return use(e.uid)}
  document.querySelector('#heal').onclick=usePotion;potions=0;
- return {splitLegacyEquipment,collect,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,get warehouseCapacity(){return rules.maxSizeExclusive-1},trade,buyBatch,receive,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};
+ return {splitLegacyEquipment,collect,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,warehouseCapacity,trade,buyBatch,receive,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};
 })();

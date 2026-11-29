@@ -5,6 +5,7 @@ const DIAMOND_SHOP=require('../diamond-shop-data.js');
 const WUHUN_GACHA=require('../wuhun-gacha-data.js'); // 武魂扭蛋機獎池與機率（與遊戲共用）
 const OIL_PARASOL=require('../oil-parasol-rules.js');
 const DOLL_GACHA=require('../doll-gacha-data.js'); // 魔法娃娃扭蛋機（2026-11-17，與遊戲共用）
+const INVENTORY_CAPACITY=200,WAREHOUSE_CAPACITY=250;
 let healingCache=null;
 function healingData(){if(healingCache)return healingCache;const vm=require('node:vm'),c={};c.window=c;vm.createContext(c);for(const file of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','player-skill-data.js','native-dungeon-maps.js','native-collision-data.js','native-collision.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),c);return healingCache={skills:vm.runInContext('playerSkillData.skills',c),rules:c.ITEM_USE_RULES.definitions,maps:c.NATIVE_DUNGEON_MAPS,collision:c.NativeCollision};}
 function createGameServer(options={}){
@@ -61,8 +62,9 @@ function createGameServer(options={}){
   db.prepare('INSERT INTO states(user_id,revision,payload) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload').run(id,old.revision+1,JSON.stringify(next));
   return {revision:old.revision+1,...next};
  }
- function validInventory(items,warehouse=false){
-  if(!Array.isArray(items)||items.length>250)fail(400,'背包或倉庫容量有誤。');
+ function validInventory(items,warehouse=false,previousSize=0){
+  const limit=warehouse?WAREHOUSE_CAPACITY:Math.max(INVENTORY_CAPACITY,previousSize);
+  if(!Array.isArray(items)||items.length>limit)fail(400,'背包或倉庫容量有誤。');
   const ids=new Set(),slots=new Set();
   for(const item of items){
    const rule=Object.hasOwn(settings.items,item.key)?settings.items[item.key]:null;
@@ -89,14 +91,15 @@ function createGameServer(options={}){
    text(c.name,12);if(typeof c.id!=='string'||!c.id||c.id.length>80||ids.has(c.id)||names.has(c.name))fail(400,'角色名稱或識別碼重複。');
    ids.add(c.id);names.add(c.name);
    if(!(creationRules?.validGender(c.role,c.gender)??[0,1].includes(c.gender))||!(creationRules?.validStats(c.role,c.stats)||c.stats&&Object.keys(rules.base).every(k=>Number.isInteger(c.stats[k])&&c.stats[k]>=rules.base[k]&&c.stats[k]<=rules.base[k]+rules.points)&&Object.keys(rules.base).reduce((n,k)=>n+c.stats[k],0)===75))fail(400,'角色能力值有誤。');
-   int(c.level||1,1,100);validInventory(c.inventory||[]);
+   const previous=snapshot(user.id).characters.find(row=>row?.id===c.id);
+   int(c.level||1,1,100);validInventory(c.inventory||[],false,previous?.inventory?.length||0);
    for(const item of c.inventory||[]){
     const parasol=OIL_PARASOL.itemRules[item.key];
     if(item.slot&&parasol?.kind==='weapon'&&c.role!=='油傘女')fail(400,'傘類武器限油傘女裝備。');
    }
-   const previous=snapshot(user.id).characters.find(row=>row?.id===c.id);if(Object.keys(rules.base).some(k=>c.stats[k]>20)&&(!previous||Object.keys(rules.base).some(k=>previous.stats[k]!==c.stats[k])))fail(400,'創角單項屬性最高 20。');
-   const old=snapshot(user.id).characters.find(row=>row?.id===c.id);c.diamonds=old?.diamonds||0; // 鑽石只允許由伺服器交易修改。
-   c.mercPoints=old?.mercPoints||0;c.mercContract=old?.mercContract||null;c.dailyDiamond=old?.dailyDiamond||null; // 傭兵點數與雇用合約也只由伺服器修改。
+   if(Object.keys(rules.base).some(k=>c.stats[k]>20)&&(!previous||Object.keys(rules.base).some(k=>previous.stats[k]!==c.stats[k])))fail(400,'創角單項屬性最高 20。');
+   c.diamonds=previous?.diamonds||0; // 鑽石只允許由伺服器交易修改。
+   c.mercPoints=previous?.mercPoints||0;c.mercContract=previous?.mercContract||null;c.dailyDiamond=previous?.dailyDiamond||null; // 傭兵點數與雇用合約也只由伺服器修改。
   }
   validInventory(state.warehouse||[],true);
   for(const old of snapshot(user.id).characters.filter(Boolean)){
@@ -141,7 +144,7 @@ function createGameServer(options={}){
   const rule=settings.items[item.key];if(!rule)fail(400,'道具不存在。');
   const existing=rule.stackable?character.inventory.find(e=>e.key===item.key&&!e.slot&&(e.enchant||0)===(item.enchant||0)):null;
   if(existing){int(existing.count+item.count);existing.count+=item.count;return;}
-  if(character.inventory.length>=250)fail(409,'背包空間不足。');
+  if(character.inventory.length>=INVENTORY_CAPACITY)fail(409,'背包空間不足。');
   character.inventory.push({...item,uid:crypto.randomUUID(),slot:null});
  }
  function gold(character,amount){
@@ -389,7 +392,6 @@ function createGameServer(options={}){
       const GACHA=route==='/api/gacha/doll'?DOLL_GACHA:WUHUN_GACHA;
       const count=input.count===10?10:input.count===1?1:fail(400,'召喚次數不正確。'),cost=GACHA.prices[count],balance=int(c.diamonds||0,0);if(balance<cost)fail(400,'鑽石不足，需要 '+cost+' 鑽石。');
       const random=()=>crypto.randomInt(0,1e9)/1e9,results=GACHA.draw(count,random);
-      if((c.inventory||[]).length+results.length>179)fail(409,'背包空間不足，請先整理背包。');
       c.diamonds=balance-cost;for(const r of results)give(c,{key:r.key,count:1});save(user.id,state);return {results:results.map(r=>({id:r.id,tier:r.tier}))};
      }
      // ---- 每日任務鑽石（2026-11-17）：完成 1 個每日任務給 10 鑽，每天（清晨 5 點重置）最多 10 次＝100 鑽；任務進度在角色存檔 character.daily ----

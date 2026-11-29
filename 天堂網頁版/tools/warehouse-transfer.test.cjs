@@ -17,7 +17,7 @@ function fixture(inventory, storage = []) {
   const context = {
     activeCharacterId:'hero',activeCharacterLevel:60,gameFlowState:'playing',job:'騎士',hp:100,mp:20,worldX:0,worldY:0,
     INTERFACE_CATALOG:{items:[{kind:'weapon',id:1},{kind:'etcitem',id:40308},{kind:'etcitem',id:2}]},
-    ITEM_USE_RULES:{definitions:rules,handlers:{},maxSizeExclusive:itemRules.window.ITEM_USE_RULES.maxSizeExclusive},
+    ITEM_USE_RULES:{...itemRules.window.ITEM_USE_RULES,definitions:rules,handlers:{}},
     DBGameRules:{syncVitals(){},automaticSkills:(role, level, skills)=>skills},
     CharacterActions:{weapon:'unarmed',available:{weapons:['unarmed']},dead:false,reset(){}},
     GameEntry:{saveActive:()=>!failSave},
@@ -73,10 +73,11 @@ test('可部分存入堆疊，天幣獨立存取，批次失敗不會部分入�
   assert.equal(bag.sortWarehouse(),'');
 });
 
-test('背包與倉庫可填滿 250 格，第 251 格會拒絕存取',()=>{
-  const gear = (prefix,count) => Array.from({length:count},(_,i)=>({uid:prefix+i,key:'weapon:1',count:1,slot:null}));
+const gear = (prefix,count) => Array.from({length:count},(_,i)=>({uid:prefix+i,key:'weapon:1',count:1,slot:null}));
+test('背包上限 200 格，倉庫上限 250 格',()=>{
   for(const withdraw of [true,false]){
-    const inventory = gear('bag',withdraw?249:2);
+    const limit = withdraw?200:250;
+    const inventory = gear('bag',withdraw?199:2);
     const storage = gear('storage',withdraw?2:249);
     const {bag} = fixture(inventory,storage);
     const prefix = withdraw?'storage':'bag';
@@ -85,9 +86,23 @@ test('背包與倉庫可填滿 250 格，第 251 格會拒絕存取',()=>{
 
     assert.equal(bag.warehouseCapacity,250);
     assert.equal(bag.transfer(prefix+'0',withdraw,0),'');
-    assert.equal(destination().length,250);
+    assert.equal(destination().length,limit);
     assert.match(bag.transfer(prefix+'1',withdraw,0),/欄位不足/);
-    assert.equal(destination().length,250);
+    assert.equal(destination().length,limit);
     assert.equal(source()[0].uid,prefix+'1');
   }
+});
+
+test('舊背包超額時可保留和存入倉庫，超額格逐步減少後不能再取回',()=>{
+  const {bag}=fixture(gear('bag',202),gear('storage',1));
+  assert.equal(bag.items.length,202);
+  assert.equal(bag.receive('weapon',1),false);
+  assert.equal(bag.transfer('bag0',false,0),'');
+  assert.equal(bag.items.length,201);
+  assert.match(bag.transfer('storage0',true,0),/欄位不足/);
+  assert.equal(bag.transfer('bag1',false,0),'');
+  assert.equal(bag.items.length,200);
+  assert.equal(bag.transfer('bag2',false,0),'');
+  assert.equal(bag.transfer('storage0',true,0),'');
+  assert.equal(bag.items.length,200);
 });

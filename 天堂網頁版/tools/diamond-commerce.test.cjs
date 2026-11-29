@@ -54,7 +54,7 @@ test('修復捲以 300 鑽或 500 傭兵點購買，額度不足與背包滿時�
   assert.equal(purchased.inventory[0].key,'etcitem:990202');
   assert.equal(purchased.inventory[0].count,2);
 
-  const full={...purchased,inventory:Array.from({length:250},(_,i)=>({uid:'gear-'+i,key:'weapon:1',count:1,slot:null}))};
+  const full={...purchased,inventory:Array.from({length:200},(_,i)=>({uid:'gear-'+i,key:'weapon:1',count:1,slot:null}))};
   save(full);
   assert.equal((await diamond()).status,409);
   assert.equal((await merc()).status,409);
@@ -65,6 +65,21 @@ test('修復捲以 300 鑽或 500 傭兵點購買，額度不足與背包滿時�
   assert.equal((await diamond()).status,400);
   assert.equal((await merc()).status,400);
   assert.deepEqual(current(),poor);
+
+  const legacy={...full,name:'容量測試',role:'騎士',gender:0,level:1,stats:{str:20,dex:12,con:14,wis:9,cha:12,int:8},
+   inventory:[...full.inventory,{uid:'legacy',key:'weapon:1',count:1,slot:null}]};
+  save(legacy);
+  const store=Array.from({length:250},(_,i)=>({uid:'stored-'+i,key:'weapon:1',count:1,slot:null}));
+  const revision=()=>db.prepare('SELECT revision FROM states WHERE user_id=?').get(user.id).revision;
+  const put=(c,warehouse)=>fetch(base+'/api/state',{method:'PUT',headers:{'Content-Type':'application/json',Cookie:cookie},
+   body:JSON.stringify({revision:revision(),characters:[c,null,null,null],warehouse})});
+  let response=await put(legacy,store);
+  assert.equal(response.status,200,await response.clone().text());
+  assert.equal((await put({...legacy,inventory:[...legacy.inventory,{...legacy.inventory.at(-1),uid:'extra'}]},store)).status,400);
+  response=await put({...legacy,inventory:full.inventory},store);
+  assert.equal(response.status,200,await response.clone().text());
+  assert.equal((await put(legacy,store)).status,400);
+  assert.equal((await put({...legacy,inventory:full.inventory},[...store,{...store[0],uid:'extra-storage'}])).status,400);
  }finally{
   db.close();
   await new Promise(resolve=>server.close(resolve));
