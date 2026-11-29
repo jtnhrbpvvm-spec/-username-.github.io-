@@ -122,6 +122,7 @@ const IslandCombat=(()=>{
     }
     const boostedPhysical=(meleeElf&&buffs?.active?.(171))||(job==='黑妖'&&!bow&&buffs?.active?.(102));
     if(boostedPhysical&&Math.random()<.33)amount=Math.floor(amount*1.5);
+    if(job==='黑妖'&&!bow&&buffs?.active?.(105)&&Math.random()<.2)amount*=2;
     return {amount,weaponStrike:proc?(type==='claw'?'爆擊':'雙擊'):null};
   }
   function hit(mob,interrupt=false){
@@ -198,7 +199,7 @@ const IslandCombat=(()=>{
         const beforeHp=mob.hp;
         const proc=beforeHp&&(!mob.spawn.resident||mob.spawn.npc.hp>0)
           ? window.TdjSystems?.rollEnchantProc(mob,damage) : null;
-        IslandMonsters.damage(mob,damage+(proc?.damage||0));
+        IslandMonsters.damage(mob,damage+(proc?.damage||0),{weaponStrike});
         if(weaponStrike&&mob.hp<beforeHp){mob.weaponStrike=weaponStrike;mob.weaponStrikeUntil=movementTime()+650;}
         if(proc&&mob.hp<beforeHp)window.TdjSystems.applyEnchantProc(proc);
         if(offhand)followUp={mob,damage:offhand,at:movementTime()+180};

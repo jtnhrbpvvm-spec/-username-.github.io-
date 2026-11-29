@@ -35,9 +35,9 @@ const ClassBuffs=(()=>{
   201:{dodge:5},204:{dmg:4,hit:4},206:{mpr:2},209:{sp:2},211:{red:2},213:{},214:{ac:-8},216:{stats:{str:1,con:1,dex:1,wis:1,int:1}},
   218:{},219:{dmg:10},226:{gigantic:1},
   // 黑妖：附加劇毒觸發中毒、毒性抵抗阻止感染；影之防護 AC−3、行走加速＝加速。
-  //  雙重破壞 dmg+4、暗影閃避 閃避+5、暗影之牙 dmg+5、力量提升 str+2、敏捷提升 dex+2、迴避提升 閃避+5
+  //  暗影閃避 閃避+5、暗影之牙 dmg+5、力量提升 str+2、敏捷提升 dex+2、迴避提升 閃避+5
   169:{ac:-3},170:{mpr:3},171:{},174:{bowHit:6},175:{},176:{dmg:2},
-  98:{},99:{ac:-3},101:{speed:'haste'},102:{},104:{},105:{dmg:4},106:{dodge:5},107:{dmg:5},109:{stats:{str:2}},110:{stats:{dex:2}},111:{dodge:5},
+  98:{},99:{ac:-3},101:{speed:'haste'},102:{},104:{},105:{},106:{dodge:5},107:{dmg:5},109:{stats:{str:2}},110:{stats:{dex:2}},111:{dodge:5},
   [oil.shield]:{},[oil.step]:{stats:{dex:3},dodge:4},
  };
  // Monster debuffs: mobDmg (less damage dealt), stun／sleep, silence, root, slow, dot.
