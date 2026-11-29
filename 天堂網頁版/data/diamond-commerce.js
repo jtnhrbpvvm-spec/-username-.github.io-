@@ -1,4 +1,4 @@
-// 鑽石商城與扭蛋框架；價格與正式獎池由營運設定後才開放。
+// 鑽石商城、扭蛋與交易所。
 const DiamondCommerce=(()=>{
  const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls||'';if(text!==undefined)n.textContent=text;return n;};
  const button=(text,fn)=>{const b=el('button','dc-button',text);b.type='button';b.onclick=fn;return b;};
@@ -23,7 +23,26 @@ const DiamondCommerce=(()=>{
  }
  function shop(body){
   if(tab){body.append(el('div','dc-empty',shopTabs[tab]+'商品準備中｜使用貨幣：鑽石'));return;}
-  body.append(el('div','dc-empty','目前沒有販售商品'));
+  const grid=el('div','dc-products');
+  for(const product of DIAMOND_SHOP_PRODUCTS){
+   const item=INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===product.itemId);
+   if(!item)continue;
+   const card=el('article','dc-product');
+   const buy=button(busy?'處理中…':'購買',()=>buyProduct(product,item.name));
+   buy.disabled=busy||balance()<product.cost;
+   card.append(itemIcon(item),el('h3','',item.name+' × '+product.count),el('span','dc-price','💎 '+product.cost+' 鑽石'),buy);
+   grid.append(card);
+  }
+  body.append(grid);
+ }
+ async function buyProduct(product,name){
+  if(busy||window.gameFlowState!=='playing'||!confirm('花費 '+product.cost+' 鑽石購買 '+name+' × '+product.count+'？'))return;
+  busy=true;notice='';render();
+  try{
+   if(window.LocalServerClient?.online)await LocalServerClient.act('/api/shop/diamond',{itemId:product.itemId});
+   else GameEntry.buyDiamondProduct(product.itemId);
+   notice='已購買 '+name+' × '+product.count+'。';
+  }catch(error){notice=error.message;}finally{busy=false;render();}
  }
  // 扭蛋機（2026-11-17）：武魂扭蛋機（wuhun-gacha-data.js）與魔法娃娃扭蛋機（doll-gacha-data.js）共用同一套畫面與流程。
  //  有連本機多人伺服器 → 伺服器擲骰扣鑽（/api/gacha/wuhun、/api/gacha/doll）；

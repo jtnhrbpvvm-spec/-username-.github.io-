@@ -2,13 +2,18 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function fixture(rows,fail=false){
  const weapon={id:1,kind:'weapon',name:'長劍',type:'sword',mode:'sword',sourceRules:{hitmodifier:2,dmgmodifier:4}};
  const bow={...weapon,id:2,name:'長弓',type:'bow'};
+ const armor=[['盔甲','armor'],['盾牌','shield'],['戒指','ring']].map(([name,type],index)=>({id:10+index,kind:'armor',name,type,ac:-2,sourceRules:{m_def:4}}));
  const scroll={id:40087,kind:'etcitem',name:'對武器施法的卷軸',type:'scroll'};
- const c={INTERFACE_CATALOG:{items:[weapon,bow,scroll]},ITEM_USE_RULES:{definitions:{'weapon:1':{stackable:false,bless:1},'weapon:2':{stackable:false,bless:1},'etcitem:40087':{stackable:true}},handlers:{},maxSizeExclusive:180},
+ const definitions={'weapon:1':{stackable:false,bless:1},'weapon:2':{stackable:false,bless:1},'etcitem:40087':{stackable:true}};
+ for(const item of armor)definitions['armor:'+item.id]={stackable:false,bless:1};
+ const c={INTERFACE_CATALOG:{items:[weapon,bow,...armor,scroll]},ITEM_USE_RULES:{definitions,handlers:{},maxSizeExclusive:251},
   ItemProperties:require('../data/item-properties.js'),activeCharacterId:'hero',activeCharacterLevel:60,gameFlowState:'playing',job:'騎士',hp:100,mp:50,worldX:0,worldY:0,
   CharacterActions:{available:{weapons:['unarmed','sword']},weapon:'unarmed',dead:false,reset(mode){this.weapon=mode;}},
   CreationRules:{canEquip:()=>true},characterMovementBlocked:()=>false,movementAnimating:()=>false,
-  DBGameRules:{syncVitals(){},automaticSkills:(r,l,s)=>s},GameEntry:{saveActive:()=>!fail},document:{querySelector:()=>({})},stats(){},toast(){},Math:Object.create(Math)};
- c.window=c;vm.createContext(c);for(const name of ['weapon-blessing.js','owned-inventory.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
+  DBGameRules:{syncVitals(){},automaticSkills:(r,l,s)=>s,rows:()=>[],reduction:()=>0},
+  PlayerClassStats:{read:()=>({level:60,attributes:{dex:12,wis:12},equipmentSets:{}})},
+  GameEntry:{saveActive:()=>!fail},document:{querySelector:()=>({})},stats(){},toast(){},Math:Object.create(Math)};
+ c.window=c;vm.createContext(c);for(const name of ['weapon-blessing.js','owned-inventory.js','native-combat-rules.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
  c.OwnedInventory.activate(rows||[{uid:'w',key:'weapon:1',count:1,slot:'weapon',enchant:7,soul:{id:42,lv:2}},{uid:'s',key:'etcitem:990201',count:2,slot:null}]);
  return {c,bag:c.OwnedInventory,api:c.WeaponBlessing};
 }
@@ -20,6 +25,41 @@ test('三等分機率邊界、每次扣一張，成功加成及前綴且禁止�
   if(state==='blessed'){assert.equal(w.item.name,'祝福的 長劍');assert.deepEqual(c.ItemProperties.attackModifiers(w.item,false),{hit:3,damage:7});assert.equal(api.apply('s','w'),false);assert.equal(bag.snapshot.find(e=>e.uid==='s').count,1);}
   else if(state==='damaged'){assert.equal(w.item.name,'長劍(毀損)');assert.equal(w.slot,null);assert.equal(c.CharacterActions.weapon,'unarmed');assert.equal(bag.use('w'),false);assert.equal(bag.equip('w'),false);assert.equal(api.apply('s','w'),false);}
   else assert.equal(w.slot,'weapon');
+ }
+});
+test('防具、盾牌與飾品三種結果、實戰 AC／MR、倉庫與重新讀入',()=>{
+ for(const [id,slot] of [[10,'armor'],[11,'shield'],[12,'ring1']]){
+  for(const [roll,state] of [[0,'blessed'],[.5,undefined],[.9,'damaged']]){
+   const {c,bag,api}=fixture([{uid:'gear',key:'armor:'+id,count:1,slot,enchant:4},{uid:'s',key:'etcitem:990201',count:2}]);
+   const before=c.NativeCombatRules.defense();
+   c.Math.random=()=>roll;
+   assert.equal(api.apply('s','gear'),true);
+   const entry=bag.items[0],after=c.NativeCombatRules.defense();
+   assert.equal(bag.items[1].count,1);
+   assert.equal(entry.weaponBlessing,state);
+   assert.equal(entry.enchant,4);
+   assert.equal(entry.slot,state==='damaged'?null:slot);
+   if(state==='blessed'){
+    assert.equal(after.ac-before.ac,-1);
+    assert.equal(after.mr-before.mr,3);
+    assert.equal(entry.item.weaponBlessing,'blessed');
+    assert.equal(api.apply('s','gear'),false);
+    assert.equal(bag.unequip('gear'),true);
+   }else if(state==='damaged'){
+    assert.match(entry.item.name,/\(毀損\)$/);
+    assert.equal(bag.use('gear'),false);
+    assert.equal(bag.equip('gear'),false);
+   }else{
+    assert.equal(after.ac,before.ac);
+    assert.equal(after.mr,before.mr);
+    continue;
+   }
+   assert.equal(bag.transfer('gear',false,0),'');
+   bag.activate(bag.snapshot,bag.warehouse);
+   assert.equal(bag.storedItems[0].weaponBlessing,state);
+   assert.equal(bag.transfer('gear',true,0),'');
+   assert.equal(bag.items.find(row=>row.uid==='gear').weaponBlessing,state);
+  }
  }
 });
 test('存檔失敗回復卷軸、武器狀態及穿戴',()=>{
@@ -51,10 +91,68 @@ test('不變可再嘗試；最後一張卷軸移除；無效目標及倒地不�
  const {c,bag,api}=fixture();c.Math.random=()=>.5;assert.equal(api.apply('s','w'),true);c.Math.random=()=>0;assert.equal(api.apply('s','w'),true);assert(!bag.snapshot.some(e=>e.uid==='s'));
  const f=fixture(),before=JSON.stringify(f.bag.snapshot);assert.equal(f.api.apply('s','s'),false);assert.equal(f.api.apply('missing','w'),false);f.c.CharacterActions.dead=true;assert.equal(f.api.apply('s','w'),false);assert.equal(JSON.stringify(f.bag.snapshot),before);
 });
-test('正式物品目錄的編號不衝突，卷軸沿用現有圖示且沒有取得配方',()=>{
+test('毀損修復捲清除強化並保留物品編號與原生狀態',()=>{
+ const damaged={uid:'w',key:'weapon:1',count:1,slot:null,bless:0,weaponBlessing:'damaged',enchant:7,attributeScroll:'etcitem:56261',attributeRank:3,soul:{id:42,lv:2}};
+ const armor={uid:'a',key:'armor:12',count:1,slot:null,weaponBlessing:'damaged',enchant:4};
+ const scroll={uid:'r',key:'etcitem:990202',count:2};
+ const {bag,api}=fixture([damaged,armor,scroll]);
+ assert.equal(api.repair('r','w'),true);
+ assert.equal(bag.items.find(entry=>entry.uid==='r').count,1);
+ assert.equal(api.repair('r','w'),false);
+ assert.equal(bag.items.find(entry=>entry.uid==='r').count,1);
+ assert.equal(api.repair('r','a'),true);
+ assert(!bag.items.some(entry=>entry.uid==='r'));
+ bag.activate(bag.snapshot);
+ const restored=bag.snapshot.find(entry=>entry.uid==='w');
+ assert.equal(JSON.stringify(restored),JSON.stringify({uid:'w',key:'weapon:1',count:1,slot:null,bless:0}));
+ assert.equal(bag.items.find(entry=>entry.uid==='w').item.name,'長劍');
+ assert.equal(bag.equip('w'),true);
+ assert.equal(bag.equip('a'),true);
+ const failed=fixture([damaged,scroll],true),before=JSON.stringify(failed.bag.snapshot);
+ assert.equal(failed.api.repair('r','w'),false);
+ assert.equal(JSON.stringify(failed.bag.snapshot),before);
+});
+test('正式物品目錄的編號不衝突，卷軸使用專用圖示且沒有取得配方',()=>{
  const c={panel(){}};c.window=c;vm.createContext(c);
  for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','weapon-blessing.js','db-game-rules.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
  const matches=c.INTERFACE_CATALOG.items.filter(i=>i.id===c.WeaponBlessing.id);assert.equal(matches.length,1);assert.equal(matches[0].name,'賦予祝福卷軸');
- assert.equal(matches[0].icon,c.INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===40087).icon);
+ assert.equal(matches[0].icon,'assets/interface/items/weapon-blessing-scroll.png');
+ assert(fs.existsSync(path.join(__dirname,'..',matches[0].icon)));
  assert(!c.DBGameRules.craftRecipes().some(r=>r.new_item===c.WeaponBlessing.id));
+ const repair=c.INTERFACE_CATALOG.items.filter(i=>i.id===990202);
+ assert.equal(repair.length,1);
+ assert.equal(repair[0].name,'毀損修復捲');
+ assert(fs.existsSync(path.join(__dirname,'..',repair[0].icon)));
+ assert(!c.DBGameRules.craftRecipes().some(r=>r.new_item===990202));
+});
+
+test('賦予祝福卷軸從 60 級怪物開始固定以 0.3% 掉落一張',()=>{
+ const c={
+  panel(){},
+  Math:Object.create(Math),
+  Date:class extends Date{constructor(){super('2026-11-29T12:00:00+08:00');}},
+  killRewardData:{drops:{},thresholds:[[1,0],[2,100]],rates:{
+   weekend:true,RateDropItems:2,WeekendRateDropItems:3,RateDropAdena:1,RateXp:1
+  }}
+ };
+ c.window=c;vm.createContext(c);
+ for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','weapon-blessing.js','db-game-rules.js','player-progression.js']){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
+ }
+ const monster=(level,flags={},kind='L1Monster')=>({spawn:{npcId:-1,mapId:0,npc:{name:'測試怪物',kind,level,exp:1},...flags}});
+ const scrolls=mob=>c.PlayerProgression.dropInfo(mob).filter(drop=>drop.id===990201);
+ for(const mob of [monster(59),monster(60,{resident:true}),monster(60,{bot:true}),monster(60,{ally:true}),monster(60,{},'L1Merchant')]){
+  assert.equal(scrolls(mob).length,0);
+ }
+ for(const mob of [monster(60),monster(100,{boss:true})]){
+  const rows=scrolls(mob);
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].chance,3000);
+  c.Math.random=()=>.002999;
+  const loot=c.PlayerProgression.roll(mob).loot.filter(drop=>drop.key==='etcitem:990201');
+  assert.equal(loot.length,1);
+  assert.equal(loot[0].count,1);
+  c.Math.random=()=>.003;
+  assert(!c.PlayerProgression.roll(mob).loot.some(drop=>drop.key==='etcitem:990201'));
+ }
 });

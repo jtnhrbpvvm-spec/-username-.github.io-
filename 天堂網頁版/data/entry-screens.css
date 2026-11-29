@@ -135,3 +135,6 @@
 #entry-updates-dialog form { display: flex; justify-content: flex-end; margin: 0; }
 #entry-updates-dialog button { min-height: 44px; padding-inline: 18px; }
 .character-choice img.entry-selection-art{object-fit:contain;object-position:center bottom;mix-blend-mode:normal}
+@media (orientation:portrait) and (max-width:600px), (orientation:landscape) and (max-height:500px){
+ .character-choice img.entry-selection-art{object-fit:cover}
+}

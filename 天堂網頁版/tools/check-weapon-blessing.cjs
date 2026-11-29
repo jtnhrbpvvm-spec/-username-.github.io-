@@ -48,7 +48,7 @@ const server=http.createServer((req,res)=>{
    await page.evaluate(({uid,enchant})=>{const rows=OwnedInventory.snapshot;rows.forEach(e=>{if(e.slot==='weapon')e.slot=null;});rows.find(e=>e.uid===uid).slot='weapon';rows.find(e=>e.uid===uid).enchant=enchant;OwnedInventory.applyChange(rows);},{uid:weaponUid,enchant:fixtureConfig.enchant});
    const before=await page.evaluate(()=>{const p=PlayerClassStats.read();return {damage:p.meleeBonus,hit:p.meleeHitBonus};});
    await page.evaluate(()=>OwnedInventory.use(OwnedInventory.items.find(e=>e.key==='etcitem:990201').uid));
-   await page.getByLabel('選擇祝福武器',{exact:true}).selectOption(weaponUid);
+   await page.getByLabel('選擇祝福裝備',{exact:true}).selectOption(weaponUid);
    await page.evaluate(n=>{window.blessingOriginalRandom=Math.random;Math.random=()=>n;},rng);
    await page.getByRole('button',{name:'確認賦予祝福',exact:true}).click();
    await page.evaluate(()=>{Math.random=window.blessingOriginalRandom;});
@@ -70,6 +70,20 @@ const server=http.createServer((req,res)=>{
    },weaponUid);
    assert.deepEqual(restored,{state:result.state,enchant:result.enchant,slot:result.slot});
    console.log('PASS relog',outcome);
+   if(outcome==='blessed'){
+    const nativeBlessing=await page.evaluate(uid=>{
+     const item=OwnedInventory.items.find(entry=>entry.uid===uid).item;
+     const icon=itemIcon(item);
+     icon.id='test-blessing-outline';
+     icon.loading='eager';
+     document.body.append(icon);
+     return !!item.blessed;
+    },weaponUid);
+    assert.equal(nativeBlessing,false);
+    await page.waitForFunction(()=>document.querySelector('#test-blessing-outline')?.src.startsWith('data:image/png'),{},{timeout:5000});
+    await page.locator('#test-blessing-outline').evaluate(icon=>icon.remove());
+    console.log('PASS rainbow icon after relog');
+   }
   }
   await page.evaluate(uid=>{panel('bag');const entry=OwnedInventory.items.find(e=>e.uid===uid),detail=document.createElement('div');showItemDetails(entry.item,detail,entry,true,document.querySelector('.inventory-window'));},weaponUid);
   assert(await page.getByText('毀損：無法裝備或使用。',{exact:true}).isVisible());
@@ -77,6 +91,51 @@ const server=http.createServer((req,res)=>{
   for(const width of [1280,390]){
    await page.setViewportSize({width,height:844});const box=await page.locator('.enchant-scroll-dialog').boundingBox();assert(box&&box.x>=0&&box.x+box.width<=width+1);
   }
+  await page.evaluate(()=>{document.querySelector('#panel').hidden=true;});
+  const armorUid=await page.evaluate(()=>{
+   const item=INTERFACE_CATALOG.items.find(item=>{
+    if(item.kind!=='armor'||item.type!=='ring'||!CreationRules.canEquip(job,item))return false;
+    const rule=ITEM_USE_RULES.definitions['armor:'+item.id];
+    return rule&&rule.minLevel<=activeCharacterLevel&&(!rule.maxLevel||rule.maxLevel>=activeCharacterLevel);
+   });
+   if(!item)return null;
+   const uid=OwnedInventory.receive('armor',item.id,1),rows=OwnedInventory.snapshot;
+   for(const row of rows)if(row.slot==='ring1')row.slot=null;
+   rows.find(row=>row.uid===uid).slot='ring1';
+   return OwnedInventory.applyChange(rows)?uid:null;
+  });
+  assert(armorUid,'could not equip test accessory');
+  const beforeDefense=await page.evaluate(()=>NativeCombatRules.defense());
+  await page.evaluate(()=>OwnedInventory.use(OwnedInventory.items.find(e=>e.key==='etcitem:990201').uid));
+  await page.getByLabel('選擇祝福裝備',{exact:true}).selectOption(armorUid);
+  await page.evaluate(()=>{Math.random=()=>0;});
+  await page.getByRole('button',{name:'確認賦予祝福',exact:true}).click();
+  const afterDefense=await page.evaluate(()=>NativeCombatRules.defense());
+  assert.equal(afterDefense.ac-beforeDefense.ac,-1);
+  assert.equal(afterDefense.mr-beforeDefense.mr,3);
+  await page.reload();
+  assert(await page.evaluate(()=>GameEntry.login('weapon-blessing-test','local-test')&&GameEntry.selectSlot(0)&&GameEntry.enter()));
+  assert.equal(await page.evaluate(uid=>OwnedInventory.items.find(entry=>entry.uid===uid).weaponBlessing,armorUid),'blessed');
+  console.log('PASS accessory dialog, real AC −1 / MR +3, relog');
+  await page.evaluate(()=>{
+   const uid=OwnedInventory.receive('etcitem',990202,1);
+   if(!OwnedInventory.use(uid))throw Error('Could not open the repair dialog');
+  });
+  const repairTarget=page.getByLabel('選擇毀損裝備',{exact:true});
+  assert.equal(await repairTarget.locator('option').count(),2);
+  await repairTarget.selectOption(weaponUid);
+  await page.getByRole('button',{name:'確認毀損修復',exact:true}).click();
+  await page.reload();
+  assert(await page.evaluate(()=>GameEntry.login('weapon-blessing-test','local-test')&&GameEntry.selectSlot(0)&&GameEntry.enter()));
+  const repaired=await page.evaluate(uid=>{
+   const weapon=OwnedInventory.items.find(entry=>entry.uid===uid);
+   return {name:weapon.item.name,enchant:weapon.enchant||0,state:weapon.weaponBlessing,scroll:OwnedInventory.items.some(entry=>entry.key==='etcitem:990202')};
+  },weaponUid);
+  assert(!repaired.name.includes('毀損'));
+  assert.equal(repaired.enchant,0);
+  assert.equal(repaired.state,undefined);
+  assert.equal(repaired.scroll,false);
+  console.log('PASS repair dialog, scroll consumed, unenhanced weapon after relog');
   assert.deepEqual(errors,[]);
   if(consoleErrors.length)console.log('Console errors:',JSON.stringify([...new Set(consoleErrors.map(error=>JSON.stringify(error)))].map(error=>JSON.parse(error))));
   console.log('PASS real combat +3/+1, stored states, damaged details, desktop/mobile dialog, no page errors');

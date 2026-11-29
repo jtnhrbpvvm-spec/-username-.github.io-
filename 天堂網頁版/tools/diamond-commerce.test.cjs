@@ -22,3 +22,53 @@ test('交易所 30 等限制、鑽石收付、失敗回滾、舊天幣商品與�
   const current=await api('/api/state',null,buyer.cookie,'GET');current.data.state.characters[0].diamonds=999999;r=await api('/api/state',current.data.state,buyer.cookie,'PUT');assert.equal(r.status,200);assert.equal(state(buyer).characters[0].diamonds,70);
  }finally{db.close();await new Promise(r=>server.close(r));for(const name of fs.readdirSync(dir))fs.unlinkSync(path.join(dir,name));fs.rmdirSync(dir);}
 });
+
+test('修復捲以 300 鑽或 500 傭兵點購買，額度不足與背包滿時保留餘額',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lineage-repair-shop-')),file=path.join(dir,'test.sqlite');
+ const server=createGameServer({database:file});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const db=new DatabaseSync(file),base='http://127.0.0.1:'+server.address().port;
+ let cookie;
+ async function post(route,input){
+  return fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(input)});
+ }
+ try{
+  const auth=await post('/api/auth',{name:'repair-shop',password:'testpass',register:true});
+  assert.equal(auth.status,200);
+  cookie=auth.headers.get('set-cookie').split(';')[0];
+  const {user}=await auth.json();
+  const character={id:'shopper',diamonds:600,mercPoints:1000,inventory:[]};
+  const snapshot={characters:[character,null,null,null],warehouse:[]};
+  db.prepare('INSERT INTO states(user_id,revision,payload) VALUES(?,0,?)').run(user.id,JSON.stringify(snapshot));
+  const current=()=>JSON.parse(db.prepare('SELECT payload FROM states WHERE user_id=?').get(user.id).payload).characters[0];
+  const diamond=()=>post('/api/shop/diamond',{characterId:'shopper',itemId:990202,cost:0});
+  const merc=()=>post('/api/merc/shop',{characterId:'shopper',itemId:'repair-scroll',cost:0});
+  const save=c=>db.prepare('UPDATE states SET payload=? WHERE user_id=?').run(JSON.stringify({...snapshot,characters:[c,null,null,null]}),user.id);
+
+  assert.equal((await diamond()).status,200);
+  assert.equal((await merc()).status,200);
+  const purchased=current();
+  assert.equal(purchased.diamonds,300);
+  assert.equal(purchased.mercPoints,500);
+  assert.equal(purchased.inventory.length,1);
+  assert.equal(purchased.inventory[0].key,'etcitem:990202');
+  assert.equal(purchased.inventory[0].count,2);
+
+  const full={...purchased,inventory:Array.from({length:250},(_,i)=>({uid:'gear-'+i,key:'weapon:1',count:1,slot:null}))};
+  save(full);
+  assert.equal((await diamond()).status,409);
+  assert.equal((await merc()).status,409);
+  assert.deepEqual(current(),full);
+
+  const poor={...purchased,diamonds:299,mercPoints:499};
+  save(poor);
+  assert.equal((await diamond()).status,400);
+  assert.equal((await merc()).status,400);
+  assert.deepEqual(current(),poor);
+ }finally{
+  db.close();
+  await new Promise(resolve=>server.close(resolve));
+  for(const name of fs.readdirSync(dir))fs.unlinkSync(path.join(dir,name));
+  fs.rmdirSync(dir);
+ }
+});

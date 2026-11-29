@@ -1,6 +1,7 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const MERC=require('../mercenary-data.js'); // 傭兵團規則（與遊戲共用）
+const DIAMOND_SHOP=require('../diamond-shop-data.js');
 const WUHUN_GACHA=require('../wuhun-gacha-data.js'); // 武魂扭蛋機獎池與機率（與遊戲共用）
 const OIL_PARASOL=require('../oil-parasol-rules.js');
 const DOLL_GACHA=require('../doll-gacha-data.js'); // 魔法娃娃扭蛋機（2026-11-17，與遊戲共用）
@@ -11,7 +12,10 @@ function createGameServer(options={}){
  const root=options.root||path.resolve(__dirname,'../..');
  const database=options.database||path.join(__dirname,'runtime.sqlite');
  const settings=options.settings||JSON.parse(fs.readFileSync(path.join(__dirname,'server-settings.json'),'utf8'));
- if(!options.settings){Object.assign(settings.items,OIL_PARASOL.itemRules);settings.items['etcitem:990201']={...settings.items['etcitem:40087']};}
+ if(!options.settings){
+  Object.assign(settings.items,OIL_PARASOL.itemRules);
+  for(const id of [990201,990202])settings.items['etcitem:'+id]={...settings.items['etcitem:40087']};
+ }
  if(!options.settings)for(const key of require('../item-properties.js').stackableMaterialKeys){
   if(settings.items[key])settings.items[key].stackable=true;
  }
@@ -64,8 +68,8 @@ function createGameServer(options={}){
    const rule=Object.hasOwn(settings.items,item.key)?settings.items[item.key]:null;
    if(!rule||typeof item.uid!=='string'||!item.uid||item.uid.length>80||ids.has(item.uid))fail(400,'物品資料有誤。');
    ids.add(item.uid);int(item.count);
-   if(item.weaponBlessing!==undefined&&(rule.kind!=='weapon'||!['blessed','damaged'].includes(item.weaponBlessing)))fail(400,'武器祝福資料有誤。');
-   if(item.weaponBlessing==='damaged'&&item.slot)fail(400,'毀損的武器無法穿戴。');
+   if(item.weaponBlessing!==undefined&&(!['weapon','armor'].includes(rule.kind)||!['blessed','damaged'].includes(item.weaponBlessing)))fail(400,'裝備祝福資料有誤。');
+   if(item.weaponBlessing==='damaged'&&item.slot)fail(400,'毀損的裝備無法穿戴。');
    if((item.attributeScroll!==undefined||item.attributeRank!==undefined)&&
       (rule.kind!=='weapon'||!/^etcitem:5626[1-4]$/.test(item.attributeScroll)||!Number.isInteger(item.attributeRank)||item.attributeRank<1||item.attributeRank>5))fail(400,'武器屬性資料有誤。');
    if(!rule.stackable&&item.count!==1||warehouse&&item.slot)fail(400,'物品堆疊或穿戴資料有誤。');
@@ -137,7 +141,7 @@ function createGameServer(options={}){
   const rule=settings.items[item.key];if(!rule)fail(400,'道具不存在。');
   const existing=rule.stackable?character.inventory.find(e=>e.key===item.key&&!e.slot&&(e.enchant||0)===(item.enchant||0)):null;
   if(existing){int(existing.count+item.count);existing.count+=item.count;return;}
-  if(character.inventory.length>=179)fail(409,'背包空間不足。');
+  if(character.inventory.length>=250)fail(409,'背包空間不足。');
   character.inventory.push({...item,uid:crypto.randomUUID(),slot:null});
  }
  function gold(character,amount){
@@ -370,6 +374,15 @@ function createGameServer(options={}){
        for(const [id,offer]of [[trade.a,trade.ao],[trade.b,trade.bo]])if(JSON.parse(offer).length)deliver(null,id,'交易退回','交易已取消。',JSON.parse(offer));
        db.prepare("UPDATE trades SET status='cancelled' WHERE id=?").run(trade.id);return {};
       }
+     }
+     if(route==='/api/shop/diamond'){
+      const item=DIAMOND_SHOP.find(product=>product.itemId===input.itemId);
+      if(!item)fail(400,'商品不存在。');
+      const balance=int(c.diamonds||0,0);
+      if(balance<item.cost)fail(400,'鑽石不足。');
+      give(c,{key:'etcitem:'+item.itemId,count:item.count});
+      c.diamonds=balance-item.cost;
+      save(user.id,state);return {};
      }
      // ---- 武魂扭蛋機（2026-11-17）：伺服器擲骰、扣鑽石、發武魂 ----
      if(route==='/api/gacha/wuhun'||route==='/api/gacha/doll'){

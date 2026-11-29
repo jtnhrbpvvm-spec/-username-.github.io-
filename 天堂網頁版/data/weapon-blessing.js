@@ -1,27 +1,37 @@
-// 賦予祝福：獨立於原本的祝福／詛咒及強化值，狀態跟著每一把武器保存。
+// 賦予祝福狀態沿用武器存檔欄位，和原本的祝福／詛咒及強化值分開保存。
 window.WeaponBlessing=(()=>{
- const id=990201,key='etcitem:'+id;
+ const id=990201,key='etcitem:'+id,repairId=990202,repairKey='etcitem:'+repairId;
  const template=INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===40087);
  const rule=ITEM_USE_RULES.definitions['etcitem:40087'];
  if(!template||!rule)throw Error('賦予祝福卷軸缺少基礎道具資料');
- if(INTERFACE_CATALOG.items.some(i=>i.id===id))throw Error('賦予祝福卷軸道具編號重複');
- INTERFACE_CATALOG.items.push({...template,id,name:'賦予祝福卷軸',type:'scroll',weight:0,
-  sourceRules:{},description:'指定一把武器，成功、不變、毀損各為 1/3。成功獲得額外傷害 +3、命中 +1，每把武器限祝福一次。已經精煉過的武器也能使用，精煉值不變。毀損的武器強制卸下，無法再使用。暫不開放取得。'});
+ if(INTERFACE_CATALOG.items.some(i=>i.id===id||i.id===repairId))throw Error('賦予祝福或毀損修復道具編號重複');
+ INTERFACE_CATALOG.items.push({...template,id,name:'賦予祝福卷軸',type:'scroll',weight:0,icon:'assets/interface/items/weapon-blessing-scroll.png',
+  sourceRules:{},description:'可指定武器、防具、盾牌或飾品。成功、不變、毀損各為 1/3。武器成功時傷害 +3、命中 +1；防具與飾品成功時 AC −1、MR +3。每件限成功一次，精煉值不變。毀損時保留裝備並強制卸下，無法再使用。60 等以上的怪物有固定 0.3% 機率掉落。'});
  ITEM_USE_RULES.definitions[key]={...rule,handler:'custom.WeaponBlessing',stackable:true,useType:'normal',minLevel:0,maxLevel:0,bless:1};
+ INTERFACE_CATALOG.items.push({...template,id:repairId,name:'毀損修復捲',type:'scroll',weight:0,
+  icon:'assets/interface/items/damage-repair-scroll.png',sourceRules:{},description:'消耗 1 張，修復一件因賦予祝福失敗而毀損的裝備。修復後精煉歸零，清除屬性強化與 BOSS 附魔。鑽石商店每張 300 鑽石，傭兵團點數商店每張 500 傭兵點數。'});
+ ITEM_USE_RULES.definitions[repairKey]={...ITEM_USE_RULES.definitions[key],handler:'custom.DamageRepair'};
+ const bonusText=item=>item.kind==='weapon'?'額外傷害 +3、命中 +1':'防禦 AC −1、魔防 MR +3';
  function present(item,entry){
-  if(item?.kind!=='weapon'||!entry.weaponBlessing)return item;
+  if(!item||!entry.weaponBlessing)return item;
   if(entry.weaponBlessing==='damaged')return {...item,name:item.name+'(毀損)'};
   if(entry.weaponBlessing!=='blessed')return item;
-  const ranged=['bow','singlebow'].includes(item.type),old=ItemProperties.attackModifiers(item,ranged);
   const sourceRules={...item.sourceRules};
+  const blessedItem={...item,name:'祝福的 '+item.name,weaponBlessing:entry.weaponBlessing,sourceRules};
+  if(item.kind==='armor'){
+   sourceRules.m_def=(Number(sourceRules.m_def)||0)+3;
+   blessedItem.ac=(Number(item.ac)||0)-1;
+   return blessedItem;
+  }
+  const ranged=['bow','singlebow'].includes(item.type),old=ItemProperties.attackModifiers(item,ranged);
   if(ranged){sourceRules.bow_hit_modifier=old.hit+1;sourceRules.bow_dmg_modifier=old.damage+3;}
   else{sourceRules.hitmodifier=old.hit+1;sourceRules.dmgmodifier=old.damage+3;}
-  return {...item,name:'祝福的 '+item.name,sourceRules};
+  return blessedItem;
  }
  function error(entry){
-  if(entry?.item?.kind!=='weapon'||entry.count!==1)return '請選擇一把武器。';
-  if(entry.weaponBlessing==='damaged')return '武器已毀損，無法再使用。';
-  return entry.weaponBlessing==='blessed'?'這把武器已賦予祝福，不能重複祝福。':'';
+  if(!['weapon','armor'].includes(entry?.item?.kind)||entry.count!==1)return '請選擇一件武器、防具或飾品。';
+  if(entry.weaponBlessing==='damaged')return '裝備已毀損，無法再使用。';
+  return entry.weaponBlessing==='blessed'?'這件裝備已賦予祝福，不能重複祝福。':'';
  }
  function apply(scrollUid,targetUid){
   if(window.gameFlowState!=='playing'||CharacterActions.dead)return false;
@@ -34,27 +44,50 @@ window.WeaponBlessing=(()=>{
   if(outcome===0)row.weaponBlessing='blessed';
   else if(outcome===2){row.weaponBlessing='damaged';row.slot=null;}
   if(!OwnedInventory.applyChange(next))return false;
-  toast(outcome===0?'賦予祝福成功：'+(target.enchant?(target.enchant>0?'+':'')+target.enchant+' ':'')+present(target.item,row).name+'，額外傷害 +3、命中 +1。':outcome===1?'賦予祝福結果：武器維持不變。':'賦予祝福失敗：'+target.item.name+' 已毀損，已卸下且無法再使用。');
+  toast(outcome===0?'賦予祝福成功：'+(target.enchant?(target.enchant>0?'+':'')+target.enchant+' ':'')+present(target.item,row).name+'，'+bonusText(target.item)+'。':outcome===1?'賦予祝福結果：裝備維持不變。':'賦予祝福失敗：'+target.item.name+' 已毀損，已卸下且無法再使用。');
+  return true;
+ }
+ function canRepair(entry){
+  return entry?.weaponBlessing==='damaged'&&!entry.slot&&entry.count===1&&['weapon','armor'].includes(entry.item?.kind);
+ }
+ function repair(scrollUid,targetUid){
+  if(window.gameFlowState!=='playing'||CharacterActions.dead)return false;
+  const items=OwnedInventory.items,scroll=items.find(entry=>entry.uid===scrollUid),target=items.find(entry=>entry.uid===targetUid);
+  if(scroll?.key!==repairKey||scroll.slot)return false;
+  if(!canRepair(target)){toast('請選擇因賦予祝福失敗而毀損的裝備。');return false;}
+  const next=OwnedInventory.snapshot,row=next.find(entry=>entry.uid===targetUid),used=next.find(entry=>entry.uid===scrollUid);
+  if(--used.count===0)next.splice(next.indexOf(used),1);
+  delete row.weaponBlessing;
+  delete row.enchant;
+  delete row.attributeScroll;
+  delete row.attributeRank;
+  delete row.soul;
+  if(!OwnedInventory.applyChange(next))return false;
+  const restored=OwnedInventory.items.find(entry=>entry.uid===targetUid);
+  toast('修復成功：'+restored.item.name+' 已恢復為未強化裝備。');
   return true;
  }
  function use(uid){
   const scroll=OwnedInventory.items.find(e=>e.uid===uid);
-  if(scroll?.key!==key)return null;
+  if(scroll?.key!==key&&scroll?.key!==repairKey)return null;
   if(window.gameFlowState!=='playing'||CharacterActions.dead||scroll.slot)return false;
-  const items=OwnedInventory.items.filter(e=>!error(e));
-  if(!items.length){toast('背包裡沒有可賦予祝福的武器。');return false;}
+  const repairing=scroll.key===repairKey,title=repairing?'毀損修復':'賦予祝福';
+  const items=OwnedInventory.items.filter(entry=>repairing?canRepair(entry):!error(entry));
+  if(!items.length){toast(repairing?'背包裡沒有可修復的毀損裝備。':'背包裡沒有可賦予祝福的裝備。');return false;}
   cancelPointerGesture({preserveNavigation:true});
   const overlay=document.querySelector('#panel'),content=document.querySelector('#panelContent');
   overlay.classList.remove('classic-panel','reference-menu-panel','game-catalog-panel','npc-shop-panel','map-overview-panel','bookmark-panel');
-  overlay.classList.add('native-dialog-panel');overlay.setAttribute('aria-label','賦予祝福');
+  overlay.classList.add('native-dialog-panel');overlay.setAttribute('aria-label',title);
   overlay.querySelector('#close').hidden=false;overlay.hidden=false;
-  const dialog=uiElement('div','native-dialog enchant-scroll-dialog'),select=uiElement('select'),submit=uiElement('button','','確認賦予祝福');
-  select.setAttribute('aria-label','選擇祝福武器');select.append(new Option('選擇武器',''));
+  const dialog=uiElement('div','native-dialog enchant-scroll-dialog'),select=uiElement('select'),submit=uiElement('button','','確認'+title);
+  select.setAttribute('aria-label',repairing?'選擇毀損裝備':'選擇祝福裝備');select.append(new Option('選擇裝備',''));
   for(const entry of items)select.append(new Option((entry.enchant?'+'+entry.enchant+' ':'')+entry.item.name+(entry.slot?'（已穿戴）':''),entry.uid));
   submit.type='button';submit.disabled=true;select.onchange=()=>{submit.disabled=!select.value;};
-  submit.onclick=()=>{if(apply(uid,select.value))overlay.hidden=true;};
-  dialog.append(uiElement('p','','每次消耗 1 張卷軸。成功、不變、毀損各為 1/3。'),uiElement('p','','已經精煉過的武器也能使用，精煉值不變。成功：額外傷害 +3、命中 +1，僅能祝福一次。不變：可再次嘗試。毀損：強制卸下並永久無法使用。'),select,submit);
-  content.replaceChildren(uiElement('h2','','賦予祝福'),dialog);overlay.scrollTop=0;return true;
+  submit.onclick=()=>{if((repairing?repair:apply)(uid,select.value))overlay.hidden=true;};
+  if(repairing)dialog.append(uiElement('p','','消耗 1 張修復捲，移除毀損狀態。精煉歸零，屬性強化和 BOSS 附魔也會清除。'));
+  else dialog.append(uiElement('p','','每次消耗 1 張卷軸。成功、不變、毀損各為 1/3。'),uiElement('p','','每件裝備限成功一次，精煉值不變。武器成功時傷害 +3、命中 +1；防具、盾牌與飾品成功時 AC −1、MR +3。毀損時保留裝備並強制卸下，修復前無法使用。'));
+  dialog.append(select,submit);
+  content.replaceChildren(uiElement('h2','',title),dialog);overlay.scrollTop=0;return true;
  }
- return {id,key,present,use,apply,error};
+ return {id,key,present,use,apply,repair,error,bonusText};
 })();

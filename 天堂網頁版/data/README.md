@@ -27,7 +27,7 @@
 1. 310.png 登入背景：填入測試帳號與密碼。
 2. load.png 人物選擇背景：選擇四職業、性別與名稱。
 3. 確認後進入說話之島；登入／選角時場景操作鎖定。
-entry-flow.js 管理三階段流程；entry-screens.css 負責入口版面；圖片在 assets/entry/。
+entry-flow.js 管理三階段流程；entry-screens.css 負責入口版面；圖片在 assets/entry/。手機選角的油傘女立繪會填滿欄位，並以欄位底部對齊。
 目前登入只驗證欄位已填寫，並非正式帳號驗證。沒有儲存或傳送密碼，請使用測試帳密。
 角色圖片來源：使用者本機 idle-lineage-class-20260825-1924/assets/start；登入背景來源 public/assets/login。
 
