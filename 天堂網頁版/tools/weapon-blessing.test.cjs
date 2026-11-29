@@ -17,13 +17,21 @@ test('三等分機率邊界、每次扣一張，成功加成及前綴且禁止�
   const {c,bag,api}=fixture();c.Math.random=()=>rng;assert.equal(api.apply('s','w'),true);
   const w=bag.items.find(e=>e.uid==='w');assert.equal(w.weaponBlessing,state);assert.equal(bag.snapshot.find(e=>e.uid==='s').count,1);
   assert.equal(w.enchant,7);assert.equal(w.soul.lv,2);
-  if(state==='blessed'){assert.equal(w.item.name,'祝福的長劍');assert.deepEqual(c.ItemProperties.attackModifiers(w.item,false),{hit:3,damage:7});assert.equal(api.apply('s','w'),false);assert.equal(bag.snapshot.find(e=>e.uid==='s').count,1);}
+  if(state==='blessed'){assert.equal(w.item.name,'祝福的 長劍');assert.deepEqual(c.ItemProperties.attackModifiers(w.item,false),{hit:3,damage:7});assert.equal(api.apply('s','w'),false);assert.equal(bag.snapshot.find(e=>e.uid==='s').count,1);}
   else if(state==='damaged'){assert.equal(w.item.name,'長劍(毀損)');assert.equal(w.slot,null);assert.equal(c.CharacterActions.weapon,'unarmed');assert.equal(bag.use('w'),false);assert.equal(bag.equip('w'),false);assert.equal(api.apply('s','w'),false);}
   else assert.equal(w.slot,'weapon');
  }
 });
 test('存檔失敗回復卷軸、武器狀態及穿戴',()=>{
  for(const rng of [0,.5,.9]){const {c,bag,api}=fixture(undefined,true),before=JSON.stringify(bag.snapshot);c.Math.random=()=>rng;assert.equal(api.apply('s','w'),false);assert.equal(JSON.stringify(bag.snapshot),before);assert.equal(c.CharacterActions.weapon,'sword');}
+});
+test('強化值與原生祝福／詛咒不代表已賦予祝福，成功不改動這兩個欄位',()=>{
+ for(const enchant of [0,6,9])for(const bless of [0,1,2]){
+  const {c,bag,api}=fixture([{uid:'w',key:'weapon:1',count:1,slot:null,enchant,bless},{uid:'s',key:'etcitem:990201',count:1}]);
+  assert.equal(api.error(bag.items[0]),'');assert.equal(bag.items[0].weaponBlessing,undefined);
+  c.Math.random=()=>0;assert.equal(api.apply('s','w'),true);
+  const row=bag.items[0];assert.equal(row.enchant,enchant);assert.equal(row.bless,bless);assert.equal(row.weaponBlessing,'blessed');assert.equal(row.item.name,'祝福的 長劍');
+ }
 });
 test('弓只增加遠攻，原始目錄不受污染；倉庫與重新載入保留狀態',()=>{
  for(const state of ['blessed','damaged']){

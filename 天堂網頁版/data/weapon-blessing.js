@@ -6,7 +6,7 @@ window.WeaponBlessing=(()=>{
  if(!template||!rule)throw Error('賦予祝福卷軸缺少基礎道具資料');
  if(INTERFACE_CATALOG.items.some(i=>i.id===id))throw Error('賦予祝福卷軸道具編號重複');
  INTERFACE_CATALOG.items.push({...template,id,name:'賦予祝福卷軸',type:'scroll',weight:0,
-  sourceRules:{},description:'指定一把武器，成功、不變、毀損各為 1/3。成功獲得額外傷害 +3、命中 +1，每把武器限祝福一次。毀損的武器強制卸下，無法再使用。暫不開放取得。'});
+  sourceRules:{},description:'指定一把武器，成功、不變、毀損各為 1/3。成功獲得額外傷害 +3、命中 +1，每把武器限祝福一次。已經精煉過的武器也能使用，精煉值不變。毀損的武器強制卸下，無法再使用。暫不開放取得。'});
  ITEM_USE_RULES.definitions[key]={...rule,handler:'custom.WeaponBlessing',stackable:true,useType:'normal',minLevel:0,maxLevel:0,bless:1};
  function present(item,entry){
   if(item?.kind!=='weapon'||!entry.weaponBlessing)return item;
@@ -16,7 +16,7 @@ window.WeaponBlessing=(()=>{
   const sourceRules={...item.sourceRules};
   if(ranged){sourceRules.bow_hit_modifier=old.hit+1;sourceRules.bow_dmg_modifier=old.damage+3;}
   else{sourceRules.hitmodifier=old.hit+1;sourceRules.dmgmodifier=old.damage+3;}
-  return {...item,name:'祝福的'+item.name,sourceRules};
+  return {...item,name:'祝福的 '+item.name,sourceRules};
  }
  function error(entry){
   if(entry?.item?.kind!=='weapon'||entry.count!==1)return '請選擇一把武器。';
@@ -34,7 +34,7 @@ window.WeaponBlessing=(()=>{
   if(outcome===0)row.weaponBlessing='blessed';
   else if(outcome===2){row.weaponBlessing='damaged';row.slot=null;}
   if(!OwnedInventory.applyChange(next))return false;
-  toast(outcome===0?'賦予祝福成功：祝福的'+target.item.name+'，額外傷害 +3、命中 +1。':outcome===1?'賦予祝福結果：武器維持不變。':'賦予祝福失敗：'+target.item.name+' 已毀損，已卸下且無法再使用。');
+  toast(outcome===0?'賦予祝福成功：'+(target.enchant?(target.enchant>0?'+':'')+target.enchant+' ':'')+present(target.item,row).name+'，額外傷害 +3、命中 +1。':outcome===1?'賦予祝福結果：武器維持不變。':'賦予祝福失敗：'+target.item.name+' 已毀損，已卸下且無法再使用。');
   return true;
  }
  function use(uid){
@@ -53,7 +53,7 @@ window.WeaponBlessing=(()=>{
   for(const entry of items)select.append(new Option((entry.enchant?'+'+entry.enchant+' ':'')+entry.item.name+(entry.slot?'（已穿戴）':''),entry.uid));
   submit.type='button';submit.disabled=true;select.onchange=()=>{submit.disabled=!select.value;};
   submit.onclick=()=>{if(apply(uid,select.value))overlay.hidden=true;};
-  dialog.append(uiElement('p','','每次消耗 1 張卷軸。成功、不變、毀損各為 1/3。'),uiElement('p','','成功：額外傷害 +3、命中 +1，僅能祝福一次。不變：可再次嘗試。毀損：強制卸下並永久無法使用。'),select,submit);
+  dialog.append(uiElement('p','','每次消耗 1 張卷軸。成功、不變、毀損各為 1/3。'),uiElement('p','','已經精煉過的武器也能使用，精煉值不變。成功：額外傷害 +3、命中 +1，僅能祝福一次。不變：可再次嘗試。毀損：強制卸下並永久無法使用。'),select,submit);
   content.replaceChildren(uiElement('h2','','賦予祝福'),dialog);overlay.scrollTop=0;return true;
  }
  return {id,key,present,use,apply,error};

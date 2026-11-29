@@ -38,3 +38,21 @@ PASS unchanged {"name":"歐西斯匕首","slot":"weapon","damage":8,"hit":7}
 PASS blessed {"name":"祝福的歐西斯匕首","state":"blessed","slot":"weapon","damage":11,"hit":8,"stored":"blessed"}
 PASS damaged {"name":"歐西斯匕首(毀損)","state":"damaged","slot":null,"damage":8,"hit":5,"stored":"damaged"}
 PASS real combat +3/+1, stored states, damaged details, desktop/mobile dialog, no page errors
+
+2026-11-29 補測強化值與賦予祝福獨立：14 項針對性測試通過。
++6 赤燄油傘：原本普通／祝福武器卷軸可選取，確認時維持既有 +6 上限，武器／卷軸均不變；新賦予祝福卷軸成功後仍為 +6，完整名稱「+6 祝福的 赤燄油傘」，傷害 10→13、命中 9→10。
+本機未重現「背包裡沒有可用這張卷軸強化的裝備」訊息。正式站或其他版本仍需以實際使用版本確認。
+PASS original weapon scroll target 40087
+PASS original weapon scroll target 140087
+PASS unchanged {"name":"武士刀","enchant":6,"slot":"weapon","damage":14,"hit":9}
+PASS full weapon name +6 祝福的 武士刀
+PASS blessed {"name":"祝福的 武士刀","enchant":6,"state":"blessed","slot":"weapon","damage":17,"hit":10,"stored":"blessed"}
+PASS damaged {"name":"武士刀(毀損)","enchant":6,"state":"damaged","slot":null,"damage":8,"hit":5,"stored":"damaged"}
+PASS real combat +3/+1, stored states, damaged details, desktop/mobile dialog, no page errors
+
+2026-11-29 文字修正與重測（內建瀏覽器，靜音，拋棄式本機角色，測試後存檔已移除）：
+- 視窗、道具說明、更新公告改為「已經精煉過的武器也能使用，精煉值不變」。
+- +6 武士刀（騎士）、+6 赤燄油傘（油傘女）：不變／成功／毀損均通過，每次扣一張，精煉值保持 6，成功傷害 +3、命中 +1，存檔狀態正確；毀損後卸下且不可使用，重複祝福被拒。
+- 武器強化卷軸 40087／140087／240087 均可選取 +6 武器。
+- 已重現「背包裡沒有可用這張卷軸強化的裝備」：背包只有 +6 赤燄油傘而沒有盔甲時，使用盔甲強化卷軸 40074。同一背包使用武器強化卷軸 40087 則正常開啟。
+- 390 寬度視窗不越界，頁面錯誤 0。正式雲端帳號未測。

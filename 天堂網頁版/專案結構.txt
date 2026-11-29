@@ -608,3 +608,10 @@ NPC 穿衣服（2026-11-13）：
 - owned-inventory.js 保留原有 bless（祝福／詛咒）、enchant、soul 及屬性強化；祝福狀態跟隨武器存檔、倉庫及角色轉移，缺欄位的舊物品維持普通狀態。存檔失敗整筆回復，包含卷軸、穿戴與武器狀態。毀損武器不可當製作材料；auto-sell.js 保護祝福／毀損裝備，手動出售優先普通物品。
 - classic-panels.js 顯示祝福加成／毀損說明；毀損裝備停用穿戴按鈕。data/server/local-test-server.cjs 同步新道具與狀態驗證。
 - tools/weapon-blessing.test.cjs：機率邊界、成功／不變／毀損、裝備中強制卸下、重複與無效使用、存檔失敗、倉庫與讀檔保存、弓箭與近戰加成。
+
+【2026-11-29 強化值與賦予祝福核對】
+- 賦予祝福資格僅讀取 entry.weaponBlessing，不以 enchant（強化值）、bless（原生祝福／詛咒）或武器強化上限判定已祝福。成功不改變 enchant／bless。
+- 名稱補上空格，強化值由既有背包／倉庫介面顯示，呈現「+6 祝福的 武士刀」及「+6 祝福的 赤燄油傘」；成功提示也保留 +N。weapon-blessing.js 的快取參數更新為 20261129b。
+- tools/check-weapon-blessing.cjs 支援 BLESSING_TEST_ROLE／BLESSING_TEST_WEAPON／BLESSING_TEST_ENCHANT；實測 +6 赤燄油傘及 +6 武士刀，原本普通／祝福武器強化卷軸與新卷軸均能選取。原卷軸對 +6 油傘仍維持 +6 上限、不扣卷軸；新卷軸可繼續獨立祝福。
+- 視窗、道具說明及更新公告統一寫「已經精煉過的武器也能使用，精煉值不變」，不以 +6 作為使用條件。
+- 「背包裡沒有可用這張卷軸強化的裝備」來自 item-effects.js openEnchant，不是賦予祝福卷軸。盔甲強化卷軸在背包沒有可強化盔甲時會出現；武器強化卷軸則在沒有可強化武器（含 safenchant 小於 0 的武器、已毀損武器）時出現。
