@@ -132,10 +132,10 @@ const server=http.createServer((req,res)=>{
    return {name:weapon.item.name,enchant:weapon.enchant||0,state:weapon.weaponBlessing,scroll:OwnedInventory.items.some(entry=>entry.key==='etcitem:990202')};
   },weaponUid);
   assert(!repaired.name.includes('毀損'));
-  assert.equal(repaired.enchant,0);
+  assert.equal(repaired.enchant,fixtureConfig.enchant);
   assert.equal(repaired.state,undefined);
   assert.equal(repaired.scroll,false);
-  console.log('PASS repair dialog, scroll consumed, unenhanced weapon after relog');
+  console.log('PASS repair dialog, scroll consumed, original enhancement after relog');
   assert.deepEqual(errors,[]);
   if(consoleErrors.length)console.log('Console errors:',JSON.stringify([...new Set(consoleErrors.map(error=>JSON.stringify(error)))].map(error=>JSON.parse(error))));
   console.log('PASS real combat +3/+1, stored states, damaged details, desktop/mobile dialog, no page errors');

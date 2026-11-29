@@ -9,7 +9,7 @@ window.WeaponBlessing=(()=>{
   sourceRules:{},description:'可指定武器、防具、盾牌或飾品。成功、不變、毀損各為 1/3。武器成功時傷害 +3、命中 +1；防具與飾品成功時 AC −1、MR +3。每件限成功一次，精煉值不變。毀損時保留裝備並強制卸下，無法再使用。60 等以上的怪物有固定 0.3% 機率掉落。'});
  ITEM_USE_RULES.definitions[key]={...rule,handler:'custom.WeaponBlessing',stackable:true,useType:'normal',minLevel:0,maxLevel:0,bless:1};
  INTERFACE_CATALOG.items.push({...template,id:repairId,name:'毀損修復捲',type:'scroll',weight:0,
-  icon:'assets/interface/items/damage-repair-scroll.png',sourceRules:{},description:'消耗 1 張，修復一件因賦予祝福失敗而毀損的裝備。修復後精煉歸零，清除屬性強化與 BOSS 附魔。鑽石商店每張 300 鑽石，傭兵團點數商店每張 500 傭兵點數。'});
+  icon:'assets/interface/items/damage-repair-scroll.png',sourceRules:{},description:'消耗 1 張，修復一件因賦予祝福失敗而毀損的裝備。修復只解除毀損，保留精煉、屬性強化與 BOSS 附魔。鑽石商店每張 300 鑽石，傭兵團點數商店每張 500 傭兵點數。'});
  ITEM_USE_RULES.definitions[repairKey]={...ITEM_USE_RULES.definitions[key],handler:'custom.DamageRepair'};
  const bonusText=item=>item.kind==='weapon'?'額外傷害 +3、命中 +1':'防禦 AC −1、魔防 MR +3';
  function present(item,entry){
@@ -58,13 +58,9 @@ window.WeaponBlessing=(()=>{
   const next=OwnedInventory.snapshot,row=next.find(entry=>entry.uid===targetUid),used=next.find(entry=>entry.uid===scrollUid);
   if(--used.count===0)next.splice(next.indexOf(used),1);
   delete row.weaponBlessing;
-  delete row.enchant;
-  delete row.attributeScroll;
-  delete row.attributeRank;
-  delete row.soul;
-  if(!OwnedInventory.applyChange(next))return false;
+  if(!OwnedInventory.applyChange(next,{skipAutoSell:true}))return false;
   const restored=OwnedInventory.items.find(entry=>entry.uid===targetUid);
-  toast('修復成功：'+restored.item.name+' 已恢復為未強化裝備。');
+  toast('修復成功：'+restored.item.name+' 已解除毀損。');
   return true;
  }
  function use(uid){
@@ -84,7 +80,7 @@ window.WeaponBlessing=(()=>{
   for(const entry of items)select.append(new Option((entry.enchant?'+'+entry.enchant+' ':'')+entry.item.name+(entry.slot?'（已穿戴）':''),entry.uid));
   submit.type='button';submit.disabled=true;select.onchange=()=>{submit.disabled=!select.value;};
   submit.onclick=()=>{if((repairing?repair:apply)(uid,select.value))overlay.hidden=true;};
-  if(repairing)dialog.append(uiElement('p','','消耗 1 張修復捲，移除毀損狀態。精煉歸零，屬性強化和 BOSS 附魔也會清除。'));
+  if(repairing)dialog.append(uiElement('p','','消耗 1 張修復捲，移除毀損狀態。原有精煉、屬性強化與 BOSS 附魔都會保留。'));
   else dialog.append(uiElement('p','','每次消耗 1 張卷軸。成功、不變、毀損各為 1/3。'),uiElement('p','','每件裝備限成功一次，精煉值不變。武器成功時傷害 +3、命中 +1；防具、盾牌與飾品成功時 AC −1、MR +3。毀損時保留裝備並強制卸下，修復前無法使用。'));
   dialog.append(select,submit);
   content.replaceChildren(uiElement('h2','',title),dialog);overlay.scrollTop=0;return true;

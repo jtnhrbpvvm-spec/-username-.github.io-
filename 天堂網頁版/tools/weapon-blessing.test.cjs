@@ -91,7 +91,7 @@ test('不變可再嘗試；最後一張卷軸移除；無效目標及倒地不�
  const {c,bag,api}=fixture();c.Math.random=()=>.5;assert.equal(api.apply('s','w'),true);c.Math.random=()=>0;assert.equal(api.apply('s','w'),true);assert(!bag.snapshot.some(e=>e.uid==='s'));
  const f=fixture(),before=JSON.stringify(f.bag.snapshot);assert.equal(f.api.apply('s','s'),false);assert.equal(f.api.apply('missing','w'),false);f.c.CharacterActions.dead=true;assert.equal(f.api.apply('s','w'),false);assert.equal(JSON.stringify(f.bag.snapshot),before);
 });
-test('毀損修復捲清除強化並保留物品編號與原生狀態',()=>{
+test('毀損修復捲只解除毀損，保留精煉、屬性、附魔與原生狀態',()=>{
  const damaged={uid:'w',key:'weapon:1',count:1,slot:null,bless:0,weaponBlessing:'damaged',enchant:7,attributeScroll:'etcitem:56261',attributeRank:3,soul:{id:42,lv:2}};
  const armor={uid:'a',key:'armor:12',count:1,slot:null,weaponBlessing:'damaged',enchant:4};
  const scroll={uid:'r',key:'etcitem:990202',count:2};
@@ -104,13 +104,26 @@ test('毀損修復捲清除強化並保留物品編號與原生狀態',()=>{
  assert(!bag.items.some(entry=>entry.uid==='r'));
  bag.activate(bag.snapshot);
  const restored=bag.snapshot.find(entry=>entry.uid==='w');
- assert.equal(JSON.stringify(restored),JSON.stringify({uid:'w',key:'weapon:1',count:1,slot:null,bless:0}));
+ const expected={...damaged};delete expected.weaponBlessing;
+ assert.deepEqual(JSON.parse(JSON.stringify(restored)),expected);
+ assert.equal(bag.items.find(entry=>entry.uid==='a').enchant,4);
  assert.equal(bag.items.find(entry=>entry.uid==='w').item.name,'長劍');
  assert.equal(bag.equip('w'),true);
  assert.equal(bag.equip('a'),true);
  const failed=fixture([damaged,scroll],true),before=JSON.stringify(failed.bag.snapshot);
  assert.equal(failed.api.repair('r','w'),false);
  assert.equal(JSON.stringify(failed.bag.snapshot),before);
+});
+test('修復當下保留自動販賣清單內的未強化裝備',()=>{
+ const {c,bag,api}=fixture([
+  {uid:'w',key:'weapon:1',count:1,slot:null,weaponBlessing:'damaged'},
+  {uid:'r',key:'etcitem:990202',count:1}
+ ]);
+ c.AutoSell={processRows:rows=>({rows:rows.filter(entry=>entry.key!=='weapon:1')})};
+ assert.equal(api.repair('r','w'),true);
+ assert.equal(bag.items.length,1);
+ assert.equal(bag.items[0].uid,'w');
+ assert.equal(bag.items[0].weaponBlessing,undefined);
 });
 test('正式物品目錄的編號不衝突，卷軸使用專用圖示且沒有取得配方',()=>{
  const c={panel(){}};c.window=c;vm.createContext(c);
