@@ -104,12 +104,12 @@ const aliases={};for(const spawn of spawns){const n=templates[spawn.npcId];if(ex
  // 新傲慢之塔的「不幸的魔狼」等變種沒有圖：先找同名，再找去掉前綴的原版怪物（2026-11-22）
  const peer=all.find(t=>t.name===n.name&&ok(t))||all.find(t=>t.name===base&&ok(t))||all.find(t=>t.name===base.replace(/\(.*\)$/,'')&&ok(t));if(peer){aliases[n.gfx]=peer.gfx;looks.add(peer.gfx);}}
 for(const gfx of opt.looks||[])looks.add(gfx);
-const need = [...looks].filter(g => !existing[g]).sort((a, b) => a - b);
+const need = [...looks].filter(g => !existing[g]||opt.looks?.includes(g)).sort((a, b) => a - b);
 
 // Cut and pack.
 const SHEET = 2048, frames = {}, files = [], missing = [];
 // These glow sprites store their intensity against a black background.
-const dreamIslandGlowLooks = new Set([2727, 2752, 2972, 2973, 2974]);
+const glowLooks = new Set([1321, 2727, 2752, 2972, 2973, 2974]);
 function removeGlowMatte(pixels) {
   for (let i = 0; i < pixels.length; i += 4) {
     const level = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]);
@@ -121,7 +121,7 @@ function removeGlowMatte(pixels) {
     pixels[i + 3] = alpha;
   }
 }
-// The shadow will-o'-wisp is a multiply sprite. White is neutral; darker pixels form the body.
+// Multiply sprites use white as the neutral color. Darker pixels form the body.
 function removeMultiplyMatte(pixels) {
   for (let i = 0; i < pixels.length; i += 4) {
     if (!pixels[i + 3]) continue;
@@ -143,8 +143,8 @@ for (const gfx of need) {
     const id = f.file + '#' + f.frame; let p = placed.get(id);
     if (!p) {
       const r = renderFrame(spr(f.file), f.frame);
-      if (dreamIslandGlowLooks.has(gfx)) removeGlowMatte(r.px);
-      if (gfx === 2975) removeMultiplyMatte(r.px);
+      if (glowLooks.has(gfx)) removeGlowMatte(r.px);
+      if (gfx === 1571 || gfx === 2975) removeMultiplyMatte(r.px);
       if (cx + r.w > SHEET) { cx = 0; cy += rowH + 1; rowH = 0; }
       if (cy + r.h > SHEET) newSheet(gfx);
       for (let y = 0; y < r.h; y++) r.px.copy(sheet.px, ((cy + y) * SHEET + cx) * 4, y * r.w * 4, (y + 1) * r.w * 4);
@@ -162,7 +162,7 @@ if(opt.maps){
  fs.appendFileSync(path.join(ROOT,'data/dungeon-monster-data.js'),[
  '// Incremental native map monsters: '+opt.maps.join(','),
  'Object.assign(dungeonMonsterFrames,'+JSON.stringify(frames)+');',
- 'for(const [g,clips]of Object.entries('+JSON.stringify(frames)+'))if(!islandMonsterFrames[g])islandMonsterFrames[g]=clips;',
+ 'for(const [g,clips]of Object.entries('+JSON.stringify(frames)+'))islandMonsterFrames[g]=clips;',
  'for(const f of '+JSON.stringify(files)+')nativeMonsterFiles.add(f);',
  'for(const s of '+JSON.stringify(added)+'){dungeonMonsterSpawns.push(s);islandMonsterSpawns.push({...s,npc:islandMonsterTemplates[s.npcId]});}'
  ,'for(const [gfx,source]of Object.entries('+JSON.stringify(aliases)+'))if(!islandMonsterFrames[gfx]&&islandMonsterFrames[source])islandMonsterFrames[gfx]=islandMonsterFrames[source];'
