@@ -1,0 +1,5 @@
+待修事項（2026-11-29）
+
+1. 合成額外材料提高成功率
+狀態：等待使用者詢問作者，暫不修改。
+檢查：44 筆可見配方有 inputaddrnd／addchanceitem／addchance／addmaxcount 設定，但製作流程只用 recipe.rnd 判定。例：豐天戒指的完整的咒術石板加成未接入。

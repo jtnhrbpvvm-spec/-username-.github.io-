@@ -1,0 +1,64 @@
+賦予祝福卷軸驗證（v20261129a）
+
+✔ 敏捷與等級確實進入 AC，精神與裝備確實進入 MR (2.2382ms)
+✔ AC 與迴避修正改變怪物命中，固定減傷降低實際傷害 (1.6708ms)
+✔ MR 與魔法減傷降低怪物魔法傷害 (1.5179ms)
+✔ 怪物普攻的等級傷害在半級到等級之間，命中後仍套用減傷 (1.2476ms)
+✔ 裝備存入與領出保留強化、祝福狀態、鑑定及附魔資料 (4.8354ms)
+✔ 倉庫只合併同狀態堆疊，且存檔失敗不扣取件費 (1.6009ms)
+✔ 可部分存入堆疊，天幣獨立存取，批次失敗不會部分入庫 (8.2026ms)
+✔ 三等分機率邊界、每次扣一張，成功加成及前綴且禁止重複祝福 (18.901ms)
+✔ 存檔失敗回復卷軸、武器狀態及穿戴 (5.2565ms)
+✔ 弓只增加遠攻，原始目錄不受污染；倉庫與重新載入保留狀態 (3.7296ms)
+✔ 毀損狀態不能透過直接交易重新裝備，非法狀態拒絕讀入 (1.8878ms)
+✔ 不變可再嘗試；最後一張卷軸移除；無效目標及倒地不扣卷軸 (3.7367ms)
+✔ 正式物品目錄的編號不衝突，卷軸沿用現有圖示且沒有取得配方 (124.3609ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 274.6572
+
+完整遊戲瀏覽器測試：PASS
+- 獨立無頭 Chromium、靜音、封鎖外部連線、拋棄式本機角色。
+- 按卷軸選取武器，依序重現不變、成功、毀損。
+- 祝福歐西斯匕首：近戰傷害加成 8→11、命中 7→8，名稱前綴正確。
+- 毀損武器仍在背包、強制卸下、不可再次使用；狀態已保存。
+- 背包顯示毀損說明；1280／390 寬度卷軸視窗不越界；pageerror 為 0。
+- 所有修改 JS 語法檢查通過。測試後瀏覽器與測試伺服器均關閉。
+
+限制：未測正式雲端帳號；未修改或執行外層其他遊戲的建置工具。
+另測既有 player-ranged.test.cjs 有 3 項缺 ItemProperties 依賴，potion-retaliation.test.cjs 有 5 項缺 WorldMaps／worldX 依賴；相關遊戲來源與測試此次未更動，未宣稱全專案測試全數通過。
+
+使用者補充：毀損名稱改為「武器名(毀損)」。13 項針對性測試重跑通過，完整畫面重跑如下：
+PASS unchanged {"name":"歐西斯匕首","slot":"weapon","damage":8,"hit":7}
+PASS blessed {"name":"祝福的歐西斯匕首","state":"blessed","slot":"weapon","damage":11,"hit":8,"stored":"blessed"}
+PASS damaged {"name":"歐西斯匕首(毀損)","state":"damaged","slot":null,"damage":8,"hit":5,"stored":"damaged"}
+PASS real combat +3/+1, stored states, damaged details, desktop/mobile dialog, no page errors
+
+2026-11-29 補測強化值與賦予祝福獨立：14 項針對性測試通過。
++6 赤燄油傘：原本普通／祝福武器卷軸可選取，確認時維持既有 +6 上限，武器／卷軸均不變；新賦予祝福卷軸成功後仍為 +6，完整名稱「+6 祝福的 赤燄油傘」，傷害 10→13、命中 9→10。
+本機未重現「背包裡沒有可用這張卷軸強化的裝備」訊息。正式站或其他版本仍需以實際使用版本確認。
+PASS original weapon scroll target 40087
+PASS original weapon scroll target 140087
+PASS unchanged {"name":"武士刀","enchant":6,"slot":"weapon","damage":14,"hit":9}
+PASS full weapon name +6 祝福的 武士刀
+PASS blessed {"name":"祝福的 武士刀","enchant":6,"state":"blessed","slot":"weapon","damage":17,"hit":10,"stored":"blessed"}
+PASS damaged {"name":"武士刀(毀損)","enchant":6,"state":"damaged","slot":null,"damage":8,"hit":5,"stored":"damaged"}
+PASS real combat +3/+1, stored states, damaged details, desktop/mobile dialog, no page errors
+
+2026-11-29 文字修正與重測（內建瀏覽器，靜音，拋棄式本機角色，測試後存檔已移除）：
+- 視窗、道具說明、更新公告改為「已經精煉過的武器也能使用，精煉值不變」。
+- +6 武士刀（騎士）、+6 赤燄油傘（油傘女）：不變／成功／毀損均通過，每次扣一張，精煉值保持 6，成功傷害 +3、命中 +1，存檔狀態正確；毀損後卸下且不可使用，重複祝福被拒。
+- 武器強化卷軸 40087／140087／240087 均可選取 +6 武器。
+- 已重現「背包裡沒有可用這張卷軸強化的裝備」：背包只有 +6 赤燄油傘而沒有盔甲時，使用盔甲強化卷軸 40074。同一背包使用武器強化卷軸 40087 則正常開啟。
+- 390 寬度視窗不越界，頁面錯誤 0。正式雲端帳號未測。
+
+2026-11-29 PR #212 與 main 整合後驗證
+- 指定的祝福卷軸、倉庫與角色能力測試共 20 項通過。
+- 本機瀏覽器以 +6 歐西斯匕首驗證三種結果，各自重新登入後確認狀態、精煉值與穿戴。桌面與手機寬度的卷軸視窗通過。
+- 瀏覽器 JavaScript 例外 0，Console 僅有靜態測試站未提供 /api/health 的 404。
+- 專案內 tm_save SQL 以 JSONB 原樣保存角色和倉庫。正式雲端帳號未實測。

@@ -35,7 +35,7 @@ const CraftingWindow=(()=>{
    recipes.push({r,item,cat:category(item),elven:DBGameRules.isElvenCraft(r),mats:mats.map((id,i)=>({item:byId.get(id),count:split(r.materials_count)[i]||1,enchant:split(r.materials_enchants)[i]??null})),
     text:(item.name+' '+r.note+' '+(DBGameRules.isElvenCraft(r)?'精靈製作 ':'')+String(r.npcname).replace(/\^/g,' ')+' '+mats.map(id=>byId.get(id).name).join(' ')).toLowerCase()});}
   return recipes;}
- const have=(m)=>OwnedInventory.items.filter(e=>!e.slot&&e.item.id===m.item.id&&(m.enchant==null||(e.enchant||0)===m.enchant)).reduce((n,e)=>n+e.count,0);
+ const have=(m)=>OwnedInventory.items.filter(e=>!e.slot&&e.weaponBlessing!=='damaged'&&e.item.id===m.item.id&&(m.enchant==null||(e.enchant||0)===m.enchant)).reduce((n,e)=>n+e.count,0);
  const fits=x=>!(x.r.checkLevel>(window.activeCharacterLevel||1))&&!(x.r.checkClass&&x.r.checkClass!==DBGameRules.blendClass(job));
  const craftable=x=>fits(x)&&hp>x.r.hpConsume&&mp>=x.r.mpConsume&&x.mats.every(m=>have(m)>=m.count);
  // 很多成品是伺服器自訂道具、遊戲裡沒有背包圖：改顯示類別徽章（不是只有一個字）

@@ -7,7 +7,7 @@ const AutoSell=(()=>{
  function label(key){const a=action(key);return a.kind==='sell'?'販賣 '+a.price.toLocaleString()+' 天幣／個':a.kind==='delete'?'無法販賣 → 刪除':'禁止刪除 → 保留';}
  function convert(rows){
   if(!state.enabled||owner!==window.activeCharacterId)return {rows,total:0};const selected=new Set(state.keys),kept=[];let total=0;
-  for(const row of rows){if(row.key===money||row.slot||row.enchant||row.soul||!selected.has(row.key)){kept.push(row);continue;}// 2026-11-22 穿戴中、強化過（+N）、BOSS 附魔的裝備不自動賣
+  for(const row of rows){if(row.key===money||row.slot||row.enchant||row.soul||row.weaponBlessing||!selected.has(row.key)){kept.push(row);continue;}// 2026-11-22 穿戴中、強化過（+N）、BOSS 附魔的裝備不自動賣
 const a=action(row.key);if(a.kind==='keep'){kept.push(row);continue;}total+=a.price*row.count;if(!Number.isSafeInteger(total)||total>2147483647)return {error:'自動販賣超過天幣上限，物品未處理。'};}
   return {rows:kept,total};
  }

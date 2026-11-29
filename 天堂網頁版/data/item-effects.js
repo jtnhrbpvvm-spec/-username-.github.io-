@@ -25,6 +25,7 @@ const ItemEffects=(()=>{
   return Math.floor(info.damage*factor);
  }
  function attributeError(scroll,target){
+  if(target?.weaponBlessing==='damaged')return '武器已毀損，無法再使用。';
   if(target?.item?.kind!=='weapon'||target.count!==1)return '請選擇一把武器。';
   if(target.attributeScroll&&target.attributeScroll!==scroll.key)return '武器已有其他屬性，卷軸未消耗。';
   return target.attributeRank>=ranks.length?'武器已達 5 階，卷軸未消耗。':'';
@@ -43,7 +44,7 @@ const ItemEffects=(()=>{
  })[Number(key.slice(8))]:undefined;
  function canEnchant(entry,kind){
   const item=entry?.item;
-  if(!item||entry.count!==1)return false;
+  if(!item||entry.count!==1||entry.weaponBlessing==='damaged')return false;
   if(kind==='meisterEarring'){
    const stage=meisterEarringStage(item.id);
    return item.kind==='armor'&&item.type==='earring'&&stage>=0&&stage<meisterEarringRates.length;
@@ -156,7 +157,7 @@ const ItemEffects=(()=>{
   return true;
  }
  function openEnchant(scroll,kind){
-  const items=OwnedInventory.items.filter(e=>kind==='attribute'?e.item.kind==='weapon'&&e.count===1:canEnchant(e,kind));
+  const items=OwnedInventory.items.filter(e=>kind==='attribute'?e.item.kind==='weapon'&&e.count===1&&e.weaponBlessing!=='damaged':canEnchant(e,kind));
   if(!items.length){toast(kind==='meisterEarring'?'背包裡沒有未達 8 階的麥斯特耳環。':kind==='accessory'?'背包裡沒有可強化的飾品。':'背包裡沒有可用這張卷軸強化的裝備。');return false;}
   const overlay=document.querySelector('#panel'),content=document.querySelector('#panelContent');
   cancelPointerGesture({preserveNavigation:true});
