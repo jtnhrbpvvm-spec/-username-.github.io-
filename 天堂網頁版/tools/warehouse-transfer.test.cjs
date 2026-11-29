@@ -5,6 +5,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const money = {uid:'coins',key:'etcitem:40308',count:1000};
+const itemRules = {window:{}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data/item-use-data.js'),'utf8'),itemRules);
 function fixture(inventory, storage = []) {
   let failSave = false;
   const rules = {
@@ -15,7 +17,7 @@ function fixture(inventory, storage = []) {
   const context = {
     activeCharacterId:'hero',activeCharacterLevel:60,gameFlowState:'playing',job:'騎士',hp:100,mp:20,worldX:0,worldY:0,
     INTERFACE_CATALOG:{items:[{kind:'weapon',id:1},{kind:'etcitem',id:40308},{kind:'etcitem',id:2}]},
-    ITEM_USE_RULES:{definitions:rules,handlers:{},maxSizeExclusive:180},
+    ITEM_USE_RULES:{definitions:rules,handlers:{},maxSizeExclusive:itemRules.window.ITEM_USE_RULES.maxSizeExclusive},
     DBGameRules:{syncVitals(){},automaticSkills:(role, level, skills)=>skills},
     CharacterActions:{weapon:'unarmed',available:{weapons:['unarmed']},dead:false,reset(){}},
     GameEntry:{saveActive:()=>!failSave},
@@ -69,4 +71,23 @@ test('可部分存入堆疊，天幣獨立存取，批次失敗不會部分入�
   assert.equal(bag.storeBatch(['regular']),'');
   assert.equal(bag.storedItems.find(item=>item.key==='etcitem:2').count,12);
   assert.equal(bag.sortWarehouse(),'');
+});
+
+test('背包與倉庫可填滿 250 格，第 251 格會拒絕存取',()=>{
+  const gear = (prefix,count) => Array.from({length:count},(_,i)=>({uid:prefix+i,key:'weapon:1',count:1,slot:null}));
+  for(const withdraw of [true,false]){
+    const inventory = gear('bag',withdraw?249:2);
+    const storage = gear('storage',withdraw?2:249);
+    const {bag} = fixture(inventory,storage);
+    const prefix = withdraw?'storage':'bag';
+    const destination = () => withdraw?bag.snapshot:bag.warehouse;
+    const source = () => withdraw?bag.warehouse:bag.snapshot;
+
+    assert.equal(bag.warehouseCapacity,250);
+    assert.equal(bag.transfer(prefix+'0',withdraw,0),'');
+    assert.equal(destination().length,250);
+    assert.match(bag.transfer(prefix+'1',withdraw,0),/欄位不足/);
+    assert.equal(destination().length,250);
+    assert.equal(source()[0].uid,prefix+'1');
+  }
 });

@@ -58,7 +58,7 @@ function createGameServer(options={}){
   return {revision:old.revision+1,...next};
  }
  function validInventory(items,warehouse=false){
-  if(!Array.isArray(items)||items.length>=180)fail(400,'背包或倉庫容量有誤。');
+  if(!Array.isArray(items)||items.length>250)fail(400,'背包或倉庫容量有誤。');
   const ids=new Set(),slots=new Set();
   for(const item of items){
    const rule=Object.hasOwn(settings.items,item.key)?settings.items[item.key]:null;
