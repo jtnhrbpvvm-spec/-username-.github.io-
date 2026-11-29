@@ -59,7 +59,40 @@ const DBGameRules = (() => {
     ...[53,54,55,56].map(map=>[map,{ids:clothDrops,chance:20000}]),
     ...[35,36].map(map=>[map,{ids:dragonValleyGear,chance:2000}])
   ]);
-  const supplementalDropNames=map=>[...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[])].map(id=>byId.get(id).name);
+  const towerParasolDrops=new Map([
+    [45513,980024],[45547,980029],[45606,980034],[45650,980039],
+    [45652,980024],[45653,980029],[45654,980034],[45618,980039],
+    [45672,980024],[45673,980029],
+    [231001,980034],[231002,980039],[231003,980024],[231004,980029],
+    [231005,980034],[231006,980039],[231007,980024],[231008,980029],
+    [231009,980034],[231010,980039],[55119,980024]
+  ]);
+  const oldTower=map=>map>=101&&map<=110||map>=120&&map<=200&&map%10===0;
+  const newTower=map=>map>=3301&&map<=3310;
+  const fireDragonArea=(x,y)=>x>=33635&&x<=33810&&y>=32220&&y<=32465;
+  function regionalParasols(map,x,y){
+    if(map>=75&&map<=81)return [980020,980030]; // 象牙塔
+    if(map===4&&fireDragonArea(x,y))return [980025,980035]; // 火龍窟
+    if(map===70)return [980021,980026]; // 舊遺忘
+    if(oldTower(map))return [980031,980036];
+    if(map===781)return [980022,980032]; // 底比斯金字塔內部
+    if(map===783)return [980027,980037]; // 提卡爾廢墟村落
+    if(map===1700)return [980023,980028]; // 新遺忘
+    if(newTower(map))return [980033,980038];
+    return [];
+  }
+  function parasolDrops(map,spawn,template,boss){
+    if(!spawn||spawn.resident||spawn.ally||spawn.bot||template?.kind!=='L1Monster')return [];
+    if(boss&&(oldTower(map)||newTower(map))){
+      const id=towerParasolDrops.get(spawn.npcId);
+      return id?[{id,min:1,max:1,chance:30000,fixedRate:true}]:[];
+    }
+    return regionalParasols(map,spawn.point?.[0],spawn.point?.[1])
+      .map(id=>({id,min:1,max:1,chance:1000,fixedRate:true}));
+  }
+  const supplementalDropNames=(map,x,y)=>[
+    ...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y)
+  ].map(id=>byId.get(id).name);
   function extraDrops(mob){
     const map=mob?.spawn?.mapId??window.activeMapId??0;
     const added=addedMapDrops.get(map);
@@ -74,6 +107,7 @@ const DBGameRules = (() => {
       ...(boss?[{id:proof,min:1,max:1,chance:200000,fixedRate:true}]:[]),
       ...(dragonCaveMaterials.get(map)||[]).map(id=>({id,min:1,max:1,chance:20000,fixedRate:true})),
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
+      ...parasolDrops(map,spawn,template,boss),
       ...(window.LevelQuests?.drops(mob)||[]) // 等級任務補的掉落（data/level-quests.js）
     ].filter(drop=>drop.id!==39288&&!/娃娃/.test(byId.get(drop.id)?.name||''));
   }

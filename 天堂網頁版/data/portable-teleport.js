@@ -12,6 +12,9 @@ window.PortableTeleport=(()=>{
  quick.append(icon,el('span','','隨身傳送'));document.querySelector('.game').append(quick);
  const syncQuick=()=>{quick.hidden=window.gameFlowState!=='playing';};syncQuick();setInterval(syncQuick,500);
  const gold=()=>OwnedInventory.snapshot.filter(e=>e.key==='etcitem:40308'&&!e.slot).reduce((n,e)=>n+e.count,0);
+ const keyIndex=(rows,route)=>rows.findIndex(e=>e.key===route.requiredItem.key&&!e.slot&&e.count>0);
+ const missingKey=route=>route.requiredItem&&keyIndex(OwnedInventory.snapshot,route)<0;
+ const keyMessage=route=>'背包需要 '+route.requiredItem.name+' 才能傳送。';
  function blocked(){
   if(window.gameFlowState!=='playing'||!window.activeCharacterId)return '請先進入遊戲。';
   if(CharacterActions.dead)return '死亡時無法傳送。';
@@ -30,12 +33,13 @@ window.PortableTeleport=(()=>{
    return {x,y};
   }return null;
  }
- function routeDrops(route){return [...new Set([...(window.DBGameRules?.supplementalDropNames(route.mapId)||[]),...route.drops])];}
+ function routeDrops(route){return [...new Set([...(window.DBGameRules?.supplementalDropNames(route.mapId,route.x,route.y)||[]),...route.drops])];}
  function matches(route,text){const q=text.trim().toLowerCase();return !q||[route.name,...route.monsters,...routeDrops(route)].some(s=>s.toLowerCase().includes(q));}
  async function travel(id){
   if(busy)return {ok:false,message:'正在準備傳送，請稍候。'};const route=byId.get(Number(id));if(!route)return {ok:false,message:'找不到傳送地點。'};
   let error=blocked();if(error)return {ok:false,message:error};const level=Number(window.activeCharacterLevel)||1;
   if(level<route.minLevel||level>route.maxLevel)return {ok:false,message:'此地點限制 Lv.'+route.minLevel+'～'+route.maxLevel+'。'};
+  if(missingKey(route))return {ok:false,message:keyMessage(route)};
   if(gold()<route.price)return {ok:false,message:'天幣不足，需要 '+route.price.toLocaleString()+' 天幣。'};
   if(typeof stopMovement==='function')stopMovement();if(typeof cancelNavigation==='function')cancelNavigation();window.IslandCombat?.stop();
   const owner=window.activeCharacterId,before={mapId:window.activeMapId||0,x:worldX,y:worldY},token=session;
@@ -45,7 +49,14 @@ window.PortableTeleport=(()=>{
    await WorldMaps.prepare(route.mapId,point.x,point.y);
    if(token!==session||owner!==window.activeCharacterId||(window.activeMapId||0)!==before.mapId||worldX!==before.x||worldY!==before.y)return {ok:false,message:'角色或位置已變更，傳送取消，未扣除天幣。'};
    error=blocked();if(error)return {ok:false,message:error};const spot=landing(route);if(!spot||spot.x!==point.x||spot.y!==point.y)return {ok:false,message:'落點已變更，請重新傳送。'};
-   const next=OwnedInventory.snapshot;let cost=route.price;for(let i=next.length-1;i>=0&&cost;i--){const row=next[i];if(row.key!=='etcitem:40308'||row.slot)continue;const amount=Math.min(cost,row.count);cost-=amount;row.count-=amount;if(!row.count)next.splice(i,1);}if(cost)return {ok:false,message:'天幣不足，傳送取消。'};
+   const next=OwnedInventory.snapshot;
+   if(route.requiredItem){
+    const index=keyIndex(next,route);
+    if(index<0)return {ok:false,message:keyMessage(route)};
+    next[index].count--;
+    if(!next[index].count)next.splice(index,1);
+   }
+   let cost=route.price;for(let i=next.length-1;i>=0&&cost;i--){const row=next[i];if(row.key!=='etcitem:40308'||row.slot)continue;const amount=Math.min(cost,row.count);cost-=amount;row.count-=amount;if(!row.count)next.splice(i,1);}if(cost)return {ok:false,message:'天幣不足，傳送取消。'};
    if(!WorldMaps.activate(route.mapId))return {ok:false,message:'目的地目前無法開啟，未扣除天幣。'};switched=true;
    if(!OwnedInventory.applyChange(next,{position:point})){WorldMaps.activate(before.mapId);worldX=before.x;worldY=before.y;resetMovementState();recenter();switched=false;return {ok:false,message:'儲存失敗，傳送與扣款已取消。'};}switched=false;
    WorldMaps.arrived();IslandMonsters.playEffect(169,point.x,point.y,movementTime(),{follow:'player'});close();return {ok:true,price:route.price,mapId:route.mapId,...point};
@@ -60,7 +71,8 @@ window.PortableTeleport=(()=>{
    if(dreamLevels)body.append(el('p','', '小怪隨機 Lv.'+dreamLevels.join('～')+' · BOSS 固定 Lv.'+IslandMonsters.dreamIslandLevelRange(route.mapId,true)[0]));
    else if(route.levels)body.append(el('p','', '附近怪物 Lv.'+route.levels.join('～')));
    if(route.minLevel>1||route.maxLevel<100)body.append(el('p','', '進入等級 Lv.'+route.minLevel+'～'+route.maxLevel));
-   const go=button(busy?'讀取目的地中…':'傳送 · '+route.price.toLocaleString()+' 天幣',async()=>{const result=await travel(route.id);if(win&&!result.ok)render(result.message);},'pt-button pt-go');go.disabled=busy||!!blocked()||gold()<route.price;body.append(go);
+   if(route.requiredItem)body.append(el('p','', '傳送成功時消耗 '+route.requiredItem.name+' ×1'+(missingKey(route)?'（背包未持有）':'')));
+   const go=button(busy?'讀取目的地中…':route.price?'傳送 · '+route.price.toLocaleString()+' 天幣':'傳送',async()=>{const result=await travel(route.id);if(win&&!result.ok)render(result.message);},'pt-button pt-go');go.disabled=busy||!!blocked()||!!missingKey(route)||gold()<route.price;body.append(go);
    if(route.category==='island'&&route.monsterDetails?.length){body.append(el('h4','',dreamLevels?'怪物配置':'原始怪物配置'));for(const m of route.monsterDetails){const levels=IslandMonsters.dreamIslandLevelRange(route.mapId,m.name.startsWith('[BOSS]'));const randomLevel=levels&&levels[0]!==levels[1];const level=randomLevel?levels.join('～'):levels?.[0]??m.level;const hp=randomLevel?levels.map(value=>IslandMonsters.dreamIslandHpAtLevel(m.hp,value).toLocaleString()).join('～'):m.hp.toLocaleString();body.append(el('p','pt-monster',m.name+' · Lv.'+level+' · HP '+hp+' · '+m.count+' 隻 · 重生 '+m.respawn.join('～')+' 秒'));}}else body.append(el('p','pt-muted',route.monsters.length?'怪物：'+route.monsters.slice(0,12).join('、'):'村莊／傳送據點'));
    body.append(el('h4','','掉落物'));const drops=el('div','pt-drops'),q=query.trim().toLowerCase(),available=routeDrops(route),filtered=available.filter(n=>n.toLowerCase().includes(q)),shown=(q&&filtered.length?filtered:available).slice(0,40);for(const name of shown)drops.append(el('span','',name));if(!shown.length)drops.append(el('p','pt-muted','此據點附近沒有已登錄的怪物掉落。'));body.append(drops);return;
   }

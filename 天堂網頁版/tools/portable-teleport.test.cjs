@@ -10,3 +10,29 @@ test('載入期間重複點擊、換角色、移動、關閉視窗與餘額減�
 test('準備失敗或存檔失敗會保留天幣與原本地圖，載入後取最新背包',async()=>{for(const mode of ['prepare','save','throw']){const f=fixture(),before=JSON.stringify(f.rows);if(mode==='prepare')f.hook=async()=>{throw Error('load error');};else if(mode==='save')f.fail=true;else f.throws=true;assert.equal((await f.api.travel(1)).ok,false);assert.equal(JSON.stringify(f.rows),before);assert.equal(f.c.activeMapId,0);assert.equal(f.c.worldX,1);}
  const f=fixture();f.hook=async()=>{f.rows=[{key:'etcitem:40308',count:200},{uid:'p',key:'etcitem:40010',count:9}];};assert((await f.api.travel(1)).ok);assert.equal(f.rows.find(e=>e.uid==='p').count,9);
 });
+test('祭壇只在成功傳送時消耗一把正確的背包鑰匙',async()=>{
+ const key={key:'etcitem:49242',name:'底比斯歐西里斯祭壇鑰匙',count:1};
+ const f=fixture(),route=f.api.routes[0];
+ Object.assign(route,{price:0,requiredItem:key});
+ f.rows=[{key:'etcitem:49273',count:1}];
+ assert.equal((await f.api.travel(1)).ok,false);
+ assert.equal(f.prepares,0);
+ f.rows=[key];
+ f.hook=async()=>{f.rows=[];};
+ assert.equal((await f.api.travel(1)).ok,false);
+ assert.equal(f.commits,0);
+ f.rows=[{...key,count:2}];
+ f.hook=async()=>{};
+ f.fail=true;
+ assert.equal((await f.api.travel(1)).ok,false);
+ assert.deepEqual(f.rows,[{...key,count:2}]);
+ assert.equal(f.c.activeMapId,0);
+ f.fail=false;
+ assert.equal((await f.api.travel(1)).ok,true);
+ assert.equal(f.commits,1);
+ assert.deepEqual(f.rows,[key]);
+ assert.equal((await f.api.travel(1)).ok,true);
+ assert.deepEqual(f.rows,[]);
+ assert.equal((await f.api.travel(1)).ok,false);
+ assert.equal(f.commits,2);
+});
