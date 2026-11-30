@@ -12,6 +12,8 @@ const DailyQuests=(()=>{
  const lv=()=>Number(window.activeCharacterLevel)||1;
  const playing=()=>window.gameFlowState==='playing'&&!!window.activeCharacterId&&window.OwnedInventory?.owner===window.activeCharacterId;
  let state=null,owner='',pendingDiamonds=0;
+ const isBoss=spawn=>!!(spawn.boss||/BOSS/i.test((spawn.npc||islandMonsterTemplates[spawn.npcId])?.name||''));
+ const bossHuntTargets=new Set(islandMonsterSpawns.filter(isBoss).map(spawn=>spawn.npcId));
  // 固定亂數：同一天、同一角色結果相同
  function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
  function huntPool(level){
@@ -21,7 +23,7 @@ const DailyQuests=(()=>{
  }
  function generate(){
   const L=lv(),r=rng(dayKey()+'|'+window.activeCharacterId),pick=a=>a[Math.floor(r()*a.length)],pool=huntPool(L),killN=L<30?50:L<50?100:150;
-  const order=pool.map(m=>[r(),m]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);let hi=0;const hunt=()=>{const m=order[hi++%order.length];return {type:'hunt',target:m.id,count:20+Math.floor(r()*3)*10,label:'擊殺 '+m.name};};
+  const order=pool.map(m=>[r(),m]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);let hi=0;const hunt=()=>{const m=order[hi++%order.length];const count=20+Math.floor(r()*3)*10;return {type:'hunt',target:m.id,count:bossHuntTargets.has(m.id)?1:count,label:'擊殺 '+m.name};};
   const tasks=[{type:'kill',count:killN,label:'擊殺任意怪物'},hunt(),hunt(),
    L>=20?{type:'dungeon',count:30,label:'在地監擊殺怪物'}:hunt(),
    {type:'strong',count:10,label:'擊殺比自己等級高的怪物'},
@@ -32,9 +34,17 @@ const DailyQuests=(()=>{
    {type:'food',count:3,label:'吃食物'}];
   return {day:dayKey(),tasks:tasks.map((t,i)=>({id:i,progress:0,done:false,...t})),chest:false,claimed:0};
  }
+ function updateBossHunts(){
+  const updated=state.tasks.filter(task=>task.type==='hunt'&&bossHuntTargets.has(task.target)&&task.count>1);
+  if(!updated.length)return;
+  for(const task of updated){task.count=1;task.progress=task.progress>=1?1:0;}
+  const ready=new Set(updated.filter(task=>!task.done&&task.progress===1));
+  if(ready.size)bump('hunt',0,task=>ready.has(task));
+  else window.GameEntry?.saveActive();
+ }
  function ensure(){
   if(!playing())return false;
-  if(owner!==window.activeCharacterId){owner=window.activeCharacterId;const c=window.GameEntry?.characters.find(x=>x?.id===owner);state=c?.daily&&c.daily.day===dayKey()&&Array.isArray(c.daily.tasks)?c.daily:null;pendingDiamonds=0;}
+  if(owner!==window.activeCharacterId){owner=window.activeCharacterId;const c=window.GameEntry?.characters.find(x=>x?.id===owner);state=c?.daily&&c.daily.day===dayKey()&&Array.isArray(c.daily.tasks)?c.daily:null;pendingDiamonds=0;if(state)updateBossHunts();}
   if(!state||state.day!==dayKey()){state=generate();window.GameEntry?.saveActive();if(typeof toast==='function')toast('每日任務已更新（共 10 個，清晨 5 點重置）');}
   return true;
  }
@@ -51,7 +61,7 @@ const DailyQuests=(()=>{
  }
  // 擊殺
  const award=PlayerProgression.award.bind(PlayerProgression);
- PlayerProgression.award=function(mob){const ok=award(mob);if(ok){const level=mob.spawn.npc.level||0;bump('kill');bump('hunt',1,t=>t.target===mob.spawn.npcId||islandMonsterTemplates[t.target]?.name===mob.spawn.npc.name);if((window.activeMapId||0)!==0&&(window.activeMapId||0)!==4)bump('dungeon');if(level>lv())bump('strong');}return ok;};
+ PlayerProgression.award=function(mob){const ok=award(mob);if(ok){const level=mob.spawn.npc.level||0;bump('kill');bump('hunt',1,t=>(!bossHuntTargets.has(t.target)||isBoss(mob.spawn))&&(t.target===mob.spawn.npcId||islandMonsterTemplates[t.target]?.name===mob.spawn.npc.name));if((window.activeMapId||0)!==0&&(window.activeMapId||0)!==4)bump('dungeon');if(level>lv())bump('strong');}return ok;};
  // 製作
  const craft=DBGameRules.craft.bind(DBGameRules);DBGameRules.craft=function(...a){const msg=craft(...a);if(msg==='製作成功。'||msg==='製作失敗。')bump('craft');return msg;};
  // 使用道具：治癒藥水、食物、每日獎勵箱
