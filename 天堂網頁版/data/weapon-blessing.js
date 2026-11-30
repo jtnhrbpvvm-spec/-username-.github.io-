@@ -44,7 +44,7 @@ window.WeaponBlessing=(()=>{
   if(outcome===0)row.weaponBlessing='blessed';
   else if(outcome===2){row.weaponBlessing='damaged';row.slot=null;}
   if(!OwnedInventory.applyChange(next))return false;
-  toast(outcome===0?'賦予祝福成功：'+(target.enchant?(target.enchant>0?'+':'')+target.enchant+' ':'')+present(target.item,row).name+'，'+bonusText(target.item)+'。':outcome===1?'賦予祝福結果：裝備維持不變。':'賦予祝福失敗：'+target.item.name+' 已毀損，已卸下且無法再使用。');
+  toast(outcome===0?'賦予祝福成功：'+OwnedInventory.displayName(row)+'，'+bonusText(target.item)+'。':outcome===1?'賦予祝福結果：裝備維持不變。':'賦予祝福失敗：'+target.item.name+' 已毀損，已卸下且無法再使用。');
   return true;
  }
  function canRepair(entry){
@@ -60,7 +60,7 @@ window.WeaponBlessing=(()=>{
   delete row.weaponBlessing;
   if(!OwnedInventory.applyChange(next,{skipAutoSell:true}))return false;
   const restored=OwnedInventory.items.find(entry=>entry.uid===targetUid);
-  toast('修復成功：'+restored.item.name+' 已解除毀損。');
+  toast('修復成功：'+OwnedInventory.displayName(restored)+' 已解除毀損。');
   return true;
  }
  function use(uid){
@@ -77,7 +77,7 @@ window.WeaponBlessing=(()=>{
   overlay.querySelector('#close').hidden=false;overlay.hidden=false;
   const dialog=uiElement('div','native-dialog enchant-scroll-dialog'),select=uiElement('select'),submit=uiElement('button','','確認'+title);
   select.setAttribute('aria-label',repairing?'選擇毀損裝備':'選擇祝福裝備');select.append(new Option('選擇裝備',''));
-  for(const entry of items)select.append(new Option((entry.enchant?'+'+entry.enchant+' ':'')+entry.item.name+(entry.slot?'（已穿戴）':''),entry.uid));
+  for(const entry of items)select.append(new Option(OwnedInventory.displayName(entry)+(entry.slot?'（已穿戴）':''),entry.uid));
   submit.type='button';submit.disabled=true;select.onchange=()=>{submit.disabled=!select.value;};
   submit.onclick=()=>{if((repairing?repair:apply)(uid,select.value))overlay.hidden=true;};
   if(repairing)dialog.append(uiElement('p','','消耗 1 張修復捲，移除毀損狀態。原有精煉、屬性強化與 BOSS 附魔都會保留。'));

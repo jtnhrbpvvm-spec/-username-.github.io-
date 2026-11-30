@@ -27,6 +27,22 @@ test('三等分機率邊界、每次扣一張，成功加成及前綴且禁止�
   else assert.equal(w.slot,'weapon');
  }
 });
+test('武器抬頭依祝福、屬性、BOSS 附魔等級及精煉順序顯示',()=>{
+ const {c,bag,api}=fixture([{uid:'w',key:'weapon:1',count:1,slot:'weapon',enchant:6,soul:{id:42,lv:1}},
+  {uid:'s',key:'etcitem:990201',count:1,slot:null}]);
+ c.TdjSystems={enchant:{soulOf:({soul})=>soul?.id===42?{lv:soul.lv,data:{boss:'惡魔'}}:null}};
+ c.ItemEffects={elementInfo:entry=>entry.attributeRank?{name:'火之'}:null};
+ assert.equal(bag.displayName(bag.items[0]),'LV1惡魔+6長劍');
+ const next=bag.snapshot;next[0].attributeScroll='etcitem:56264';next[0].attributeRank=1;
+ assert.equal(bag.applyChange(next),true);
+ c.Math.random=()=>0;
+ assert.equal(api.apply('s','w'),true);
+ assert.equal(bag.displayName(bag.items[0]),'祝福火之LV1惡魔+6長劍');
+ assert.equal(bag.items[0].item.name,'祝福的 長劍');
+ assert.equal(bag.unequip('w'),true);
+ assert.equal(bag.transfer('w',false,0,1),'');
+ assert.equal(bag.displayName(bag.storedItems[0]),'祝福火之LV1惡魔+6長劍');
+});
 test('防具、盾牌與飾品三種結果、實戰 AC／MR、倉庫與重新讀入',()=>{
  for(const [id,slot] of [[10,'armor'],[11,'shield'],[12,'ring1']]){
   for(const [roll,state] of [[0,'blessed'],[.5,undefined],[.9,'damaged']]){
@@ -132,6 +148,7 @@ test('油傘使用一般、祝福與批次強化可超過 +6，失敗可銷毀',
   ITEM_USE_RULES:{definitions:{'etcitem:40087':{bless:1},'etcitem:140087':{bless:0}}}};
  let rows=[];
  c.OwnedInventory={
+  displayName(entry){return entry.item.name;},
   get items(){return rows.map(row=>({...row,item:row.uid==='p'?parasol:null}));},
   get snapshot(){return structuredClone(rows);},
   applyChange(next){rows=next;return true;}

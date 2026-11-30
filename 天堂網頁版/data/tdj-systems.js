@@ -603,7 +603,7 @@ window.TdjSystems = (() => {
     const ok = Math.random() * 100 < next.rate;
     const saved = ok ? setWeaponSoul(weapon.uid, {id: e.id, lv: cur + 1}) : window.GameEntry.saveActive();
     if (!saved) { state.enchant = previous; toast('儲存失敗，附魔石未消耗。'); return false; }
-    toast(ok ? '強大的 BOSS 靈魂技能附魔成功了：' + weapon.item.name + ' 獲得 ' + next.name : '很抱歉，您的附魔失敗了（成功率 ' + next.rate + '%）。');
+    toast(ok ? '強大的 BOSS 靈魂技能附魔成功了：' + OwnedInventory.displayName({...weapon,soul:{id:e.id,lv:cur+1}}) : '很抱歉，您的附魔失敗了（成功率 ' + next.rate + '%）。');
     if (ok) flash(enchantImage(e));
     return ok;
   }

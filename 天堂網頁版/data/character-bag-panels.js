@@ -162,7 +162,7 @@
  // ---------- 背包（bag）＋裝備欄 ----------
 
  inventoryPageSize=999;
- catalogMatches=function(){return OwnedInventory.items.filter(e=>(catalogKind==='all'||e.item.kind===catalogKind)&&(!catalogQuery||e.item.name.includes(catalogQuery)||String(e.item.id)===catalogQuery))};
+ catalogMatches=function(){return OwnedInventory.items.filter(e=>(catalogKind==='all'||e.item.kind===catalogKind)&&(!catalogQuery||e.item.name.includes(catalogQuery)||OwnedInventory.displayName(e).includes(catalogQuery)||String(e.item.id)===catalogQuery))};
  if(!['all','weapon','armor','etcitem'].includes(catalogKind))catalogKind='all';
  const baseEquipment=renderEquipmentPane,baseInventory=renderInventoryPane;
  function equipView(){const box=el('div','qy-equip'),p=PlayerClassStats.read(),a=p.attributes||{},d=window.NativeCombatRules?.defense?.()||{};

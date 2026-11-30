@@ -6,7 +6,7 @@ const uiElement=(tag,className,text)=>{const e=document.createElement(tag);if(cl
 function itemKey(item){return item.kind+':'+item.id}
 // 頭像來源：有插畫（art）的職業用插畫，四個原始職業用 entry 立繪，其他職業用創角的職業圖
 function currentPortrait(){const g=characterGender?1:0,cr=window.CreationRules?.classes?.[job];if(cr?.art?.[g])return 'assets/entry/'+cr.art[g];const role={騎士:'knight',法師:'mage',王族:'royal',妖精:'elf'}[job];if(!role&&cr?.portraits?.[g])return 'assets/entry/'+cr.portraits[g];return 'assets/entry/'+(role||'knight')+'-'+(g?'f':'m')+'.png'}
-function loadPreviewEquipment(){equipmentOwner=OwnedInventory.owner;previewEquipment.clear();for(const e of OwnedInventory.items)if(e.slot)previewEquipment.set(e.slot,e.item)}
+function loadPreviewEquipment(){equipmentOwner=OwnedInventory.owner;previewEquipment.clear();for(const e of OwnedInventory.items)if(e.slot)previewEquipment.set(e.slot,e)}
 function slotForItem(item){return OwnedInventory.slotFor(item)}
 function equipPreviewItem(item){const row=OwnedInventory.items.find(e=>itemKey(e.item)===itemKey(item)&&!e.slot)||OwnedInventory.items.find(e=>itemKey(e.item)===itemKey(item));if(!row){toast('背包中沒有這個物品。');return false}return OwnedInventory.use(row.uid)}
 function removePreviewItem(slot){const row=OwnedInventory.items.find(e=>e.slot===slot);return row?OwnedInventory.unequip(row.uid):false}
@@ -53,7 +53,7 @@ function itemNameText(tag,className,text,item){
  const node=uiElement(tag,className,text);
  if(item.unidentified)return node;
  if(item.cursed)node.classList.add('item-name-cursed');
- else if(item.blessed&&(item.kind==='weapon'||item.kind==='armor'||item.type==='scroll'))node.classList.add('item-name-blessed');
+ else if(isBlessedEquipment(item)||item.blessed&&item.type==='scroll')node.classList.add('item-name-blessed');
  return node;
 }
 const itemNameStyle=document.createElement('style');
@@ -75,8 +75,7 @@ function showItemDetails(item,detail,entry,bringToFront=true,origin){
  detail.replaceChildren();
  const heading=uiElement('div','classic-detail-heading'),picture=itemIcon(item);
  if(picture.tagName==='IMG')picture.loading='eager';
- const attributePrefix=item.attribute?item.attribute.name+' ':'';
- heading.append(picture,itemNameText('strong','',attributePrefix+(entry.enchant?(entry.enchant>0?'+':'')+entry.enchant+' ':'')+item.name,item));
+ heading.append(picture,itemNameText('strong','',OwnedInventory.displayName(entry),item));
  detail.append(heading,uiElement('p','','數量 '+entry.count+(entry.slot?' · 已穿戴':'')));
  const equipment=item.kind==='weapon'||item.kind==='armor';
  if(equipment){
@@ -179,12 +178,12 @@ function bindOwnedItemButton(button,entry,detail){
 }
 function renderEquipmentPane(){
  const pane=makeClassicWindow('裝備'),sheet=uiElement('div','equipment-sheet');const portraitRef=document.createElement('img');portraitRef.src=currentPortrait();sheet.style.setProperty('--equipment-portrait','url("'+portraitRef.src+'")');
- for(const [slot,label] of equipmentSlots){const b=uiElement('button','equipment-slot'),item=previewEquipment.get(slot);b.type='button';b.setAttribute('aria-label',label+(item?'：'+item.name+'，點擊卸下':'：空'));b.title=item?item.name+'（點擊卸下）':label;if(item)b.append(itemIcon(item));else b.append(uiElement('span','slot-symbol',label));b.onclick=()=>{if(item){removePreviewItem(slot)}else toast(label+'欄位：取得裝備後可從背包穿戴。')};sheet.append(b)}
+ for(const [slot,label] of equipmentSlots){const b=uiElement('button','equipment-slot'),entry=previewEquipment.get(slot),item=entry?.item,name=entry?OwnedInventory.displayName(entry):'';b.type='button';b.setAttribute('aria-label',label+(item?'：'+name+'，點擊卸下':'：空'));b.title=item?name+'（點擊卸下）':label;if(item)b.append(itemIcon(item));else b.append(uiElement('span','slot-symbol',label));b.onclick=()=>{if(item){removePreviewItem(slot)}else toast(label+'欄位：取得裝備後可從背包穿戴。')};sheet.append(b)}
  const ac=uiElement('div','equipment-ac','Armor Class　'+previewArmorClass()),note=uiElement('p','classic-note','雙擊背包裝備穿戴／卸下');const summary=uiElement('div','equipment-summary'),status=uiElement('button','equipment-status-button','狀態');status.type='button';status.setAttribute('aria-label','開啟人物狀態');status.onclick=()=>panel('status');summary.append(ac,status);pane.append(sheet,summary,note);return pane;
 }
 // 背包每頁格數；character-bag-panels.js 改成整頁捲動
 let inventoryPageSize=24;
-function catalogMatches(){return OwnedInventory.items.filter(e=>(catalogKind==='all'||e.item.kind===catalogKind)&&(!catalogQuery||e.item.name.includes(catalogQuery)||String(e.item.id)===catalogQuery))}
+function catalogMatches(){return OwnedInventory.items.filter(e=>(catalogKind==='all'||e.item.kind===catalogKind)&&(!catalogQuery||e.item.name.includes(catalogQuery)||OwnedInventory.displayName(e).includes(catalogQuery)||String(e.item.id)===catalogQuery))}
 function renderInventoryPane(){
  const pane=makeClassicWindow('背包'),filter=uiElement('div','classic-filter'),query=uiElement('input'),select=uiElement('select');query.type='search';query.placeholder='搜尋持有物品';query.value=catalogQuery;query.setAttribute('aria-label','搜尋持有物品');for(const [value,label] of [['all','全部'],['weapon','武器'],['armor','防具'],['etcitem','道具']]){const o=uiElement('option','',label);o.value=value;select.append(o)}select.value=catalogKind;
  const scroll=uiElement('div','classic-grid-scroll'),grid=uiElement('div','classic-item-grid'),detail=uiElement('div','classic-item-detail'),pager=uiElement('div','classic-pager'),prev=uiElement('button','','‹'),next=uiElement('button','','›'),count=uiElement('span');prev.setAttribute('aria-label','上一頁背包');next.setAttribute('aria-label','下一頁背包');
@@ -197,7 +196,7 @@ function renderInventoryPane(){
   const nextBar=makeBagEnchantBar(mode,refreshBagEnchant);
   if(enchantBar)enchantBar.replaceWith(nextBar);else pane.prepend(nextBar);
   enchantBar=nextBar;
-  const rows=catalogMatches(),pages=Math.max(1,Math.ceil(rows.length/inventoryPageSize));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));grid.replaceChildren();const page=rows.slice(catalogPage*inventoryPageSize,catalogPage*inventoryPageSize+inventoryPageSize);for(const entry of page){const item=entry.item,b=uiElement('button','item-slot');b.type='button';b.title=(entry.enchant?(entry.enchant>0?'+':'')+entry.enchant+' ':'')+item.name+' × '+entry.count;b.setAttribute('aria-label',b.title);b.append(itemIcon(item));if(entry.count>1)b.append(uiElement('span','inventory-count',String(entry.count)));if(entry.slot)b.append(uiElement('span','equipped-mark','E'));
+  const rows=catalogMatches(),pages=Math.max(1,Math.ceil(rows.length/inventoryPageSize));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));grid.replaceChildren();const page=rows.slice(catalogPage*inventoryPageSize,catalogPage*inventoryPageSize+inventoryPageSize);for(const entry of page){const item=entry.item,b=uiElement('button','item-slot');b.type='button';b.title=OwnedInventory.displayName(entry)+' × '+entry.count;b.setAttribute('aria-label',b.title);b.append(itemIcon(item));if(entry.count>1)b.append(uiElement('span','inventory-count',String(entry.count)));if(entry.slot)b.append(uiElement('span','equipped-mark','E'));
   if(entry.enchant&&(item.kind==='weapon'||item.kind==='armor')){
    const mark=uiElement('span','inventory-enchant',(entry.enchant>0?'+':'')+entry.enchant);
    mark.setAttribute('aria-hidden','true');

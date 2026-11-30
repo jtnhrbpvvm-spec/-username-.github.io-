@@ -109,16 +109,15 @@ window.WarehouseWindow = (() => {
       return !!OwnedInventory.slotFor(item)&&CreationRules.canEquip(job,item)&&level>=(rule?.minLevel||0)&&(!rule?.maxLevel||level<=rule.maxLevel);
     }
     function matches(entry){
-      const item=entry.item;
+      const item=entry.item, query=search.value.trim().toLowerCase();
       return entry.key!==COINS&&(!kind.value||item.kind===kind.value)&&(!type.value||item.type===type.value)
-        &&(!wearable.checked||canWear(entry))&&item.name.toLowerCase().includes(search.value.trim().toLowerCase());
+        &&(!wearable.checked||canWear(entry))&&(!query||item.name.toLowerCase().includes(query)||OwnedInventory.displayName(entry).toLowerCase().includes(query));
     }
     function renderColumn(column,rows,withdraw){
       const previousScroll=column.rows.scrollTop;
       const listed=rows.filter(matches);
       column.rows.replaceChildren(...listed.map(entry=>{
-        const enchant=entry.enchant?(entry.enchant>0?'+':'')+entry.enchant+' ':'';
-        const caption=enchant+entry.item.name;
+        const caption=OwnedInventory.displayName(entry);
         const row=button('', 'warehouse-item',()=>{
           const error=OwnedInventory.transfer(entry.uid,withdraw,fee,amount(quantity));
           render(error||((withdraw?'已取出 ':'已存入 ')+caption+'。'),!!error);

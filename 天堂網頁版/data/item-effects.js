@@ -53,7 +53,7 @@ const ItemEffects=(()=>{
   const targetKind=item.kind==='armor'&&accessoryTypes.has(item.type)?'accessory':item.kind;
   return targetKind===kind;
  }
- const enchantLabel=entry=>{const n=entry.enchant||0;return (n>=0?'+':'')+n+' '+entry.item.name;};
+ const enchantLabel=entry=>OwnedInventory.displayName(entry,{showZero:true});
  function enchantOutcome(current,safe,kind,bless){
   if(bless===2)return current>-7?{change:-1}:{destroyed:true};
   if(current>=safe){
@@ -92,7 +92,7 @@ const ItemEffects=(()=>{
   if(kind==='attribute'){
    const rank=row.attributeRank||0,success=Math.random()*100<ranks[rank].rate;
    if(success){row.attributeScroll=scroll.key;row.attributeRank=rank+1;}
-   message=success?'屬性強化成功：'+elementInfo(row).name+'（'+row.attributeRank+' 階）。':'屬性強化失敗，維持原階級。';
+   message=success?'屬性強化成功：'+OwnedInventory.displayName(row)+'（'+row.attributeRank+' 階）。':'屬性強化失敗，維持原階級。';
   }else if(kind==='meisterEarring'){
    const success=Math.random()*100<meisterEarringRates[meisterEarringStage(target.item.id)];
    if(success){const id=target.item.id+1;row.key='armor:'+id;target.item={...target.item,id};}
