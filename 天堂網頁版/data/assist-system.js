@@ -71,7 +71,7 @@ const AssistSystem=(()=>{
  const owned=()=>OwnedInventory.owner===owner?OwnedInventory.items.filter(e=>!e.slot):[];
  const handler=e=>ITEM_USE_RULES.definitions[e.key]?.handler||'';
  const learned=()=>OwnedInventory.owner===owner?PlayerSkills.availableIds():[];
- const busy=()=>characterMovementBlocked()||movementAnimating()||IslandCombat.hasQueuedSkill;
+ const busy=()=>characterMovementBlocked()||movementAnimating();
  const tpScrollBless=entry=>entry.bless??ITEM_USE_RULES.definitions[entry.key]?.bless;
  function teleportScrolls(){
   const scrolls=owned().filter(e=>handler(e)==='teleport.Move_Reel');
@@ -243,7 +243,7 @@ const AssistSystem=(()=>{
   if(tpNames.length&&IslandMonsters.around(worldX,worldY,8).some(m=>tpNames.includes(m.spawn.npc.name))&&teleport())return;
   // 沒怪自動瞬移
   if(auto&&state.noMobTp&&!state.huntPoint){if(IslandMonsters.target?.hp||!idleSince)idleSince=now;else if(now-idleSince>=state.noMobSec*1000){idleSince=now;if(teleport())return;}}else idleSince=0;
-  const actionBusy=busy();
+  const actionBusy=CharacterActions.skillBlocked();
   if(!actionBusy&&autoCure(now))return;
   // 藥水不需要等走路或普攻動畫結束，掛機時也能補上其他狀態。
   for(const [kind] of POTIONS){if(!state.potions[kind]||(retry.get('p'+kind)||0)>now)continue;const e=potionFor(kind);if(!e)continue;retry.set('p'+kind,now+1500);if(OwnedInventory.use(e.uid))return;}

@@ -53,7 +53,17 @@ function fullCharacterPose(timeline,elapsed,loop=false){
  const duration=Math.max(1,timeline.durationMs),phase=loop?(Math.max(0,elapsed)%duration)/duration:Math.max(0,Math.min(1-Number.EPSILON,elapsed/duration));
  const tick=phase*timeline.sourceTicks;let total=0;for(const pose of timeline.frames){total+=pose.ticks;if(tick<total)return pose}return timeline.frames[timeline.frames.length-1];
 }
-function characterMovementBlocked(){return characterDead||(typeof IslandNpcAi!=='undefined'&&IslandNpcAi.cursed)||!!characterActionState&&movementTime()<characterActionState.until}
+const characterIncapacitated=()=>characterDead||(typeof IslandNpcAi!=='undefined'&&IslandNpcAi.cursed);
+const characterActionLocked=()=>!!characterActionState&&movementTime()<characterActionState.until;
+function characterMovementBlocked(){return characterIncapacitated()||characterActionLocked()}
+let skillActionUntil=0;
+function characterSkillBlocked(){
+ return characterIncapacitated()||movementAnimating()||movementTime()<skillActionUntil||
+  characterActionLocked()&&characterActionState.action!=='attack';
+}
+function characterAttackBlocked(){
+ return characterIncapacitated()||characterActionLocked()&&characterActionState.action!=='skill';
+}
 function ensureFullCharacterAnimation(){if(!characterActionRaf&&window.gameFlowState==='playing'&&!document.hidden)characterActionRaf=requestAnimationFrame(frameTime=>{characterActionRaf=0;if(movementAnimating(frameTime)||(typeof navigationPath!=='undefined'&&navigationPath.length))ensureFullCharacterAnimation();else refreshCharacter(frameTime)})}
 refreshCharacter=function(frameTime=movementTime()){
  const avatar=activeCharacterAvatar(),data=activeCharacterActions(),weapon=activeCharacterWeapon(),now=frameTime,identity=avatar+'/'+characterHeading+'/'+weapon;
@@ -84,20 +94,26 @@ function playCharacterAction(action,options={}){
  if(window.gameFlowState!=='playing'||!['idle','attack','skill','hurt','death'].includes(action)||characterDead&&action!=='death')return false;
  if(action==='attack'&&window.TransformCards&&!TransformCards.canAttack())return false;
  const interrupt=action==='attack'&&options.interruptMovement;
- if(!options.force&&(characterMovementBlocked()||!interrupt&&movementAnimating()))return false;
+ const blocked=action==='skill'?characterSkillBlocked():action==='attack'?characterAttackBlocked():characterMovementBlocked();
+ if(!options.force&&(blocked||!interrupt&&movementAnimating()))return false;
  const data=activeCharacterActions(),clip=['skill','death'].includes(action)?action:activeCharacterWeapon()+'_'+action;
  if(!data.timelines[clip])return false;
- stopMovement();
- if(interrupt){
-  if(typeof cancelPointerGesture==='function')cancelPointerGesture();
-  if(interruptVisualStep())recenter();
- }
- if(action==='idle'){characterActionState=null;characterWalkUntil=0;characterIdleStarted=movementTime();refreshCharacter();return true}
+ if(action==='idle'){stopMovement();characterActionState=null;characterWalkUntil=0;characterIdleStarted=movementTime();refreshCharacter();return true}
  const speedPct = action === 'attack' ? window.activeTransformCard?.attackSpeedPct || 0 : action === 'skill' ? window.activeTransformCard?.castSpeedPct || 0 : 0;
  const appearance=window.activeTransformCard||(action==='death'?window.TransformCards?.deathAppearance:null)||nativeClassAppearance();
  const attackClips = action === 'attack' ? appearance?.attackClips : null;
  const visualClip = attackClips?.[nextClassAttack];
  const started=options.force&&movementAnimating()?movementTween.started+movementTween.duration:movementTime(),duration=((typeof MonsterActions !== 'undefined' && MonsterActions.actionDuration(appearance?.p?.gfx,characterHeading,visualClip || action,visualClip ? undefined : MonsterActions.equippedWeapon()))||data.timelines[clip].durationMs)*(window.NativePotions?.actionMultiplier(action)||1)/(1+speedPct/100);
+ if(action==='skill'){
+  skillActionUntil=started+duration;
+  // 保留已出手的普攻動畫與命中時間，技能效果由施法端立即播放。
+  if(characterActionLocked()&&characterActionState.action==='attack')return true;
+ }
+ stopMovement();
+ if(interrupt){
+  if(typeof cancelPointerGesture==='function')cancelPointerGesture();
+  if(interruptVisualStep())recenter();
+ }
  characterActionState={action,clip,visualClip,started,duration,hold:!!options.hold,until:options.hold?Infinity:started+duration+(action==='death'?900:0)};
  if (attackClips) nextClassAttack = (nextClassAttack + 1) % attackClips.length;
  if(action==='attack')CombatSound.playerAttack(characterActionState);
@@ -106,10 +122,13 @@ function playCharacterAction(action,options={}){
 }
 function resetCharacterActions(weapon='unarmed'){
  nextClassAttack = 0;
+ skillActionUntil = 0;
  characterWeapon=activeCharacterActions().weapons.includes(weapon)?weapon:'unarmed';characterActionState=null;characterDead=hp<=0;characterWalkUntil=0;characterAttackUntil=0;characterIdleStarted=movementTime();characterIdentity='';refreshCharacter();
 }
 window.CharacterActions={
  play:playCharacterAction,
+ skillBlocked:characterSkillBlocked,
+ attackBlocked:characterAttackBlocked,
  setWeapon(weapon){if(window.gameFlowState!=='playing'||!activeCharacterActions().weapons.includes(weapon)||movementAnimating()||characterMovementBlocked())return false;characterWeapon=weapon;characterActionState=null;characterIdleStarted=movementTime();refreshCharacter();window.GameEntry?.saveActive();return true},
  damage(amount,{animate=true}={}){if(window.gameFlowState!=='playing'||!Number.isFinite(amount)||amount<=0||characterDead)return false;const damage=window.ClassBuffs?.absorbOilParasolDamage?.(Math.floor(amount))??Math.floor(amount);if(damage<=0)return true;window.DamageNumbers?.add('player',Math.min(hp,damage),'player');hp=Math.max(0,hp-damage);characterDead=hp===0;CombatSound.playerHit(characterDead);if(characterDead){window.NativePotions?.clearOnDeath();window.TransformCards?.onDeath();}if(animate||characterDead)playCharacterAction(characterDead?'death':'hurt',{force:true,hold:characterDead});stats();window.GameEntry?.saveActive();return true},
  revive(){if(window.gameFlowState!=='playing'||movementAnimating())return false;if(hp<=0)hp=maxHp;resetCharacterActions(characterWeapon);stats();window.GameEntry?.saveActive();return true},

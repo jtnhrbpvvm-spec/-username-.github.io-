@@ -231,7 +231,7 @@ const ItemEffects=(()=>{
   const skill=playerSkillData.skills[p.skill];if(!skill)return say('這張魔法卷軸的魔法不存在。');
   if(!window.TransformCards?.canCast)return say('目前的變身無法使用魔法。');
   if(/治癒|恢復|體力回復|生命的祝福/.test(skill.name)&&skill.damage?.some(Boolean)){
-   if(CharacterActions.dead||characterMovementBlocked()||movementAnimating())return false;
+   if(CharacterActions.dead||CharacterActions.skillBlocked())return false;
    if(window.GroupHealing?.isGroup(skill)&&window.LocalServerClient?.online)return GroupHealing.castOnline(skill,{scrollUid:e.uid});
    const amount=PlayerAbilityRules.magicAmount(skill,null,{healing:true}).amount;
    if(!CharacterActions.play('skill'))return false;

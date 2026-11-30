@@ -257,11 +257,11 @@ const ClassBuffs=(()=>{
 
   if(PASSIVE[id])return say('「'+skill.name+'」是被動技能，學會後自動生效。');
   if(window.SkillUtilities?.handles(id))return SkillUtilities.cast(id,skill,options);
-  if(UTIL[id]){if(CharacterActions.dead||window.gameFlowState!=='playing'||characterMovementBlocked()||movementAnimating()||!TransformCards.canCast||now()<(cooldowns.get(id)||0))return false;return utility(id,skill,options);}
+  if(UTIL[id]){if(CharacterActions.dead||window.gameFlowState!=='playing'||CharacterActions.skillBlocked()||!TransformCards.canCast||now()<(cooldowns.get(id)||0))return false;return utility(id,skill,options);}
   const pay=options.pay;
   invisible=false;
   if(CharacterActions.dead||window.gameFlowState!=='playing'||!TransformCards.canCast)return false;
-  if(characterMovementBlocked()||movementAnimating())return parasolProfile?reject('請等目前的動作結束再施放。'):false;
+  if(CharacterActions.skillBlocked())return parasolProfile?reject('請等目前的動作結束再施放。'):false;
   const remaining=(cooldowns.get(id)||0)-now();
   if(remaining>0)return parasolProfile?reject(skill.name+'冷卻中，剩 '+Math.ceil(remaining/1000)+' 秒。'):false;
   // 2026-11-20 手動施放可對他人放的增益（DB target＝buff 且有持續時間）：有輔助目標就放在對方身上
@@ -365,7 +365,7 @@ const ClassBuffs=(()=>{
  function grant(id){
   if(owner!==window.activeCharacterId){reset();owner=window.activeCharacterId;}
   const skill=sk(id);if(!skill||!SELF[id]||PASSIVE[id]||UTIL[id])return false;
-  if(CharacterActions.dead||window.gameFlowState!=='playing'||characterMovementBlocked()||movementAnimating())return false;
+  if(CharacterActions.dead||window.gameFlowState!=='playing'||CharacterActions.skillBlocked())return false;
   if(!CharacterActions.play('skill'))return false;
   const t=now(),dur=(skill.duration||0)*1000,e=SELF[id];invisible=false;
   IslandMonsters.playEffect(skill.gfx,worldX,worldY,t);

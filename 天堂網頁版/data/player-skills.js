@@ -72,20 +72,9 @@ const PlayerSkills = (() => {
   function cast(id,options={}){
     const skill=skills[id];
     if(skill&&knows(id)&&!supports(id))return errors('「'+skill.name+'」的效果尚未實作。');
-    if(options.manual&&skill&&job==='油傘女'&&Object.hasOwn(OilParasolRules.skills,id)&&knows(id)&&
-      id!==OilParasolRules.skillIds.lightfoot&&id!==OilParasolRules.skillIds.shieldMastery&&TransformCards.canCast){
-      const target=skill.target==='attack'?IslandMonsters.target:null;
-      if(IslandCombat.queueManualSkill(skill.name,()=>{
-        if(skill.target==='attack'&&(!target?.hp||IslandMonsters.target!==target)){
-          toast('施放目標已變更，請重新選擇目標。');
-          return false;
-        }
-        return ClassBuffs.cast(id,options);
-      }))return true;
-    }
     if(skill&&window.ClassBuffs?.handles(id))return ClassBuffs.cast(id,options);
     if(!skill||!options.scroll&&!knows(id)||!supports(id)||CharacterActions.dead||window.gameFlowState!=='playing'||
-      characterMovementBlocked()||movementAnimating()||!TransformCards.canCast)return false;
+      CharacterActions.skillBlocked()||!TransformCards.canCast)return false;
     const now=movementTime();
     if(owner!==window.activeCharacterId){owner=window.activeCharacterId;cooldowns.clear();}
     if(now<(cooldowns.get(id)||0))return false;

@@ -2,7 +2,7 @@
 window.SkillUtilities=(()=>{
  const ids=new Set([61,75,73,116,118,165]),cooldowns=new Map();let busy=false;
  const handles=id=>ids.has(id),say=message=>{document.querySelector('#log').textContent=message;return false;};
- function ready(id){return window.gameFlowState==='playing'&&!CharacterActions.dead&&!characterMovementBlocked()&&!movementAnimating()&&TransformCards.canCast&&movementTime()>=(cooldowns.get(window.activeCharacterId+':'+id)||0);}
+ function ready(id){return window.gameFlowState==='playing'&&!CharacterActions.dead&&!CharacterActions.skillBlocked()&&TransformCards.canCast&&movementTime()>=(cooldowns.get(window.activeCharacterId+':'+id)||0);}
  function finished(id,skill){cooldowns.set(window.activeCharacterId+':'+id,movementTime()+(skill.reuse||0));CharacterActions.play('skill');IslandMonsters.playEffect(skill.gfx,worldX,worldY,movementTime());}
  function menu(title,choices){if(!choices.length)return say('目前沒有符合條件的目標，未消耗資源。');const panel=document.querySelector('#panel'),body=document.querySelector('#panelContent');panel.classList.remove('classic-panel','reference-menu-panel','game-catalog-panel','npc-shop-panel');body.replaceChildren(uiElement('h2','',title));document.querySelector('#close').hidden=false;panel.hidden=false;for(const choice of choices){const button=uiElement('button','',choice.name);button.type='button';button.onclick=()=>{closePanel();choice.run();};body.append(button);}return true;}
  function cast(id,skill,options={}){

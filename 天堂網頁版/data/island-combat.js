@@ -1,5 +1,5 @@
 const IslandCombat=(()=>{
-  let mode=null,target=null,pending=null,owner=null,followUp=null,retaliation=null,queuedSkill=null;
+  let mode=null,target=null,pending=null,owner=null,followUp=null,retaliation=null;
   const huntLimit=40;
   let returningToPoint=false,returnPointKey='',returnRetryAt=0;
   const insideHuntPoint=(point,x,y)=>!point||Math.max(Math.abs(point.x-x),Math.abs(point.y-y))<=huntLimit;
@@ -20,7 +20,6 @@ const IslandCombat=(()=>{
     return ranged()?(source>0?source:15):Math.max(1,source||1);
   }
   function stop(){
-    queuedSkill=null;
     if(mode&&navigationPath.length)cancelNavigation();
     mode=null;target=null;retaliation=null;returningToPoint=false;returnPointKey='';returnRetryAt=0;
   }
@@ -133,7 +132,7 @@ const IslandCombat=(()=>{
     if(bow&&!OwnedInventory.items.some(e=>e.item.type==='arrow'&&e.count)){
       stop();toast('箭矢不足。');return false;
     }
-    if(characterMovementBlocked())return false;
+    if(CharacterActions.attackBlocked())return false;
     // 走路時座標一開始就算到下一格；走到一半就出手會被拉回上一格，變成隔 2 格打到。先停下後續路徑、走完這一格再攻擊。
     if(movementAnimating()){if(interrupt)cancelNavigation();return false;}
     const dx=Math.sign(mob.x-worldX),dy=Math.sign(mob.y-worldY);
@@ -180,16 +179,9 @@ const IslandCombat=(()=>{
     }
     return true;
   }
-  function queueManualSkill(name,cast){
-    if(window.gameFlowState!=='playing'||CharacterActions.dead||!window.activeCharacterId)return false;
-    if(!queuedSkill&&!pending&&!(characterActionState?.action==='attack'&&characterMovementBlocked()))return false;
-    if(queuedSkill?.name!==name)toast('已排入：'+name+'，普攻結束後施放。');
-    queuedSkill={name,cast,owner:window.activeCharacterId,map:window.activeMapId,expires:movementTime()+3000};
-    return true;
-  }
   function tick(){
     const id=window.gameFlowState==='playing'?window.activeCharacterId:null;
-    if(id!==owner){const request=queuedSkill;owner=id;stop();pending=null;if(request?.owner===id)queuedSkill=request;}
+    if(id!==owner){owner=id;stop();pending=null;}
     if(!id||CharacterActions.dead){stop();pending=null;followUp=null;return;}
     if(retaliation&&(!canRetaliate(retaliation.mob)||!window.FakePlayers?.canFight(retaliation.mob)))finishRetaliation(retaliation.mob);
     if(followUp&&movementTime()>=followUp.at){if(followUp.mob.hp)IslandMonsters.damage(followUp.mob,followUp.damage);followUp=null;} // 副手斧追擊（晚一點出數字，不跟主手疊在一起）
@@ -209,20 +201,8 @@ const IslandCombat=(()=>{
       // 2026-11-19 手機：擊殺結算（經驗、掉寶、存檔、介面）和「找下一隻怪」擠在同一格會頓一下，找怪延到下一個節拍（0.1 秒）
       if(!target?.hp&&mode==='auto')return;
     }
-    if(queuedSkill){
-      if(queuedSkill.owner!==id||queuedSkill.map!==window.activeMapId)queuedSkill=null;
-      else if(movementTime()>queuedSkill.expires){
-        toast(queuedSkill.name+'未能施放，請再試一次。');
-        queuedSkill=null;
-      }else{
-        if(pending||characterMovementBlocked()||movementAnimating())return;
-        const {cast}=queuedSkill;
-        queuedSkill=null;
-        if(cast())return;
-      }
-    }
     if(mode&&!TransformCards.canAttack()){stop();return;}
-    if(!mode||pending||characterMovementBlocked())return;
+    if(!mode||pending||CharacterActions.attackBlocked())return;
     const huntPoint=mode==='auto'?window.AssistSystem?.huntPoint:null;
     if(mode==='auto'&&handleHuntReturn(huntPoint))return;
     if(target&&!insideHuntPoint(huntPoint,target.x,target.y)){target=null;IslandMonsters.setTarget(null);cancelNavigation();}
@@ -239,7 +219,7 @@ const IslandCombat=(()=>{
     if(mode==='auto'&&!movementAnimating()&&window.AssistSystem){
       const nextTarget=target;
       window.AssistSystem.tick();
-      if(mode!=='auto'||target!==nextTarget||!target?.hp||characterMovementBlocked()||movementAnimating())return;
+      if(mode!=='auto'||target!==nextTarget||!target?.hp||CharacterActions.attackBlocked()||movementAnimating())return;
     }
     const range=attackRange();
     if(distance(target.x,target.y)<=range&&clearShot(worldX,worldY,target.x,target.y)){
@@ -257,5 +237,5 @@ const IslandCombat=(()=>{
   }
   setInterval(tick,100);
   function resetAfterTeleport(){const auto=mode==='auto';stop();pending=null;IslandMonsters.setTarget(null);if(auto)mode='auto';}
-  return {resetAfterTeleport,tick,begin,stop,attack,queueManualSkill,get hasQueuedSkill(){return !!queuedSkill;},canRetaliate,retaliateAgainst,finishRetaliation,clearShot,setAutoRange,pickAutoTarget,get autoRange(){return autoScanRange},get range(){return attackRange()},get mode(){return mode}};
+  return {resetAfterTeleport,tick,begin,stop,attack,canRetaliate,retaliateAgainst,finishRetaliation,clearShot,setAutoRange,pickAutoTarget,get autoRange(){return autoScanRange},get range(){return attackRange()},get mode(){return mode}};
 })();
