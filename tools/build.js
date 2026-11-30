@@ -64,6 +64,12 @@ function copyDir(src, dst, skip) {
     }
 }
 
+function copyStatic(src, dst, files, directories) {
+    fs.mkdirSync(dst, { recursive: true });
+    for (const file of files) fs.copyFileSync(path.join(src, file), path.join(dst, file));
+    for (const directory of directories) copyDir(path.join(src, directory), path.join(dst, directory));
+}
+
 async function build() {
     fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(path.join(OUT, 'data'), { recursive: true });
@@ -111,16 +117,25 @@ async function build() {
     gmList.forEach((s, i) => { outGm = outGm.replace(s.tag, i === 0 ? `<script src="data/gm-lib.js?v=${ver}"></script>` : ''); });
     fs.writeFileSync(path.join(OUT, 'gm.html'), stripHtmlComments(outGm));
 
-    // ---- 其他檔案 ----
-    const SKIP_ROOT = new Set(['data', 'dist', 'tools', 'node_modules', '.git', '.github', 'package.json', 'package-lock.json', '.gitignore']);
-    for (const e of fs.readdirSync(ROOT, { withFileTypes: true })) {
-        if (SKIP_ROOT.has(e.name) || e.name.startsWith('.') || e.name.endsWith('.md') || e.name === 'index.html' || e.name === 'gm.html') continue;
-        const s = path.join(ROOT, e.name), d = path.join(OUT, e.name);
-        if (e.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
-    }
-    fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
-    // 黑暗大陸（屠龍勇者/，另一款遊戲）：同樣打包＋混淆，覆蓋上面原樣複製過去的資料夾（屠龍勇者/tools/build.js、屠龍勇者/ARCHITECTURE.md 第 60 節）
+    // ---- 瀏覽器會用到的靜態檔案 ----
+    copyStatic(ROOT, OUT, ['manifest.json', 'sw.js'], ['audio', 'images', 'videos']);
+    copyStatic(path.join(ROOT, 'faxiang-demo'), path.join(OUT, 'faxiang-demo'),
+        ['index.html', 'gallery.html', 'app.js', 'faxiang-config.js', 'sprite-renderer.js', 'style.css'], ['assets']);
+
+    const lineageSrc = path.join(ROOT, '天堂網頁版');
+    const lineageOut = path.join(OUT, '天堂網頁版');
+    copyStatic(lineageSrc, lineageOut, ['index.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css'], ['assets']);
+    // 保留動態載入的 worker、地圖索引與資料表。伺服器與核對報告放在原始碼目錄。
+    const lineageData = path.join(lineageSrc, 'data');
+    const lineageDataOut = path.join(lineageOut, 'data');
+    const lineageClientFiles = fs.readdirSync(lineageData, { withFileTypes: true })
+        .filter(entry => entry.isFile() && /\.(?:js|css)$/.test(entry.name))
+        .map(entry => entry.name);
+    copyStatic(lineageData, lineageDataOut, [...lineageClientFiles, 'entry-updates.json'], ['database']);
+
+    // 屠龍勇者由自己的建置器產生，無須先複製一次原始碼。
     await require(path.join(ROOT, '屠龍勇者', 'tools', 'build.js')).buildDragon(path.join(OUT, '屠龍勇者'));
+    fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
     const kb = n => (n / 1024).toFixed(0) + ' KB';
     console.log(`建置完成 v=${ver}：${files.length} 支檔案 → data/game.js ${kb(min.code.length)}（原始 ${kb(bundle.length)}）；公開 ${fnExports.length} 個函式、${varExports.length} 個變數：${varExports.join(', ')}`);
 }
