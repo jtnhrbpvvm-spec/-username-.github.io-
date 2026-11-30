@@ -63,6 +63,21 @@
  .game.classic-hud>.quick-slots .combat-quick-slot::before{content:attr(data-qh-key);position:absolute;left:3px;top:1px;font-size:calc(9px*var(--qh-s));color:#7a705c;pointer-events:none}
  .game.classic-hud>.quick-slots .combat-quick-slot img{width:100%!important;height:100%!important;object-fit:contain}
  .game.classic-hud>.bottom .actions,.game.classic-hud>.bottom .pad{bottom:calc(${DH+10}px*var(--qh-s))!important}
+ /* 電腦奇岩版型的兩個工具鈕位於戰鬥按鈕與 F1～F5 之間。 */
+ @media (hover:hover) and (pointer:fine){
+  main.game.classic-hud>:is(.area-loot-quick,.pt-quick){
+   position:absolute;left:auto!important;top:auto!important;bottom:calc(145px*var(--qh-s))!important;
+   box-sizing:border-box;width:calc(78px*var(--qh-s))!important;height:calc(22px*var(--qh-s))!important;
+   min-height:0!important;padding:0!important;transform:none!important;z-index:9;
+   flex-direction:row;align-items:center;justify-content:center;gap:calc(4px*var(--qh-s));white-space:nowrap;
+   border:1px solid #d0b46d!important;border-radius:5px;background:linear-gradient(#88692c,#382910)!important;
+   color:#fff0bc;font:bold calc(11px*var(--qh-s))/1.2 system-ui;
+   text-shadow:0 1px 2px #000;box-shadow:0 2px 5px #0008!important
+  }
+  main.game.classic-hud>.area-loot-quick{right:calc(109px*var(--qh-s))!important}
+  main.game.classic-hud>.pt-quick{right:calc(27px*var(--qh-s))!important}
+  main.game.classic-hud>.pt-quick img{width:calc(13px*var(--qh-s))!important;height:calc(13px*var(--qh-s))!important}
+ }
  .game.classic-hud>.auto-potion-hud{top:12px!important}
  `;document.head.append(css);
 

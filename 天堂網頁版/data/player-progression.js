@@ -10,8 +10,21 @@ const PlayerProgression = (() => {
     }
     return result;
   }
+  const experienceCurveVersion=2;
   function initialExperience(character){
-    if(Number.isSafeInteger(character.experience)&&character.experience>=0)return Math.min(maximum,character.experience);
+    if(Number.isSafeInteger(character.experience)&&character.experience>=0){
+      const experience=character.experience;
+      const legacyLevel49=thresholds[48][1];
+      if(character.experienceCurveVersion===experienceCurveVersion||experience<legacyLevel49){
+        return Math.min(maximum,experience);
+      }
+      // 舊版從 49 級開始每級固定 36,065,092。保留當時等級與該級進度。
+      const legacyStep=36065092;
+      const rank=Math.min(thresholds.length-2,48+Math.floor((experience-legacyLevel49)/legacyStep));
+      const legacyProgress=Math.min(legacyStep-1,experience-legacyLevel49-(rank-48)*legacyStep);
+      const floor=thresholds[rank][1],span=thresholds[rank+1][1]-floor;
+      return floor+Number(BigInt(legacyProgress)*BigInt(span)/BigInt(legacyStep));
+    }
     return thresholds.find(([level])=>level===(character.level||1))?.[1]||0;
   }
   function applyDeathPenalty(){
@@ -102,6 +115,6 @@ const PlayerProgression = (() => {
     updateReferenceHud();
     return true;
   }
-  return {roll,experienceForLevel:level=>thresholds.find(row=>row[0]===level)?.[1]??null,levelFor,initialExperience,percentage,applyDeathPenalty,award,dropInfo,get maxExperience(){return maximum;}};
+  return {roll,experienceForLevel:level=>thresholds.find(row=>row[0]===level)?.[1]??null,levelFor,initialExperience,experienceCurveVersion,percentage,applyDeathPenalty,award,dropInfo,get maxExperience(){return maximum;}};
 })();
 window.PlayerProgression=PlayerProgression;
