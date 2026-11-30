@@ -14,6 +14,16 @@ const PlayerProgression = (() => {
     if(Number.isSafeInteger(character.experience)&&character.experience>=0)return Math.min(maximum,character.experience);
     return thresholds.find(([level])=>level===(character.level||1))?.[1]||0;
   }
+  function applyDeathPenalty(){
+    const experience=window.activeCharacterExperience;
+    if(!Number.isSafeInteger(experience)||experience<=0)return 0;
+    const index=levelFor(experience)-1;
+    const floor=thresholds[index][1],next=thresholds[index+1]?.[1];
+    if(next===undefined)return 0;
+    const lost=Math.min(experience-floor,Math.floor((next-floor)*0.05));
+    window.activeCharacterExperience=experience-lost;
+    return lost;
+  }
   function percentage(){
     const value=window.activeCharacterExperience||0,level=levelFor(value);
     const minimum=thresholds.find(([number])=>number===level)?.[1]||0;
@@ -92,6 +102,6 @@ const PlayerProgression = (() => {
     updateReferenceHud();
     return true;
   }
-  return {roll,experienceForLevel:level=>thresholds.find(row=>row[0]===level)?.[1]??null,levelFor,initialExperience,percentage,award,dropInfo,get maxExperience(){return maximum;}};
+  return {roll,experienceForLevel:level=>thresholds.find(row=>row[0]===level)?.[1]??null,levelFor,initialExperience,percentage,applyDeathPenalty,award,dropInfo,get maxExperience(){return maximum;}};
 })();
 window.PlayerProgression=PlayerProgression;
