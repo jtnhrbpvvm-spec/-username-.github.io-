@@ -42,11 +42,16 @@ const OfflineIdle=(()=>{
  }
  function tick(){
   const active=window.gameFlowState==='playing'?window.activeCharacterId:null;
-  if(active!==owner){owner=active;streak=null;if(active)setTimeout(()=>claim(active),1500);return}
+  if(active!==owner){owner=active;streak=null;window.OfflineIdleReminder?.close();if(active)setTimeout(()=>claim(active),1500);return}
   if(!active||pending)return;
   if(!auto()||streak&&streak.mapId!==mapId()){if(streak?.qualified)save(null);streak=null;return}
   if(!streak){streak={mapId:mapId(),name:mapName(mapId(),worldX,worldY),start:performance.now(),kills:0,npcs:{},qualified:false};return}
-  if(!streak.qualified&&performance.now()-streak.start>=QUALIFY_MS){streak.qualified=true;toast('已在「'+streak.name+'」掛機滿 5 分鐘，離線掛機會以這張地圖計算。');beat(true)}
+  if(!streak.qualified&&performance.now()-streak.start>=QUALIFY_MS){
+   streak.qualified=true;
+   beat(true);
+   if(window.OfflineIdleReminder)window.OfflineIdleReminder.show();
+   else toast('已掛機滿 5 分鐘，可以下線。');
+  }
   else beat();
  }
  function simulate(record,ms){

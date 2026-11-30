@@ -78,9 +78,6 @@ const ItemEffects=(()=>{
   if(!kind||scroll.slot)return '卷軸已變更，請重新選擇。';
   if(kind==='attribute')return attributeError(scroll,target);
   if(!canEnchant(target,kind))return '這件裝備無法使用此卷軸。';
-  const bless=scroll.bless??defs()[scroll.key].bless;
-  if(OilParasolRules.isWeapon(target.item)&&(target.enchant||0)>=(target.item.sourceRules?.safenchant??0)&&bless!==2)
-   return target.item.name+'已達最高強化 +'+(target.item.sourceRules?.safenchant??0)+'。';
   return '';
  }
  function upgradeLevel(entry,kind){
@@ -105,7 +102,7 @@ const ItemEffects=(()=>{
    const bless=scroll.bless??defs()[scroll.key].bless,current=target.enchant||0,safe=target.item.sourceRules?.safenchant??0;
    const outcome=scroll.key==='etcitem:49147'?{change:1}:enchantOutcome(current,safe,kind,bless);
    destroyed=!!outcome.destroyed;
-   if(!destroyed)row.enchant=OilParasolRules.isWeapon(target.item)?Math.min(safe,current+outcome.change):current+outcome.change;
+   if(!destroyed)row.enchant=current+outcome.change;
    message=destroyed?'強化失敗，'+enchantLabel(target)+' 已消失。':outcome.change?'強化結果：'+enchantLabel({...target,enchant:row.enchant})+'。':'強化值維持原樣。';
   }
   if(--used.count===0)next.splice(next.indexOf(used),1);

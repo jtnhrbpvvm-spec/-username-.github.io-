@@ -125,6 +125,36 @@ test('修復當下保留自動販賣清單內的未強化裝備',()=>{
  assert.equal(bag.items[0].uid,'w');
  assert.equal(bag.items[0].weaponBlessing,undefined);
 });
+test('油傘使用一般、祝福與批次強化可超過 +6，失敗可銷毀',()=>{
+ const parasol=require('../data/oil-parasol-rules.js').weapons.find(item=>item.id===980021);
+ assert.equal(parasol.sourceRules.safenchant,6);
+ const c={gameFlowState:'playing',CharacterActions:{dead:false},toast(){},Math:Object.create(Math),
+  ITEM_USE_RULES:{definitions:{'etcitem:40087':{bless:1},'etcitem:140087':{bless:0}}}};
+ let rows=[];
+ c.OwnedInventory={
+  get items(){return rows.map(row=>({...row,item:row.uid==='p'?parasol:null}));},
+  get snapshot(){return structuredClone(rows);},
+  applyChange(next){rows=next;return true;}
+ };
+ c.window=c;vm.createContext(c);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../data/item-effects.js'),'utf8'),c);
+ const setup=(scroll,enchant,count=1)=>{
+  rows=[{uid:'p',key:'weapon:'+parasol.id,count:1,enchant},{uid:'s',key:'etcitem:'+scroll,count}];
+ };
+ setup(40087,6);c.Math.random=()=>0;
+ assert.equal(c.ItemEffects.applyEnchant('s','p','weapon'),true);
+ assert.equal(rows[0].enchant,7);
+ setup(140087,7);const rolls=[0,.99];c.Math.random=()=>rolls.shift();
+ assert.equal(c.ItemEffects.applyEnchant('s','p','weapon'),true);
+ assert.equal(rows[0].enchant,9);
+ setup(40087,6,3);c.Math.random=()=>0;
+ assert.equal(c.ItemEffects.batchEnchant('s',['p'],9),true);
+ assert.equal(rows[0].enchant,9);
+ assert.equal(rows.length,1);
+ setup(40087,7);c.Math.random=()=>.99;
+ assert.equal(c.ItemEffects.applyEnchant('s','p','weapon'),true);
+ assert.equal(rows.length,0);
+});
 test('正式物品目錄的編號不衝突，卷軸使用專用圖示且沒有取得配方',()=>{
  const c={panel(){}};c.window=c;vm.createContext(c);
  for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','weapon-blessing.js','db-game-rules.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});

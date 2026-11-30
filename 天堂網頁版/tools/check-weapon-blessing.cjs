@@ -37,9 +37,11 @@ const server=http.createServer((req,res)=>{
    await page.getByLabel('選擇強化裝備',{exact:true}).selectOption(weaponUid);
    assert.equal(await page.getByRole('button',{name:'確認強化',exact:true}).isEnabled(),true);
    if(fixtureConfig.role==='油傘女'){
-    const before=await page.evaluate(()=>JSON.stringify(OwnedInventory.snapshot));
+    await page.evaluate(()=>{window.enchantOriginalRandom=Math.random;Math.random=()=>0;});
     await page.getByRole('button',{name:'確認強化',exact:true}).click();
-    assert.equal(await page.evaluate(()=>JSON.stringify(OwnedInventory.snapshot)),before,'+6 parasol cap must leave weapon and scroll untouched');
+    await page.evaluate(()=>{Math.random=window.enchantOriginalRandom;});
+    const enchant=await page.evaluate(uid=>OwnedInventory.items.find(row=>row.uid===uid).enchant,weaponUid);
+    assert.equal(enchant,scrollId===40087?7:8,'parasol enchant must continue beyond safe +6');
    }
    await page.evaluate(()=>document.querySelector('#panel').hidden=true);console.log('PASS original weapon scroll target',scrollId);
   }

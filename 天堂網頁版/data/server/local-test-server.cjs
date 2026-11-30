@@ -455,7 +455,7 @@ function createGameServer(options={}){
     if(candidate.startsWith(overlay+path.sep)&&fs.existsSync(candidate)&&fs.statSync(candidate).isFile())file=candidate;
    }
    if(!fs.existsSync(file)||!fs.statSync(file).isFile())fail(404,'找不到檔案。');
-   const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.json':'application/json'};
+   const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.mp4':'video/mp4','.json':'application/json'};
    res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Content-Length':fs.statSync(file).size});
    if(req.method==='HEAD')res.end();else fs.createReadStream(file).pipe(res);
   }catch(e){if(!res.headersSent)json(res,e.status||500,{error:e.status?e.message:'本機伺服器處理失敗。'});else res.end();}
