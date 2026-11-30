@@ -125,8 +125,7 @@ addEventListener('keydown', event => {
       event.metaKey || event.shiftKey || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
   const match = /^F(1[0-2]|[1-9])$/.exec(event.key);
   if (!match) return;
-  // 底部對話框（client-classic-hud.js）右邊 10 格是 F1～F10；其他畫面維持 F1～F10
-  const key = Number(match[1]), classic = document.querySelector('.game')?.classList.contains('classic-hud');
+  const key = Number(match[1]);
   const index = key <= 10 ? key - 1 : -1;
   const target = document.querySelectorAll('.quick-slots>.quick-expanded-row:first-child>.combat-quick-slot')[index] || quickButtons[index];
   if (index < 0 || !target) return;

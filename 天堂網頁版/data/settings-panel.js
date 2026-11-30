@@ -1,5 +1,5 @@
 // 設定視窗：照網頁奇岩城畫面排版自寫（分頁＋分區標題＋開關列）。內容沿用遊戲原本的設定控制項，只重新排列與換樣式。
-//  系統：一般（視窗歸位、重設快捷欄）／聲音（背景音樂、戰鬥音效）／畫面（螢幕尺寸、全螢幕、字體大小縮放、底部介面 水晶球式／奇岩式）
+//  系統：一般（視窗歸位、重設快捷欄）／聲音（背景音樂、戰鬥音效）／畫面（螢幕尺寸、全螢幕、字體大小縮放）
 //  狩獵：掛機索敵範圍
 (()=>{
  const css=document.createElement('style');css.textContent=`
@@ -85,7 +85,6 @@
   if(screenSelect)g3.append(row('🖥️','螢幕尺寸','',screenSelect));
   if(full)g3.append(row('⛶','全螢幕','手機以橫式操作為主',action('切換',()=>full.click())));
   g3.append(row('🔤','字體大小縮放','調整遊戲訊息、狀態列與面板文字',fontSelect()));
-  if(window.HudStyle){const sel=el('select');for(const [v,l]of [['orb','水晶球式'],['classic','奇岩式']]){const o=el('option','',l);o.value=v;sel.append(o)}sel.value=HudStyle.current;sel.setAttribute('aria-label','底部介面');sel.onchange=()=>HudStyle.set(sel.value);g3.append(row('🧭','底部介面','橫向畫面的狀態列樣式',sel))}
   if(window.PowerSaving){const sw=action(PowerSaving.enabled?'開啟':'關閉',()=>{PowerSaving.setEnabled(!PowerSaving.enabled);sw.textContent=PowerSaving.enabled?'開啟':'關閉';sw.setAttribute('aria-checked',String(PowerSaving.enabled))});sw.setAttribute('role','switch');sw.setAttribute('aria-label','省電模式（20 FPS）');sw.setAttribute('aria-checked',String(PowerSaving.enabled));g3.append(row('🔋','省電模式','限制畫面更新為每秒 20 幀',sw))}
   // 2026-11-19 效能監看（perf-hud.js）：原本加在舊設定區，被這裡藏起來了
   if(window.PerfHud){const sw=action(PerfHud.on?'開啟':'關閉',()=>{PerfHud.setOn(!PerfHud.on);sw.textContent=PerfHud.on?'開啟':'關閉';sw.setAttribute('aria-checked',String(PerfHud.on))});sw.setAttribute('role','switch');sw.setAttribute('aria-label','效能監看');sw.setAttribute('aria-checked',String(PerfHud.on));g3.append(row('📊','效能監看','畫面上方顯示每秒格數與耗時，回報 lag 用',sw))}

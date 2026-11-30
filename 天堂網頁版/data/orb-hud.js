@@ -4,8 +4,7 @@
 //  右側：小地圖下方「目錄」（打開原本的大圖示選單），鎖定／拾取／SELF／AUTO／攻擊換成素材圓鈕
 // Desktop landscape uses the crystal HUD. On phones the HUD keeps the top-left HP and MP bars.
 (()=>{
- const KEY='hudStyle',game=document.querySelector('.game'),A='assets/interface/orb-hud/';
- let style='orb';try{style=localStorage.getItem(KEY)||'orb'}catch{}
+ const game=document.querySelector('.game'),A='assets/interface/orb-hud/';
  const k=v=>`calc(${v}px*var(--ok,1))`;
  // 快捷列格子位置（素材快捷列 897×138 縮成 445×68：左 6 格、右 4 格）
  const slotX=[22,61,100,139,178,217,269,308,347,386];
@@ -19,21 +18,21 @@
  main.game.orb-hud.oh-compact .pt-quick img{width:34px!important;height:34px!important}
  /* 2026-11-19 使用者：手機直式沒有對話框 → 直式（qs-narrow）只顯示這個訊息框：半透明底、可下拉展開（▼）；收合時 3 行、展開時變高並出現輸入列；左上原本的訊息列在直式隱藏 */
  .oh-msg .oh-toggle{display:none}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .orb-hud-root{display:block;position:absolute;inset:0;pointer-events:none;z-index:6}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .orb-hud-root>*:not(.oh-msg){display:none!important}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud)>.reference-messages{display:none!important}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg{position:absolute;left:calc(var(--safe-left,0px) + 4px);bottom:var(--mchat-bottom,140px);width:min(320px,calc(100% - var(--safe-left,0px) - 84px));height:auto;display:flex;flex-direction:column;gap:4px;padding:4px 6px 6px;font-size:12.5px;background:#080a0c80;border:1px solid #c9a45e73;border-radius:8px;box-shadow:0 2px 10px #0006;pointer-events:auto}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg .tabs{display:flex;align-items:center;gap:4px}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg .tabs button{min-height:24px!important;padding:0 9px!important;font-size:12px;border-radius:12px;background:#000000a0;color:#d6ccb4;border:1px solid #ffffff22}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg .tabs button[aria-pressed=true]{color:#ffe08a;border-color:#c9a45e}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg .tabs .oh-toggle{display:block;margin-left:auto;min-width:34px;padding:0 6px!important;font-size:13px;color:#ffe08a;border-color:#c9a45e99}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg .list{flex:none;height:56px;padding:2px 4px;background:none;font-size:12.5px;line-height:1.45;overflow-y:auto;touch-action:pan-y}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg form{display:none}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg.open{background:#080a0cb3}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg.open .list{height:min(170px,calc(var(--stage-height,100dvh) * .27))}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg.open form{display:flex;gap:6px}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg form input{flex:1;min-width:0;height:34px;min-height:0!important;padding:0 8px;font-size:16px;color:#fff;background:#000c;border:1px solid #c9a45e;border-radius:4px}
- main.game.qs-narrow:not(.orb-hud):not(.classic-hud) .oh-msg form button{height:34px;min-height:0!important;padding:0 12px!important;font-size:14px;color:#f0e2bf;background:linear-gradient(#4a3d26,#2a2216);border:1px solid #9d8a5c;border-radius:4px}
+ main.game.qs-narrow:not(.orb-hud) .orb-hud-root{display:block;position:absolute;inset:0;pointer-events:none;z-index:6}
+ main.game.qs-narrow:not(.orb-hud) .orb-hud-root>*:not(.oh-msg){display:none!important}
+ main.game.qs-narrow:not(.orb-hud)>.reference-messages{display:none!important}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg{position:absolute;left:calc(var(--safe-left,0px) + 4px);bottom:var(--mchat-bottom,140px);width:min(320px,calc(100% - var(--safe-left,0px) - 84px));height:auto;display:flex;flex-direction:column;gap:4px;padding:4px 6px 6px;font-size:12.5px;background:#080a0c80;border:1px solid #c9a45e73;border-radius:8px;box-shadow:0 2px 10px #0006;pointer-events:auto}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg .tabs{display:flex;align-items:center;gap:4px}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg .tabs button{min-height:24px!important;padding:0 9px!important;font-size:12px;border-radius:12px;background:#000000a0;color:#d6ccb4;border:1px solid #ffffff22}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg .tabs button[aria-pressed=true]{color:#ffe08a;border-color:#c9a45e}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg .tabs .oh-toggle{display:block;margin-left:auto;min-width:34px;padding:0 6px!important;font-size:13px;color:#ffe08a;border-color:#c9a45e99}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg .list{flex:none;height:56px;padding:2px 4px;background:none;font-size:12.5px;line-height:1.45;overflow-y:auto;touch-action:pan-y}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg form{display:none}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg.open{background:#080a0cb3}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg.open .list{height:min(170px,calc(var(--stage-height,100dvh) * .27))}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg.open form{display:flex;gap:6px}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg form input{flex:1;min-width:0;height:34px;min-height:0!important;padding:0 8px;font-size:16px;color:#fff;background:#000c;border:1px solid #c9a45e;border-radius:4px}
+ main.game.qs-narrow:not(.orb-hud) .oh-msg form button{height:34px;min-height:0!important;padding:0 12px!important;font-size:14px;color:#f0e2bf;background:linear-gradient(#4a3d26,#2a2216);border:1px solid #9d8a5c;border-radius:4px}
  .orb-hud-root>*{position:absolute;pointer-events:auto;box-sizing:border-box}
  main.game.orb-hud.orb-hud.orb-hud>.nav,main.game.orb-hud.orb-hud.orb-hud>.exp-track,main.game.orb-hud.orb-hud.orb-hud>.reference-messages{display:none!important}
  /* 訊息框 */
@@ -177,14 +176,13 @@
  function refresh(){if(window.gameFlowState!=='playing')return;if(!game.classList.contains('orb-hud'))return;refreshDef();if(!game.classList.contains('oh-phone')){setOrb(hpO,'hp',hp,maxHp);setOrb(mpO,'mp',mp,maxMp);}const e=expPct();exp.style.setProperty('--fill',e+'%');exp.title='經驗 '+e.toFixed(2)+'%';labelSlots();placeMenu()}
  // 2026-11-19 使用者：電腦版隨身傳送要維持原位 → 快捷列放大（oh-compact）只用在觸控手機
  const touchPhone=()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600}catch{return false}};
- function layout(){const r=game.getBoundingClientRect(),on=style==='orb'&&r.width>=560&&r.width>r.height;game.classList.toggle('orb-hud',on);
+ function layout(){const r=game.getBoundingClientRect(),on=r.width>=560&&r.width>r.height;game.classList.toggle('orb-hud',on);
   game.classList.toggle('oh-phone',touchPhone());
   if(!on){const lock=document.querySelector('.bottom .actions>.reference-lock');lock?.style.removeProperty('top');lock?.style.removeProperty('bottom');const loc=document.querySelector('.location');loc?.style.removeProperty('top');loc?.style.removeProperty('right')}
   if(!on)game.classList.remove('oh-compact');
-  if(on){game.classList.remove('classic-hud');const ok=Math.max(.5,Math.min(r.height/572,r.width/1024,1.5)),c=r.width/2+10.5*ok,half=222.5*ok,msgR=4+Math.max(140,Math.min(300*ok,r.width/2-352*ok)),qs=Math.max(1,Math.min(1.6,34/(35.5*ok),(c-msgR-4)/half,(r.width-189*ok-6-c)/half));game.style.setProperty('--ok',ok);game.style.setProperty('--oqs',qs);game.classList.toggle('oh-compact',qs>1.05&&touchPhone());refresh()}} // 矮畫面放大快捷列（--oqs）
+  if(on){const ok=Math.max(.5,Math.min(r.height/572,r.width/1024,1.5)),c=r.width/2+10.5*ok,half=222.5*ok,msgR=4+Math.max(140,Math.min(300*ok,r.width/2-352*ok)),qs=Math.max(1,Math.min(1.6,34/(35.5*ok),(c-msgR-4)/half,(r.width-189*ok-6-c)/half));game.style.setProperty('--ok',ok);game.style.setProperty('--oqs',qs);game.classList.toggle('oh-compact',qs>1.05&&touchPhone());refresh()}} // 矮畫面放大快捷列（--oqs）
  new ResizeObserver(layout).observe(game);addEventListener("resize",layout);
  const baseStats=stats;stats=function(...args){const out=baseStats.apply(this,args);refresh();return out};
  setInterval(refresh,1000);
- window.HudStyle={get current(){return style},set(v){style=v==='classic'?'classic':'orb';try{localStorage.setItem(KEY,style)}catch{}game.classList.remove('orb-hud');window.ClassicHud?.layout();layout()},layout};
  layout();
 })();
