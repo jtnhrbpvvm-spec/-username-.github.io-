@@ -108,6 +108,25 @@ const DBGameRules = (() => {
   const bossWeaponOwners=new Map([[58,[55182]],[59,[45618]],[121,[46141]]]);
   const isBossWeaponDrop=id=>bossWeaponOwners.has(id);
   const matchingWeaponBoss=(id,spawn)=>bossWeaponOwners.get(id)?.includes(spawn?.npcId)&&!spawn.resident&&!spawn.ally&&!spawn.bot;
+  // 綁定原版與新版的同名首領，排除同名一般怪與對戰用 NPC。
+  const bossEnchantStoneByNpc=new Map([
+    [45649,62000],[56341,62000], // 惡魔
+    [45617,62001],[230265,62001], // 不死鳥
+    [45610,62002], // 古代巨人
+    [45614,62003],[97258,62003], // 巨蟻女皇
+    [46141,62004], // 冰之女王
+    [45513,62005],[231001,62005], // 潔尼斯女王
+    [45547,62006],[231002,62006], // 幻象眼魔
+    [45606,62007],[231003,62007], // 吸血鬼
+    [45650,62008],[231004,62008], // 殭屍王
+    [45652,62009],[231005,62009], // 黑豹
+    [45653,62010],[231006,62010], // 木乃伊王
+    [45654,62011],[231007,62011], // 艾莉絲
+    [45618,62012],[231008,62012], // 騎士范德
+    [45672,62013],[231009,62013], // 巫妖
+    [45673,62014],[55119,62014],[231011,62014], // 鐮刀死神
+    [45601,62015],[55182,62015] // 死亡騎士
+  ]);
   function extraDrops(mob){
     const map=mob?.spawn?.mapId??window.activeMapId??0;
     const added=addedMapDrops.get(map);
@@ -116,12 +135,14 @@ const DBGameRules = (() => {
     const boss=spawn&&!spawn.resident&&!spawn.ally&&!spawn.bot&&(spawn.boss||/BOSS/i.test(template?.name||''));
     const dropsBlessingScroll=template?.kind==='L1Monster'&&template.level>=60&&!spawn.resident&&!spawn.ally&&!spawn.bot;
     const proof=39189;
+    const enchantStone=boss?bossEnchantStoneByNpc.get(spawn.npcId):null;
     return [
       // 2026-11-18 使用者：武魂結晶（39287）掉落提高 → 0.5% 改 5%（50000／1000000），數量仍 1～3；平均約 1 萬隻怪做一個下品武魂（結晶×1000）
       ...rows('怪物掉落全圖設置').map(row=>({id:row['道具'],min:row['最小量'],max:row['最大量'],chance:row['道具']===39287?50000:row['機率'],fixedRate:true})),
       ...(dropsBlessingScroll?[{id:990201,min:1,max:1,chance:3000,fixedRate:true}]:[]),
       ...rows('droplist_map').filter(row=>isBossWeaponDrop(row.itemid)?
         row.itemid===121&&boss&&matchingWeaponBoss(row.itemid,spawn):row.mapid===map&&(!boss||row.itemid!==proof)).map(row=>({id:row.itemid,min:row.min,max:row.max,chance:row.chance})),
+      ...(enchantStone?[{id:enchantStone,min:1,max:1,chance:50000,fixedRate:true}]:[]),
       ...(boss?[{id:proof,min:1,max:1,chance:200000,fixedRate:true}]:[]),
       ...(dragonCaveMaterials.get(map)||[]).map(id=>({id,min:1,max:1,chance:20000,fixedRate:true})),
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
