@@ -186,6 +186,26 @@ const ClassBuffs=(()=>{
  function parasolTargets(x,y){
   return IslandMonsters.around(x,y,1).filter(m=>m.spawn.npc.kind==='L1Monster'&&IslandCombat.clearShot(x,y,m.x,m.y));
  }
+ function parasolAreaTargets(id){
+  const shadow=id===oil.twinSweep?window.Summons?.activeShadow():null;
+  if(id===oil.twinSweep&&!shadow)return null;
+  const targets=parasolTargets(worldX,worldY);
+  if(shadow)targets.push(...parasolTargets(shadow.x,shadow.y));
+  return [...new Set(targets)];
+ }
+ function parasolAutoReady(id){
+  const skill=sk(id);
+  if(OwnedInventory.equippedWeaponType!=='parasol'||!TransformCards.canCast||mp<skill.mp||
+    (cooldowns.get(id)||0)>now())return false;
+  if(ATTACK[id])return !!targetInRange(skill);
+  if(id===oil.decoy){
+   const mob=IslandMonsters.target;
+   return !window.Summons?.activeShadow()&&mob?.spawn.npc.kind==='L1Monster'&&
+    Math.max(Math.abs(mob.x-worldX),Math.abs(mob.y-worldY))<=skill.range&&
+    IslandCombat.clearShot(worldX,worldY,mob.x,mob.y);
+  }
+  return true;
+ }
  function parasolHit(profile,mob,scale,t,extra=0){
   if(!PlayerRangedRules.meleeHits(profile,mob)){mob.rangedMissUntil=t+650;window.IslandNpcAi?.provoke(mob,[]);return;}
   const base=OilParasolRules.baseDamage(profile.weapon,mob)+4+profile.meleeBonus;
@@ -250,7 +270,7 @@ const ClassBuffs=(()=>{
  function cast(id,options={}){
   const skill=sk(id);if(!skill||!options.scroll&&!knows(id))return false;
   const parasolProfile=Object.hasOwn(OilParasolRules.skills,id)?PlayerClassStats.read():null;
-  const reject=message=>{if(parasolProfile)toast(message);return say(message);};
+  const reject=message=>{if(options.automatic)return false;if(parasolProfile)toast(message);return say(message);};
   if(parasolProfile&&PASSIVE[id])return reject('「'+skill.name+'」是被動技能，學會後自動生效。');
   if(parasolProfile&&(job!=='油傘女'||!knows(id)||!OilParasolRules.isWeapon(parasolProfile.weapon)))return reject('油傘女技能需要裝備傘類武器。');
   if(owner!==window.activeCharacterId){reset();owner=window.activeCharacterId;}
@@ -278,11 +298,9 @@ const ClassBuffs=(()=>{
    if(!shadowCast)return reject('身旁沒有可召出分身的位置。');
   }
   if(area){
-   const shadow=id===oil.twinSweep?window.Summons?.activeShadow():null;
-   if(id===oil.twinSweep&&!shadow)return reject('雙影旋傘需要存活的油傘影分身。');
-   const nearby=parasolTargets(worldX,worldY);
-   if(shadow)nearby.push(...parasolTargets(shadow.x,shadow.y));
-   parasolMobs=[...new Set(nearby)].slice(0,area.limit);
+   const targets=parasolAreaTargets(id);
+   if(!targets)return reject('雙影旋傘需要存活的油傘影分身。');
+   parasolMobs=targets.slice(0,area.limit);
    if(!parasolMobs.length)return reject('範圍內沒有怪物。');
   }
   if(parasolProfile&&!pay&&mp<skill.mp)return reject(skill.name+'需要 '+skill.mp+' MP，目前 '+mp+' MP。');
@@ -421,5 +439,5 @@ const ClassBuffs=(()=>{
   window.NativePotions?.layout?.();
  }
  setInterval(tick,250);
- return {supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,absorbOilParasolDamage,ac,dodge,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ return {supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,absorbOilParasolDamage,ac,dodge,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;

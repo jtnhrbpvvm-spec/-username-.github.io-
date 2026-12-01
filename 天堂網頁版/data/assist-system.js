@@ -134,6 +134,23 @@ const AssistSystem=(()=>{
  }
  const pctOf=(v,m)=>m?v*100/m:0;
  const attackSkills=ids=>ids.filter(id=>PlayerSkills.supports(id)&&!/治癒|恢復/.test(playerSkillData.skills[id].name)&&!ClassBuffs.handles(id)||[132,187,207,218,229].includes(id));
+ const oil=OilParasolRules.skillIds;
+ const oilAttack=[oil.slash,oil.counter],oilArea=[oil.sweep,oil.riposte,oil.twinSweep];
+ const oilSkill=id=>Object.hasOwn(OilParasolRules.skills,id);
+ function skillChoices(ids,field){
+  if(job!=='油傘女')return attackSkills(ids);
+  const choices=field==='aoeSkill'?oilArea:field==='openSkill'?[...oilAttack,oil.decoy]:oilAttack;
+  return [...choices.filter(id=>ids.includes(id)),...attackSkills(ids.filter(id=>!oilSkill(id)))];
+ }
+ function castAssistSkill(id){
+  if(!oilSkill(id))return PlayerSkills.cast(id);
+  return IslandCombat.mode==='auto'&&ClassBuffs.parasolAutoReady(id)&&PlayerSkills.cast(id,{automatic:true});
+ }
+ function areaCount(id){
+  if(!oilSkill(id))return IslandMonsters.around(worldX,worldY,state.aoeRange).length;
+  const targets=ClassBuffs.parasolAreaTargets(id);
+  return targets?.filter(m=>Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=state.aoeRange).length||0;
+ }
  const summonSkill=()=>[51,162,154].find(id=>learned().includes(id))||null;
  function lowHp(){const ap=AutoPotion.snapshot;return ap.homeEnabled&&maxHp&&hp*100<=maxHp*ap.homeThreshold&&(tile(worldX,worldY)&48)!==16;}
  // 撐不住先瞬移：一分鐘內前兩次用瞬間移動卷軸，第 3 次用回家卷軸
@@ -277,14 +294,20 @@ const AssistSystem=(()=>{
   if(state.barrierScroll&&!ClassBuffs.active(31)&&(retry.get('bar')||0)<=now){retry.set('bar',now+3000);
    const sc=owned().find(e=>{const p=window.ItemEffects?.parse(e);return p?.kind==='scroll'&&p.skill===31;});if(sc&&OwnedInventory.use(sc.uid))return;}
   // 輔助魔法
-  for(const id of state.buffs){if(!learned().includes(id)||ClassBuffs.active(id)||(retry.get('b'+id)||0)>now)continue;const s=playerSkillData.skills[id];if(mp<(window.PlayerAbilityRules?.manaCost(s)??s.mp??0)||hp<=(s.hp||0))continue;retry.set('b'+id,now+3000);if(ClassBuffs.cast(id))return;}
+  for(const id of state.buffs){if(!learned().includes(id)||oilSkill(id)&&(!auto||!ClassBuffs.selfBuff(id)||!ClassBuffs.parasolAutoReady(id))||ClassBuffs.active(id)||(retry.get('b'+id)||0)>now)continue;const s=playerSkillData.skills[id];if(mp<(window.PlayerAbilityRules?.manaCost(s)??s.mp??0)||hp<=(s.hp||0))continue;retry.set('b'+id,now+3000);if(ClassBuffs.cast(id,oilSkill(id)?{automatic:true}:undefined))return;}
   // 攻擊技能
   const t=IslandMonsters.target,id=state.attackSkill,fighting=IslandCombat.mode&&t?.hp;
   // 開怪技能：換到新目標（滿血）先放一次
-  if(fighting&&t!==lastOpen){if(state.openOn&&state.openSkill&&learned().includes(state.openSkill)&&t.hp>=t.spawn.npc.hp&&pctOf(mp,maxMp)>=state.openMp){if(PlayerSkills.cast(state.openSkill)){lastOpen=t;return;}}else lastOpen=t;}
+  if(fighting&&t!==lastOpen){
+   const opener=state.openSkill;
+   if(!state.openOn||!opener||!learned().includes(opener)||t.hp<t.spawn.npc.hp)lastOpen=t;
+   else if(pctOf(mp,maxMp)>=state.openMp){
+    if(castAssistSkill(opener)){lastOpen=t;return;}
+   }else if(!oilSkill(opener))lastOpen=t;
+  }
   // 範圍技能：周圍 N 格有 M 隻以上
-  if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&IslandMonsters.around(worldX,worldY,state.aoeRange).length>=state.aoeCount){retry.set('aoe',now+1000);if(PlayerSkills.cast(state.aoeSkill))return;}
-  if(state.attackOn&&id&&learned().includes(id)&&IslandCombat.mode&&t?.hp&&maxMp&&mp*100>=maxMp*state.attackMp&&(retry.get('a')||0)<=now){retry.set('a',now+800);PlayerSkills.cast(id);}
+  if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&areaCount(state.aoeSkill)>=state.aoeCount){retry.set('aoe',now+1000);if(castAssistSkill(state.aoeSkill))return;}
+  if(state.attackOn&&id&&learned().includes(id)&&IslandCombat.mode&&t?.hp&&maxMp&&mp*100>=maxMp*state.attackMp&&(retry.get('a')||0)<=now){if(!oilSkill(id)||castAssistSkill(id)){retry.set('a',now+800);if(!oilSkill(id))PlayerSkills.cast(id);}}
  }
  let lastRender=0;setInterval(()=>{track();tick();snap();if(dialog&&tab==='stats'&&Date.now()-lastRender>2000){lastRender=Date.now();render();}},300);
 
@@ -473,7 +496,7 @@ const AssistSystem=(()=>{
   p.append(drawer,content);return p;}
 
  function magicPage(){const p=el('div'),ids=learned(),sk=id=>playerSkillData.skills[id];
-  const pickSkill=(field,label)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option('（選擇'+label+'）',''));for(const id of attackSkills(ids))s.append(new Option(sk(id).name+' · MP '+sk(id).mp,String(id),false,state[field]===id));s.onchange=()=>{save({[field]:s.value?Number(s.value):null});render();};return s;};
+  const pickSkill=(field,label)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option('（選擇'+label+'）',''));for(const id of skillChoices(ids,field))s.append(new Option(sk(id).name+' · MP '+sk(id).mp,String(id),false,state[field]===id));s.onchange=()=>{save({[field]:s.value?Number(s.value):null});render();};return s;};
   const atk=pickSkill('attackSkill','攻擊技能');
   p.append(head('開怪技能'),group(row(sico(state.openSkill,4),'開怪技能','換到新目標（滿血）先放一次',pickSkill('openSkill','開怪技能')),row('💧','魔力 '+state.openMp+'% 以上',null,slider(state.openMp,0,99,v=>save({openMp:v})&&void render(),'%','開怪技能魔力門檻'),switcher(state.openOn,on=>save({openOn:on}),'自動開怪技能'))));
   p.append(head('範圍技能'),group(row(sico(state.aoeSkill,53),'範圍技能','周圍 '+state.aoeRange+' 格有 '+state.aoeCount+' 隻以上時施放',pickSkill('aoeSkill','範圍技能')),
@@ -482,8 +505,13 @@ const AssistSystem=(()=>{
    row('💧','魔力 '+state.aoeMp+'% 以上',null,slider(state.aoeMp,0,99,v=>save({aoeMp:v})&&void render(),'%','範圍技能魔力門檻'),switcher(state.aoeOn,on=>save({aoeOn:on}),'自動範圍技能'))));
   p.append(head('攻擊魔法'),group(row(sico(state.attackSkill,4),'攻擊技能','打怪時魔力 '+state.attackMp+'% 以上施放',atk),row('💧','魔力門檻',null,slider(state.attackMp,0,99,v=>save({attackMp:v})&&void render(),'%','攻擊技能魔力門檻'),switcher(state.attackOn,on=>save({attackOn:on}),'自動攻擊技能'))));
   const buffIds=ids.filter(id=>ClassBuffs.selfBuff(id));
-  if(buffIds.length){const g=el('div','qy-set-group assist-buffs');for(const id of buffIds)g.append(row(sico(id,''),sk(id).name,null,switcher(state.buffs.includes(id),on=>save({buffs:on?[...state.buffs,id]:state.buffs.filter(x=>x!==id)}),sk(id).name)));p.append(head('輔助魔法'),g,el('p','assist-note','效果沒了就補；沒開 AUTO 也會。'));}
+  if(buffIds.length){const g=el('div','qy-set-group assist-buffs');for(const id of buffIds)g.append(row(sico(id,''),sk(id).name,null,switcher(state.buffs.includes(id),on=>save({buffs:on?[...state.buffs,id]:state.buffs.filter(x=>x!==id)}),sk(id).name)));p.append(head('輔助魔法'),g,el('p','assist-note',job==='油傘女'?'裝備傘類武器並開啟 AUTO 後，效果消失時自動補放。':'效果沒了就補；沒開 AUTO 也會。'));}
   else p.append(head('輔助魔法'),el('p','assist-note','還沒有學會可以自動施放的輔助魔法。'));
+  if(job==='油傘女'){
+   const passives=ids.filter(id=>oilSkill(id)&&ClassBuffs.isPassive(id));
+   if(passives.length)p.append(head('被動技能'),group(...passives.map(id=>row(sico(id,''),sk(id).name,sk(id).description))));
+   if(state.aoeSkill===oil.twinSweep)p.append(el('p','assist-note','雙影旋傘需要存活的油傘影分身，可將分身設為開怪技能。'));
+  }
   return p;}
 
  function summonPage(){const p=el('div'),id=summonSkill(),last=Summons.lastName,list=Summons.list;
