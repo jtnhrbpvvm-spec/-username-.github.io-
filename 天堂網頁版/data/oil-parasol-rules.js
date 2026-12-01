@@ -87,7 +87,8 @@ const OilParasolRules = (() => {
       const amount=isWeapon(item)?10+Math.floor((dex||0)/2)+(item.shield||0):0;
       return mastery?Math.floor(amount*1.25):amount;
     },
-    dexBonus: (dex,divisor) => Math.max(0,Math.floor(((dex||0)-10)/divisor))
+    // 基礎敏捷 17 保留 2 點傷害加成，之後每點敏捷加 1。
+    meleeDexBonus: dex => Math.max(0,Math.floor(dex||0)-15)
   };
 })();
 

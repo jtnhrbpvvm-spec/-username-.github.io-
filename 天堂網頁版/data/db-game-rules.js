@@ -265,9 +265,24 @@ const DBGameRules = (() => {
     document.querySelector('#log').textContent='開啟 '+entry.item.name+'，獲得 '+selected.map(r=>byId.get(r.id)?.name+' × '+r.count).join('、');
     return true;
   }
+  const lockedChestContents=new Map([[49095,49096],[49099,49100],[49274,49284],[49275,49285]]);
+  function unlockChest(entry,unlockedId){
+    const next=OwnedInventory.snapshot;
+    if(!take(next,keyFor(49092),1)){toast('需要龜裂之核 ×1 才能解鎖此寶箱。');return false;}
+    const slot=next.findIndex(row=>row.uid===entry.uid&&!row.slot);
+    if(slot<0)return false;
+    if(--next[slot].count===0)next.splice(slot,1);
+    if(!add(next,keyFor(unlockedId),1)){toast('背包空間不足，寶箱與龜裂之核未消耗。');return false;}
+    if(!OwnedInventory.applyChange(next))return false;
+    toast('已解鎖 '+byId.get(unlockedId).name+'，再次使用寶箱可領取獎勵。');
+    return true;
+  }
   function useItem(uid){
     const entry=OwnedInventory.items.find(e=>e.uid===uid);
     if(!entry)return false;
+    const unlockedId=lockedChestContents.get(entry.item.id);
+    if(unlockedId)return unlockChest(entry,unlockedId);
+    if(entry.item.id===49092){toast('持有龜裂之核時，雙擊上鎖的歐西里斯或庫庫爾坎寶箱即可解鎖。');return false;}
     const row=rows('system_etcitem_hpmp').find(row=>row['物品編號']===entry.item.id);
     if(row)return potion(uid,row);
     return openBox(uid);
@@ -479,7 +494,7 @@ const DBGameRules = (() => {
       document.querySelector('#panelContent').append(craftButton);
     }
   };
-  return {rows,automaticSkills,extraDrops,isBossWeaponDrop,matchingWeaponBoss,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
+  return {rows,automaticSkills,extraDrops,unlockedChest:id=>lockedChestContents.get(id),isBossWeaponDrop,matchingWeaponBoss,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
     craft,craftRecipes,craftCategory,isElvenCraft,openCrafting,prepareOilParasolKit,blendClass:role=>BLEND_CLASS[role],addItem:add,takeItem:take,craftNpcs:()=>new Set(craftRecipes().map(r=>r.npcid))};
 })();
 window.DBGameRules=DBGameRules;

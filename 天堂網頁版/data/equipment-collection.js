@@ -42,7 +42,10 @@ function obtainableEquipmentIds(){
     boxRewards.get(row.box_item_id).push(row.get_item_id);
   }
   // Set 的迭代會包含新增的項目，因此也覆蓋箱中箱。
-  for(const id of ids)for(const reward of boxRewards.get(id)||[])add(reward);
+  for(const id of ids){
+    if(ids.has(49092))add(DBGameRules.unlockedChest(id));
+    for(const reward of boxRewards.get(id)||[])add(reward);
+  }
   return equipmentCatalogSources=ids;
 }
 
