@@ -47,8 +47,8 @@ const DungeonPortals=(()=>{
   last=k;const p=portals.get(k);if(p)enter(p);
  }
  setInterval(check,100);
- load();
- return {get ready(){return ready},get busy(){return busy},portalAt:(m,x,y)=>portals.get(key(m,x,y))||null,homeTarget,
+ const loaded=load();
+ return {loaded,get ready(){return ready},get busy(){return busy},portalAt:(m,x,y)=>portals.get(key(m,x,y))||null,homeTarget,
   sources:m=>[...portals.keys()].filter(k=>k.startsWith(m+':')).map(k=>k.slice(k.indexOf(':')+1).split(',').map(Number)),
   // First seen position after login / teleport counts as already visited, so standing on a stair does not fire again.
   settle(){last=key(window.activeMapId||0,worldX,worldY);}};

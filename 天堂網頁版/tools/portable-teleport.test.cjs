@@ -36,3 +36,31 @@ test('祭壇只在成功傳送時消耗一把正確的背包鑰匙',async()=>{
  assert.equal((await f.api.travel(1)).ok,false);
  assert.equal(f.commits,2);
 });
+
+test('地監傳送等樓梯資料載入，避開樓梯周圍並登記安全落點',async()=>{
+ const f=fixture(),route=f.api.routes[0];
+ route.category='dungeon';
+ let ready=false,finishLoad,settled=false;
+ f.c.DungeonPortals={
+  get ready(){return ready;},
+  loaded:new Promise(resolve=>{finishLoad=()=>{ready=true;resolve();};}),
+  portalAt:(map,x,y)=>ready&&map===4&&x===10&&y===10,
+  settle(){settled=true;}
+ };
+ const travel=f.api.travel(1);
+ assert.equal(f.prepares,0);
+ finishLoad();
+ const result=await travel;
+ assert.equal(result.ok,true);
+ assert.ok(Math.max(Math.abs(result.x-10),Math.abs(result.y-10))>=2);
+ assert.equal(settled,true);
+ assert.equal(f.commits,1);
+});
+test('附近全是樓梯觸發格時取消傳送且不扣款',async()=>{
+ const f=fixture();
+ f.c.DungeonPortals={ready:true,portalAt:()=>true};
+ const result=await f.api.travel(1);
+ assert.equal(result.ok,false);
+ assert.equal(f.commits,0);
+ assert.equal(f.prepares,0);
+});

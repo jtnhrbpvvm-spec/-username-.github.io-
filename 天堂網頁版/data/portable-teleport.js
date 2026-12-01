@@ -25,10 +25,16 @@ window.PortableTeleport=(()=>{
   if(!rules?.escapable||!rules.usableItem)return '目前地圖禁止隨身傳送。';
   return '';
  }
+ function nearEntrance(mapId,x,y){
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   if(window.DungeonPortals?.portalAt(mapId,x+dx,y+dy)||window.NativeCollision?.isEntrance(mapId,x+dx,y+dy))return true;
+  }
+  return false;
+ }
  function landing(route){
   for(let radius=0;radius<=8;radius++)for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
    if(Math.max(Math.abs(dx),Math.abs(dy))!==radius)continue;const x=route.x+dx,y=route.y+dy,t=WorldMaps.cell(route.mapId,x,y);
-   if(!t||(t&128))continue;if(route.mapId===(window.activeMapId||0)&&IslandMonsters.occupied(x,y))continue;
+   if(!t||(t&128)||nearEntrance(route.mapId,x,y))continue;if(route.mapId===(window.activeMapId||0)&&IslandMonsters.occupied(x,y))continue;
    if(![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const result=window.NativeCollision?.canTraverse(x,y,a,b,route.mapId);return result===undefined||result===null?!!(t&15):result;}))continue;
    return {x,y};
   }return null;
@@ -45,6 +51,11 @@ window.PortableTeleport=(()=>{
   const owner=window.activeCharacterId,before={mapId:window.activeMapId||0,x:worldX,y:worldY},token=session;
   busy=true;let switched=false;render('正在讀取目的地…');
   try{
+   const portals=window.DungeonPortals;
+   if(portals&&!portals.ready){
+    await portals.loaded;
+    if(route.category==='dungeon'&&!portals.ready)return {ok:false,message:'樓梯資料未載入，未扣除天幣。'};
+   }
    const point=landing(route);if(!point)return {ok:false,message:'目的地沒有可用落點，未扣除天幣。'};
    await WorldMaps.prepare(route.mapId,point.x,point.y);
    if(token!==session||owner!==window.activeCharacterId||(window.activeMapId||0)!==before.mapId||worldX!==before.x||worldY!==before.y)return {ok:false,message:'角色或位置已變更，傳送取消，未扣除天幣。'};
@@ -59,7 +70,7 @@ window.PortableTeleport=(()=>{
    let cost=route.price;for(let i=next.length-1;i>=0&&cost;i--){const row=next[i];if(row.key!=='etcitem:40308'||row.slot)continue;const amount=Math.min(cost,row.count);cost-=amount;row.count-=amount;if(!row.count)next.splice(i,1);}if(cost)return {ok:false,message:'天幣不足，傳送取消。'};
    if(!WorldMaps.activate(route.mapId))return {ok:false,message:'目的地目前無法開啟，未扣除天幣。'};switched=true;
    if(!OwnedInventory.applyChange(next,{position:point})){WorldMaps.activate(before.mapId);worldX=before.x;worldY=before.y;resetMovementState();recenter();switched=false;return {ok:false,message:'儲存失敗，傳送與扣款已取消。'};}switched=false;
-   WorldMaps.arrived();IslandMonsters.playEffect(169,point.x,point.y,movementTime(),{follow:'player'});close();return {ok:true,price:route.price,mapId:route.mapId,...point};
+   window.DungeonPortals?.settle();WorldMaps.arrived();IslandMonsters.playEffect(169,point.x,point.y,movementTime(),{follow:'player'});close();return {ok:true,price:route.price,mapId:route.mapId,...point};
   }catch(error){if(switched){WorldMaps.activate(before.mapId);worldX=before.x;worldY=before.y;resetMovementState();recenter();}return {ok:false,message:error.message||'讀取失敗，未扣除天幣。'};}finally{busy=false;if(win)render();}
  }
  function render(message=''){
