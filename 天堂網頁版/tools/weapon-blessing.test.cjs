@@ -186,7 +186,7 @@ test('正式物品目錄的編號不衝突，卷軸使用專用圖示且沒有�
  assert(!c.DBGameRules.craftRecipes().some(r=>r.new_item===990202));
 });
 
-test('賦予祝福卷軸從 60 級怪物開始固定以 0.3% 掉落一張',()=>{
+test('60 級以上一般怪物 0.3%、BOSS 1% 掉落一張賦予祝福卷軸',()=>{
  const c={
   panel(){},
   Math:Object.create(Math),
@@ -201,18 +201,18 @@ test('賦予祝福卷軸從 60 級怪物開始固定以 0.3% 掉落一張',()=>{
  }
  const monster=(level,flags={},kind='L1Monster')=>({spawn:{npcId:-1,mapId:0,npc:{name:'測試怪物',kind,level,exp:1},...flags}});
  const scrolls=mob=>c.PlayerProgression.dropInfo(mob).filter(drop=>drop.id===990201);
- for(const mob of [monster(59),monster(60,{resident:true}),monster(60,{bot:true}),monster(60,{ally:true}),monster(60,{},'L1Merchant')]){
+ for(const mob of [monster(59),monster(59,{boss:true}),monster(60,{resident:true}),monster(60,{bot:true}),monster(60,{ally:true}),monster(60,{},'L1Merchant')]){
   assert.equal(scrolls(mob).length,0);
  }
- for(const mob of [monster(60),monster(100,{boss:true})]){
+ for(const [mob,chance] of [[monster(60),3000],[monster(100,{boss:true}),10000]]){
   const rows=scrolls(mob);
   assert.equal(rows.length,1);
-  assert.equal(rows[0].chance,3000);
-  c.Math.random=()=>.002999;
+  assert.equal(rows[0].chance,chance);
+  c.Math.random=()=>(chance-1)/1000000;
   const loot=c.PlayerProgression.roll(mob).loot.filter(drop=>drop.key==='etcitem:990201');
   assert.equal(loot.length,1);
   assert.equal(loot[0].count,1);
-  c.Math.random=()=>.003;
+  c.Math.random=()=>chance/1000000;
   assert(!c.PlayerProgression.roll(mob).loot.some(drop=>drop.key==='etcitem:990201'));
  }
 });

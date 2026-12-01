@@ -127,6 +127,24 @@ const DBGameRules = (() => {
     [45673,62014],[55119,62014],[231011,62014], // 鐮刀死神
     [45601,62015],[55182,62015] // 死亡騎士
   ]);
+  const bossSupplyDrops=[
+    [41246,50,100,1000000], // 魔法結晶體
+    [40011,5,10,350000], // 強力治癒藥水
+    [40013,2,5,250000], // 自我加速藥水
+    [40100,3,8,250000], // 瞬間移動卷軸
+    [40408,3,8,200000], // 金屬塊
+    [40045,1,3,150000], // 紅寶石
+    [40046,1,3,150000] // 藍寶石
+  ].map(([id,min,max,chance])=>({id,min,max,chance,fixedRate:true}));
+  const bossEquipmentDrops=[
+    // 脛甲、靴子與頭盔
+    [5000,[600372,20192,20193,20194,20195,20011,20012,20013,20014,20015,20001,20002,20003,20004,20005,20006,
+      // 臂甲、項鍊與一般腰帶
+      21103,21104,21105,21106,300429,300430,300431,20262,20263,20264,20266,20267,20268,20269,
+      20316,20317,20318,20319,20320,20321,21069,21070,21071,21072,21073]],
+    // 祝福腰帶
+    [2000,[120306,120307,120308,120309,120310,120311,120312]]
+  ].flatMap(([chance,ids])=>ids.map(id=>({id,min:1,max:1,chance,fixedRate:true})));
   function extraDrops(mob){
     const map=mob?.spawn?.mapId??window.activeMapId??0;
     const added=addedMapDrops.get(map);
@@ -139,11 +157,11 @@ const DBGameRules = (() => {
     return [
       // 2026-11-18 使用者：武魂結晶（39287）掉落提高 → 0.5% 改 5%（50000／1000000），數量仍 1～3；平均約 1 萬隻怪做一個下品武魂（結晶×1000）
       ...rows('怪物掉落全圖設置').map(row=>({id:row['道具'],min:row['最小量'],max:row['最大量'],chance:row['道具']===39287?50000:row['機率'],fixedRate:true})),
-      ...(dropsBlessingScroll?[{id:990201,min:1,max:1,chance:3000,fixedRate:true}]:[]),
+      ...(dropsBlessingScroll?[{id:990201,min:1,max:1,chance:boss?10000:3000,fixedRate:true}]:[]),
       ...rows('droplist_map').filter(row=>isBossWeaponDrop(row.itemid)?
         row.itemid===121&&boss&&matchingWeaponBoss(row.itemid,spawn):row.mapid===map&&(!boss||row.itemid!==proof)).map(row=>({id:row.itemid,min:row.min,max:row.max,chance:row.chance})),
       ...(enchantStone?[{id:enchantStone,min:1,max:1,chance:50000,fixedRate:true}]:[]),
-      ...(boss?[{id:proof,min:1,max:1,chance:200000,fixedRate:true}]:[]),
+      ...(boss?[{id:proof,min:1,max:1,chance:200000,fixedRate:true},...bossSupplyDrops,...bossEquipmentDrops]:[]),
       ...(dragonCaveMaterials.get(map)||[]).map(id=>({id,min:1,max:1,chance:20000,fixedRate:true})),
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
       ...parasolDrops(map,spawn,template,boss),
