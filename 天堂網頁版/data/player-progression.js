@@ -49,6 +49,7 @@ const PlayerProgression = (() => {
     return day==='Sat'||day==='Sun'||day==='Fri'&&hour>=19||day==='Mon'&&hour<7;
   }
   function dropAllowedOnMap(mob,id){
+    if(DBGameRules.isBossWeaponDrop?.(id)&&!DBGameRules.matchingWeaponBoss(id,mob.spawn))return false;
     const map=mob.spawn.mapId??window.activeMapId??0;
     return map!==1700||(id!==56466&&(id<67005||id>67012));
   }

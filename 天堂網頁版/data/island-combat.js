@@ -28,7 +28,7 @@ const IslandCombat=(()=>{
     if(window.PlayerStall?.active){toast('擺攤中不能戰鬥，請先收攤。');return false;}
     if(kind!=='auto'&&!mob?.hp)return false;
     if(mob?.spawn.bot&&!window.FakePlayers?.canAttack(mob))return false;
-    if(owner!==window.activeCharacterId){owner=window.activeCharacterId;pending=null;}
+    if(owner!==window.activeCharacterId){owner=window.activeCharacterId;pending=null;followUp=null;}
     stop();mode=kind;target=mob||null;tick();return true;
   }
   function canRetaliate(mob){
@@ -151,9 +151,13 @@ const IslandCombat=(()=>{
     const damage=physical?physical.amount+DBGameRules.weaponProc(mob)+(window.ClassBuffs?.onHit(mob,bow)||0)+(window.DollEffects?.onHit(mob)||0)+elementalDamage:0;
     // 2026-11-17 戰士副手斧（右手 weapon2）：近戰命中時 20% 機率追擊（學會迅猛雙斧 235 → 35%），
     //  只有觸發時才用副手斧攻擊，傷害＝副手斧照普攻公式算的一半；粉碎／狂暴在追擊上也能觸發。
-    let offhand=0;const off=landed&&!bow&&typeof job!=='undefined'&&job==='戰士'&&window.OwnedInventory?.items?.find(e=>e.slot==='weapon2');
-    if(off&&Math.random()<(OwnedInventory.skills?.ids?.includes(235)?.35:.2)){const offMax=Math.max(1,off.item.damage?.[0]||2);offhand=Math.max(1,Math.floor((1+Math.floor(Math.random()*offMax)+profile.meleeBonus+(window.ClassBuffs?.onHit(mob,false)||0))/2))+(window.ItemEffects?.elementalHit(off,mob)||0);}
-    pending={mob,damage,landed,offhand,weaponStrike:physical?.weaponStrike,at:movementTime()+characterActionState.duration*.4};
+    let offhand=null;const off=landed&&!bow&&typeof job!=='undefined'&&job==='戰士'&&window.OwnedInventory?.items?.find(e=>e.slot==='weapon2');
+    if(off&&Math.random()<(OwnedInventory.skills?.ids?.includes(235)?.35:.2)){
+      const offMax=Math.max(1,off.item.damage?.[0]||2);
+      const physical=Math.max(1,Math.floor((1+Math.floor(Math.random()*offMax)+profile.meleeBonus+(window.ClassBuffs?.onHit(mob,false)||0))/2));
+      offhand={weapon:off,physical,damage:physical+(window.ItemEffects?.elementalHit(off,mob)||0)};
+    }
+    pending={mob,damage,landed,offhand,weapon:equippedWeapon,profile,physicalDamage:physical?.amount,weaponStrike:physical?.weaponStrike,at:movementTime()+characterActionState.duration*.4};
     return true;
   }
   function handleHuntReturn(point){
@@ -181,20 +185,30 @@ const IslandCombat=(()=>{
   }
   function tick(){
     const id=window.gameFlowState==='playing'?window.activeCharacterId:null;
-    if(id!==owner){owner=id;stop();pending=null;}
+    if(id!==owner){owner=id;stop();pending=null;followUp=null;}
     if(!id||CharacterActions.dead){stop();pending=null;followUp=null;return;}
     if(retaliation&&(!canRetaliate(retaliation.mob)||!window.FakePlayers?.canFight(retaliation.mob)))finishRetaliation(retaliation.mob);
-    if(followUp&&movementTime()>=followUp.at){if(followUp.mob.hp)IslandMonsters.damage(followUp.mob,followUp.damage);followUp=null;} // 副手斧追擊（晚一點出數字，不跟主手疊在一起）
+    // 副手斧的武器效果跟隨追擊結算，與主手分開。
+    if(followUp&&movementTime()>=followUp.at){
+      const {mob,weapon,damage,physical,profile}=followUp;
+      followUp=null;
+      if(mob.hp){
+        const magic=window.WeaponMagic?.supportsOffhand(weapon)?WeaponMagic.onHit(mob,weapon,physical,profile):0;
+        const extra=weapon.item.id===115207?DBGameRules.weaponProc(mob,weapon):0;
+        IslandMonsters.damage(mob,damage+magic+extra);
+      }
+    }
     if(pending&&movementTime()>=pending.at){
       if(pending.landed&&(!pending.mob.spawn.bot||window.FakePlayers?.canAttack(pending.mob))){
-        const {mob,damage,offhand,weaponStrike}=pending;
+        const {mob,damage,offhand,weaponStrike,weapon,profile,physicalDamage}=pending;
         const beforeHp=mob.hp;
         const proc=beforeHp&&(!mob.spawn.resident||mob.spawn.npc.hp>0)
           ? window.TdjSystems?.rollEnchantProc(mob,damage) : null;
-        IslandMonsters.damage(mob,damage+(proc?.damage||0),{weaponStrike});
+        const magic=window.WeaponMagic?.onHit(mob,weapon,physicalDamage,profile)||0;
+        IslandMonsters.damage(mob,damage+magic+(proc?.damage||0),{weaponStrike});
         if(weaponStrike&&mob.hp<beforeHp){mob.weaponStrike=weaponStrike;mob.weaponStrikeUntil=movementTime()+650;}
         if(proc&&mob.hp<beforeHp)window.TdjSystems.applyEnchantProc(proc);
-        if(offhand)followUp={mob,damage:offhand,at:movementTime()+180};
+        if(offhand)followUp={mob,...offhand,profile,at:movementTime()+180};
       }
       else if(!pending.landed&&pending.mob.hp){pending.mob.rangedMissUntil=movementTime()+650;if(!pending.mob.spawn.bot)window.IslandNpcAi?.provoke(pending.mob,[]);}
       pending=null;
@@ -236,6 +250,6 @@ const IslandCombat=(()=>{
     CharacterActions.play('attack',{interruptMovement:true});
   }
   setInterval(tick,100);
-  function resetAfterTeleport(){const auto=mode==='auto';stop();pending=null;IslandMonsters.setTarget(null);if(auto)mode='auto';}
+  function resetAfterTeleport(){const auto=mode==='auto';stop();pending=null;followUp=null;IslandMonsters.setTarget(null);if(auto)mode='auto';}
   return {resetAfterTeleport,tick,begin,stop,attack,canRetaliate,retaliateAgainst,finishRetaliation,clearShot,setAutoRange,pickAutoTarget,get autoRange(){return autoScanRange},get range(){return attackRange()},get mode(){return mode}};
 })();

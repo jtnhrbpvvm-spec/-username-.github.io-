@@ -4,6 +4,12 @@ const DBGameRules = (() => {
     tables.set(name,table.rows.map(row=>Object.fromEntries(table.columns.map((c,i)=>[c.name,row[i]]))));
   }
   const rows=name=>tables.get(name)||[];
+  // 亞瓦隆單手斧與提卡爾神廟同系列掉落，沿用匕首的掉落倍率與數量。
+  const avalonAxeDrops=rows('droplist_map');
+  const avalonTemplate=avalonAxeDrops.find(row=>row.mapid===783&&row.itemid===410320);
+  if(avalonTemplate&&!avalonAxeDrops.some(row=>row.mapid===783&&row.itemid===410335)){
+    avalonAxeDrops.push({...avalonTemplate,id:-410335,itemid:410335,note:'亞瓦隆單手斧'});
+  }
   // 六種能力萬能藥各保留原配方，停用同材料的重複配方。
   const elixirRecipes = new Set([162, 163, 164, 165, 166, 167]);
   const duplicateElixirRecipes = new Set([855, 856, 857, 858, 859, 860]);
@@ -99,6 +105,9 @@ const DBGameRules = (() => {
   const supplementalDropNames=(map,x,y)=>[
     ...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y)
   ].map(id=>byId.get(id).name);
+  const bossWeaponOwners=new Map([[58,[55182]],[59,[45618]],[121,[46141]]]);
+  const isBossWeaponDrop=id=>bossWeaponOwners.has(id);
+  const matchingWeaponBoss=(id,spawn)=>bossWeaponOwners.get(id)?.includes(spawn?.npcId)&&!spawn.resident&&!spawn.ally&&!spawn.bot;
   function extraDrops(mob){
     const map=mob?.spawn?.mapId??window.activeMapId??0;
     const added=addedMapDrops.get(map);
@@ -111,7 +120,8 @@ const DBGameRules = (() => {
       // 2026-11-18 使用者：武魂結晶（39287）掉落提高 → 0.5% 改 5%（50000／1000000），數量仍 1～3；平均約 1 萬隻怪做一個下品武魂（結晶×1000）
       ...rows('怪物掉落全圖設置').map(row=>({id:row['道具'],min:row['最小量'],max:row['最大量'],chance:row['道具']===39287?50000:row['機率'],fixedRate:true})),
       ...(dropsBlessingScroll?[{id:990201,min:1,max:1,chance:3000,fixedRate:true}]:[]),
-      ...rows('droplist_map').filter(row=>row.mapid===map&&(!boss||row.itemid!==proof)).map(row=>({id:row.itemid,min:row.min,max:row.max,chance:row.chance})),
+      ...rows('droplist_map').filter(row=>isBossWeaponDrop(row.itemid)?
+        row.itemid===121&&boss&&matchingWeaponBoss(row.itemid,spawn):row.mapid===map&&(!boss||row.itemid!==proof)).map(row=>({id:row.itemid,min:row.min,max:row.max,chance:row.chance})),
       ...(boss?[{id:proof,min:1,max:1,chance:200000,fixedRate:true}]:[]),
       ...(dragonCaveMaterials.get(map)||[]).map(id=>({id,min:1,max:1,chance:20000,fixedRate:true})),
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
@@ -255,21 +265,23 @@ const DBGameRules = (() => {
     if(skill.weapon_id<115200||skill.weapon_id>115207)return skill.probability;
     return Math.min(100,skill.probability+Math.floor(Math.max(0,enchant)/3));
   }
-  function weaponProc(mob){
-    const weapon=OwnedInventory.items.find(e=>e.slot==='weapon');
+  function weaponProc(mob,offhand=null){
+    const weapon=offhand||OwnedInventory.items.find(e=>e.slot==='weapon');
     if(!weapon)return 0;
     let damage=0;
     const power=rows('weapon_power').find(r=>r.weapon_id===weapon.item.id);
     if(power)damage+=power.add_dmg_min+Math.floor(Math.random()*(power.add_dmg_max-power.add_dmg_min+1));
+    const effect=id=>window.WeaponMagic?WeaponMagic.playEffect(id,mob.x,mob.y,{follow:mob}):IslandMonsters.playEffect(id,mob.x,mob.y,movementTime());
     for(const row of rows('weapon_skill')){
       if(row.weapon_id!==weapon.item.id||Math.random()*100>=weaponSkillChance(row,weapon.enchant))continue;
       damage+=row.fix_damage+Math.floor(Math.random()*(row.random_damage+1));
-      if(row.effect_id>0)IslandMonsters.playEffect(row.effect_id,mob.x,mob.y,movementTime());
+      if(row.effect_id>0)effect(row.effect_id);
       for(let n=1;n<=5;n++){
         const id=row[n===1?'顯示特效':'顯示特效_'+n];
-        if(id>0)IslandMonsters.playEffect(id,mob.x,mob.y,movementTime());
+        if(id>0)effect(id);
       }
     }
+    if(offhand)return damage;
     const enchanted=rows('強化武器加成系統').find(r=>r['強化值']===(weapon.enchant||0));
     if(enchanted&&Math.random()*10000<enchanted['施放機率'])damage+=enchanted['額外傷害'];
     return damage;
@@ -304,7 +316,7 @@ const DBGameRules = (() => {
   return 'item';
  }
   // 2026-11-21 使用者：製作工匠移除 血盟勳章 300000、上古神話變身-劍聖 39264、上古神話變身-疾風精靈王 39263
-  const hiddenCraftItems=new Set([300000,39264,39263,60228,39059,84071,44212,84001,39288,84077,84080,82202,350080,350130,44213,350061,80034,44149,44148,183002,82214,82215,60230,84002,84003,84004,84005,84006,84007,84008,84009,84010,40018,350094,350020,62015,86002,80326,80328,86200,86001,70508,80331,44150,80027,56148,56147,350070,350071,350072,350073,350074,350075,350076,350077,350078,350079,80320,80321,44143,44144,44145,44146,70048,70058,70068,70078,39166,39167,39168,39169,84078,84079,350057,350058,350059,350060,67024,67025,21229,350096,350098,350099,410300,410301,410302,410303,410304,410305,410306,410307,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,350133,350134,350135,350136,350137,410191,410192,410193,410194,410195,410196,410197,410198,410199,410200,410201,410202,410203,410204,410205,410206,600400,400023,400024,400025,400026,340017,402019,402022,402025,402028,400022,400021,400020,21137,21136,21135]); // 2026-11-16 加：聖誕王者頭飾、耶誕之魔力氣息、耶誕紅襪、耶誕綠襪 // 使用者指定移除的製作成品；依成品編號排除所有重複配方。
+  const hiddenCraftItems=new Set([300000,39264,39263,60228,39059,84071,44212,84001,39288,84077,84080,82202,350080,350130,44213,350061,80034,44149,44148,183002,82214,82215,60230,84002,84003,84004,84005,84006,84007,84008,84009,84010,40018,350094,350020,62015,86002,80326,80328,86200,86001,70508,80331,44150,80027,56148,56147,350070,350071,350072,350073,350074,350075,350076,350077,350078,350079,80320,80321,44143,44144,44145,44146,70048,70058,70068,70078,39166,39167,39168,39169,84078,84079,350057,350058,350059,350060,67024,67025,21229,350096,350098,350099,410300,410301,410302,410303,410304,410305,410306,410307,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,350133,350134,350135,350136,350137,410191,410192,410193,410194,410195,410196,410197,410198,410199,410200,410201,410202,410203,410204,410205,410206,410166,410167,410168,410169,410170,410171,410172,1003,1004,1005,1006,1007,1008,1009,600400,400023,400024,400025,400026,340017,402019,402022,402025,402028,400022,400021,400020,21137,21136,21135]); // 2026-11-16 加：聖誕王者頭飾、耶誕之魔力氣息、耶誕紅襪、耶誕綠襪 // 使用者指定移除的製作成品；依成品編號排除所有重複配方。
   // 傲慢之塔卷軸與傳送符：包含頂樓、幻象、混亂、異變，統一停止製作。
   const towerCraftItems=new Set([...byId.values()].filter(item=>/傲慢/.test(item.name)&&/卷|捲|傳送符/.test(item.name)).map(item=>item.id));
   // 2026-11-18 使用者：製作工匠新增武魂製作，只開放下品武魂（DB 1189～1191：魔蝙蝠／翼魔／污濁精靈），材料改成武魂結晶 1000（原 DB 500），成功率照原本 100%。其餘武魂配方仍不開放。
@@ -360,7 +372,14 @@ const DBGameRules = (() => {
     };
   }
   const isElvenCraft=recipe=>elvenNpcIds.has(recipe.npcid);
-  const craftRecipes=()=>[...rows('system_item_blend'),dialogueRecipe(70524,'拉比安尼',40525,[[40443,1],[40524,3],[40324,1]]),...elvenDialogueCraft.map(([id,...materials])=>dialogueRecipe(70838,'娜魯帕',id,materials)),...giranCraftingData.map(args=>dialogueRecipe(...args)),...bamuteDialogueCraft.map(([id,...materials])=>{const recipe=dialogueRecipe(70690,"巴姆特",id,materials);return {...recipe,note:recipe.note.replace("屬性 斗篷","屬性斗篷")};})].filter(r=>!towerCraftItems.has(Number(r.new_item))&&(SOUL_CRAFT.has(r.id)||!['box','wuhun','doll'].includes(craftCategory(byId.get(Number(r.new_item)))))&&Number(r.addchanceitem)!==39288&&!split(r.materials).includes(39288)&&!/^(?:回收魔珠)|神聖魔法書|神力禮盒/.test(byId.get(Number(r.new_item))?.name||'')&&!hiddenCraftItems.has(Number(r.new_item))&&!(String(r.materials)==='40308'&&[39287,39288].includes(Number(r.new_item)))&&![50,51,576,577,578,697,698].includes(r.id)).map(r=>SOUL_CRAFT.has(r.id)?{...r,materials:'39287',materials_count:SOUL_CRAFT_COST,addchanceitem:0}:r); // 576～578：卡立普暗黑武器的舊版重複配方（沒有等級職業限制），只留 1061～1063「死神之証」 // 武魂結晶／提煉石不能用金幣做，只能打怪掉（使用者 2026-11-15）
+  const fireRefiningRemovedWeapons=new Set([12,86,190,410129,410130]);
+  const baseCraftRecipes=rows('system_item_blend');
+  const fireBowRecipe=baseCraftRecipes.find(r=>r.npcid===148367&&r.new_item===115206);
+  const fireAxeRecipe=fireBowRecipe&&!baseCraftRecipes.some(r=>r.new_item===115207)?[{
+    ...fireBowRecipe,id:-115207,action:'craft7',new_item:115207,note:'火神赫發斯特斯巨斧',
+    materials:fireBowRecipe.materials.replace(/^410213(?=,)/,'410214')
+  }]:[];
+  const craftRecipes=()=>[...baseCraftRecipes,...fireAxeRecipe,dialogueRecipe(70524,'拉比安尼',40525,[[40443,1],[40524,3],[40324,1]]),...elvenDialogueCraft.map(([id,...materials])=>dialogueRecipe(70838,'娜魯帕',id,materials)),...giranCraftingData.map(args=>dialogueRecipe(...args)),...bamuteDialogueCraft.map(([id,...materials])=>{const recipe=dialogueRecipe(70690,"巴姆特",id,materials);return {...recipe,note:recipe.note.replace("屬性 斗篷","屬性斗篷")};})].filter(r=>!isBossWeaponDrop(Number(r.new_item))&&!(r.npcid===111414&&fireRefiningRemovedWeapons.has(Number(r.new_item)))&&!towerCraftItems.has(Number(r.new_item))&&(SOUL_CRAFT.has(r.id)||!['box','wuhun','doll'].includes(craftCategory(byId.get(Number(r.new_item)))))&&Number(r.addchanceitem)!==39288&&!split(r.materials).includes(39288)&&!/^(?:回收魔珠)|神聖魔法書|神力禮盒/.test(byId.get(Number(r.new_item))?.name||'')&&!hiddenCraftItems.has(Number(r.new_item))&&!(String(r.materials)==='40308'&&[39287,39288].includes(Number(r.new_item)))&&![50,51,576,577,578,697,698].includes(r.id)).map(r=>SOUL_CRAFT.has(r.id)?{...r,materials:'39287',materials_count:SOUL_CRAFT_COST,addchanceitem:0}:r); // 576～578：卡立普暗黑武器的舊版重複配方（沒有等級職業限制），只留 1061～1063「死神之証」 // 武魂結晶／提煉石不能用金幣做，只能打怪掉（使用者 2026-11-15）
   function craft(npcId,id,anywhere=false){ // anywhere：從目錄「製作」視窗做，不用靠近 NPC（使用者 2026-11-14 決定）
     const recipe=craftRecipes().find(r=>r.id===id&&r.npcid===npcId);
     if(!recipe||!anywhere&&!IslandMonsters.serviceNearby(npcId,3))return '請靠近對應的製作 NPC。';
@@ -411,7 +430,7 @@ const DBGameRules = (() => {
       document.querySelector('#panelContent').append(craftButton);
     }
   };
-  return {rows,automaticSkills,extraDrops,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
+  return {rows,automaticSkills,extraDrops,isBossWeaponDrop,matchingWeaponBoss,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
     craft,craftRecipes,craftCategory,isElvenCraft,openCrafting,prepareOilParasolKit,blendClass:role=>BLEND_CLASS[role],addItem:add,takeItem:take,craftNpcs:()=>new Set(craftRecipes().map(r=>r.npcid))};
 })();
 window.DBGameRules=DBGameRules;

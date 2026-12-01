@@ -408,7 +408,7 @@ const IslandMonsters = (() => {
     }
     for(let i=effects.length-1;i>=0;i--){
       const effect=effects[i];
-      if(effect.failed||effect.owner&&effect.owner!==window.activeCharacterId){effects.splice(i,1);continue;}
+      if(effect.failed||effect.owner&&effect.owner!==window.activeCharacterId||effect.weaponMagic&&effect.map!==(window.activeMapId||0)){effects.splice(i,1);continue;}
       if(effect.waiting)continue;
       const elapsed=now-effect.start;
       if(elapsed>=effect.duration){effects.splice(i,1);continue;}
@@ -416,6 +416,7 @@ const IslandMonsters = (() => {
       if(followed?.fp?.hidden){effects.splice(i,1);continue;}
       const phase=followed?.step?Math.max(0,Math.min(1,(now-followed.step.start)/(followed.step.end-followed.step.start))):0;
       const [px,py]=project(followed?.step?followed.x+(followed.step.x-followed.x)*phase:followed?.x??effect.x,followed?.step?followed.y+(followed.step.y-followed.y)*phase:followed?.y??effect.y);
+      if(effect.weaponMagic){drawWeaponMagic(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
       if(effect.nativeScreen&&window.NpcEffectRenderer){NpcEffectRenderer.draw(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
       let remaining=elapsed;
       const frame=effect.frames.find(f=>(remaining-=f[5])<0)||effect.frames.at(-1);
@@ -428,6 +429,24 @@ const IslandMonsters = (() => {
     // 傷害數字：怪物用這一幀畫的頭頂位置；玩家用目前位置往上約一個身高
     window.DamageNumbers?.draw(pen,now,(target,t)=>{if(target==='player'){const p=visualWorldPosition(t),[x,y]=project(p.x,p.y);return [x*view.zoom+view.ox,y*view.zoom+view.oy-62*scale];}const h=target?.screenHead;return h&&t-h[2]<200?h:null;});
   }
+  const weaponMagicColors={1:'#ffe38d',2:'#ff855b',4:'#a2e4ff',8:'#a8ffbd'};
+  function playWeaponMagic(x,y,now,{follow,element}={}){
+    effects.push({weaponMagic:true,color:weaponMagicColors[element]||'#d6a3ff',x,y,follow,start:now,
+      owner:window.activeCharacterId,map:window.activeMapId||0,duration:460});
+  }
+  function drawWeaponMagic(pen,effect,elapsed,x,y,scale){
+    const t=Math.max(0,elapsed/effect.duration),radius=12+25*t;
+    pen.save();
+    pen.translate(x,y-21*scale);pen.scale(scale,scale);
+    pen.globalAlpha=Math.max(0,1-t);pen.strokeStyle=effect.color;pen.lineWidth=2;
+    pen.beginPath();pen.ellipse(0,8+8*t,radius,radius*.47,0,0,2*Math.PI);pen.stroke();
+    pen.strokeStyle='#fff4ff';
+    for(let i=0;i<5;i++){
+      const angle=i*2*Math.PI/5+t,dx=Math.cos(angle),dy=Math.sin(angle);
+      pen.beginPath();pen.moveTo(dx*(radius-7),dy*(radius-7));pen.lineTo(dx*(radius+6),dy*(radius+6));pen.stroke();
+    }
+    pen.restore();
+  }
   function playEffect(gfx,x,y,now,options={}){
     const visited=options.visited||new Set();if(visited.has(gfx))return;visited.add(gfx);
     // 2026-11-20 有 8 方向的技能特效（光箭等，skill-effect-data.js）：沒指定方向就用玩家→目標的方向（天堂 heading 0＝北，順時針）
@@ -436,7 +455,9 @@ const IslandMonsters = (() => {
     if(frames){const effect={gfx,heading:options.heading||0,nativeScreen:native?.attribute===8,frames,attribute:native?.attribute||0,x,y,start:now,follow:options.follow,owner:window.activeCharacterId,duration:frames.reduce((sum,f)=>sum+f[5],0)};effects.push(effect);
       if(effect.nativeScreen&&window.NpcEffectRenderer?.preload){effect.waiting=true;NpcEffectRenderer.preload(gfx).then(ready=>{effect.failed=!ready;effect.waiting=false;effect.start=movementTime();schedule();});}
     }
-    for(const child of native?.attribute===8?[]:native?.parts||[])playEffect(child,x,y,now,{...options,visited});
+    let played=!!frames;
+    for(const child of native?.attribute===8?[]:native?.parts||[])if(playEffect(child,x,y,now,{...options,visited}))played=true;
+    return played;
   }
   function selectAt({x,y}){
     let markerHit=null, closest=Infinity;
@@ -534,7 +555,7 @@ const IslandMonsters = (() => {
     preload(files){for(const f of files)loadSheet(f);},
     botHit(mob,amount,options={}){if(options.attacker)amount=window.ClassBuffs?.allyOut?.(options.attacker,amount)??amount;if(!mob?.hp||mob.spawn.resident||mob.spawn.ally||mob.spawn.bot)return false;if(options.party&&amount>=mob.hp&&!PlayerProgression.award(mob))return false;mob.hp=Math.max(0,mob.hp-amount);CombatSound.monsterHit(mob);if(mob.hp&&options.attacker)IslandNpcAi.provokeBot(mob,options.attacker);
      if(!mob.hp)markDead(mob);return true;},
-    transferBot,get botList(){ensurePopulation();const result=new Set();for(const list of [mobs,...populations.values(),...incomingBots.values()])for(const mob of list)if(mob.spawn.bot)result.add(mob);return [...result];},updateBackground,draw,selectAt,nearest,setTarget,damage,playEffect,serviceNearby:(id,range)=>mobs.some(m=>(m.spawn.mapId||0)===(window.activeMapId||0)&&m.spawn.resident&&m.spawn.npcId===id&&Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=range),get target(){return selected;}};
+    transferBot,get botList(){ensurePopulation();const result=new Set();for(const list of [mobs,...populations.values(),...incomingBots.values()])for(const mob of list)if(mob.spawn.bot)result.add(mob);return [...result];},updateBackground,draw,selectAt,nearest,setTarget,damage,playEffect,playWeaponMagic,serviceNearby:(id,range)=>mobs.some(m=>(m.spawn.mapId||0)===(window.activeMapId||0)&&m.spawn.resident&&m.spawn.npcId===id&&Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=range),get target(){return selected;}};
 })();
 const drawIslandScene=draw;
 draw=function(now=movementTime()){

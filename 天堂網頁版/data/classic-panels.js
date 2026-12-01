@@ -83,6 +83,7 @@ function showItemDetails(item,detail,entry,bringToFront=true,origin){
   if(item.kind==='weapon'){
    const power=DBGameRules.rows('weapon_power').find(r=>r.weapon_id===item.id);
    if(power)rows.push({label:'武器額外傷害',value:power.add_dmg_min+'～'+power.add_dmg_max});
+   for(const magic of window.WeaponMagic?.descriptions(entry)||[])rows.push({label:'武器魔法',value:magic.name+' · '+magic.chance+'% 發動'});
    for(const skill of DBGameRules.rows('weapon_skill').filter(r=>r.weapon_id===item.id&&r.probability>0)){
     const low=skill.fix_damage,high=low+skill.random_damage;
     rows.push({label:'武器效果',value:DBGameRules.weaponSkillChance(skill,entry.enchant)+'% 發動 · 額外傷害 '+(high===low?low:low+'～'+high)});
