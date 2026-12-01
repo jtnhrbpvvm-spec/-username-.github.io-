@@ -3,7 +3,7 @@ const read=n=>fs.readFileSync(path.join(__dirname,'../data',n),'utf8'),plain=x=>
 function fixture(){
   const gear=[['weapon',1,'dagger'],['armor',20001,'helmet'],['armor',20090,'armor'],['armor',20012,'helmet'],['armor',20111,'armor'],['etcitem',40010,'potion']].map(([kind,id,type])=>({kind,id,type,name:kind+id,allowed:['騎士'],bonuses:{},mode:'unarmed',damage:[1,1],ac:0}));
   let fail=false,saved=null;
-  const c={INTERFACE_CATALOG:{items:gear},ITEM_USE_RULES:{maxSizeExclusive:181,definitions:Object.fromEntries(gear.map(i=>[i.kind+':'+i.id,{stackable:false,minLevel:0,handler:'none'}])),handlers:{}},activeCharacterId:'hero',activeCharacterLevel:10,activeCharacterName:'勇者',gameFlowState:'playing',job:'騎士',potions:0,worldX:1,worldY:2,hp:100,mp:50,maxHp:100,maxMp:50,playerAttributes:{str:16,dex:14,con:16,wis:11,int:11,cha:9},playerGearRecovery:{},PlayerRangedRules:{meleeHitBonus:()=>0,hitBonus:()=>0,dexBonus:()=>({damage:0})},setInterval(){},toast(){},stats(){},DBGameRules:{syncVitals(){},damageBonus:()=>0,automaticSkills:(r,l,s)=>s},CharacterActions:{available:{weapons:['unarmed']},weapon:'unarmed',dead:false,reset(mode){this.weapon=mode}},document:{querySelector:()=>({})}};
+  const c={CreationRules:{canEquip:()=>true},PlayerProgression:{experienceCurveVersion:2},OilParasolRules:{weaponKey:'weapon:990301'},INTERFACE_CATALOG:{items:gear},ITEM_USE_RULES:{maxSizeExclusive:181,definitions:Object.fromEntries(gear.map(i=>[i.kind+':'+i.id,{stackable:false,minLevel:0,handler:'none'}])),handlers:{}},activeCharacterId:'hero',activeCharacterLevel:10,activeCharacterName:'勇者',gameFlowState:'playing',job:'騎士',potions:0,worldX:1,worldY:2,hp:100,mp:50,maxHp:100,maxMp:50,playerAttributes:{str:16,dex:14,con:16,wis:11,int:11,cha:9},playerGearRecovery:{},PlayerRangedRules:{meleeHitBonus:()=>0,hitBonus:()=>0,dexBonus:()=>({damage:0})},setInterval(){},toast(){},stats(){},DBGameRules:{syncVitals(){},damageBonus:()=>0,automaticSkills:(r,l,s)=>s},CharacterActions:{available:{weapons:['unarmed']},weapon:'unarmed',dead:false,reset(mode){this.weapon=mode}},document:{querySelector:()=>({})}};
   c.window=c;vm.createContext(c);vm.runInContext(read('owned-inventory.js'),c);vm.runInContext(read('equipment-sets.js')+';this.sets=EquipmentSets;',c);vm.runInContext(read('player-class-stats.js')+';this.profile=PlayerClassStats;',c);
   c.GameEntry={saveActive(){if(fail)return false;saved={inventory:plain(c.OwnedInventory.snapshot),collection:plain(c.OwnedInventory.collection)};return true;}};
   const row=(id,key,slot=null)=>({uid:id,key,count:1,slot});
@@ -41,7 +41,7 @@ test('角色存檔一次保存道具與圖鑑，重登呼叫會帶回收藏欄�
   const source=read('entry-flow.js'),start=source.indexOf('function saveActiveCharacter()'),end=source.indexOf('\n',start);
   vm.runInContext(source.slice(start,end)+';this.saveCharacter=saveActiveCharacter;',f.c);
   assert(f.c.saveCharacter());assert.deepEqual(f.c.entryCharacters[0].collection,['weapon:1']);assert.deepEqual(f.c.entryCharacters[0].inventory,[]);
-  assert.match(source,/OwnedInventory\.activate\(c\.inventory===undefined\?\[\]:c\.inventory,storage,c\.skills,c\.collection\)/);
+  assert.match(source,/OwnedInventory\.activate\(inventory,storage,c\.skills,c\.collection\)/);
 });
 
 test('圖鑑按鈕消耗道具後立即從未開圖變為已開圖，不能重複投入',()=>{
@@ -55,8 +55,12 @@ test('圖鑑按鈕消耗道具後立即從未開圖變為已開圖，不能重�
   vm.runInContext(read('equipment-collection.js'),f.c);
   const [sidebar,results,cards,detail,search]=Array.from({length:5},()=>node());
   f.c.renderEquipmentCollection(sidebar,results,cards,detail,search,[]);
+  assert.equal(cards.children.length,1);
   assert.match(cards.children[0].className,/collection-locked/);
   const button=detail.children.find(n=>n.textContent==='加入圖鑑');assert(button);assert.equal(button.disabled,false);button.onclick();
   assert.match(cards.children[0].className,/collection-unlocked/);assert.equal(f.api.items.length,0);
   assert.equal(detail.children.find(n=>n.textContent==='已加入圖鑑').disabled,true);
+  f.c.renderEquipmentCollection(node(),node(),cards,detail,node(),[]);
+  assert.equal(cards.children.length,1);
+  assert.match(cards.children[0].className,/collection-unlocked/);
 });

@@ -1,3 +1,51 @@
+// 用目前實際接入的取得管道建立圖鑑索引，並保留角色持有及已開圖的舊道具。
+let equipmentCatalogSources;
+function obtainableEquipmentIds(){
+  if(equipmentCatalogSources)return equipmentCatalogSources;
+  const ids=new Set(),known=new Set(INTERFACE_CATALOG.items.map(item=>item.id));
+  const add=id=>{if(known.has(id)&&(typeof REMOVED_ITEM_IDS==='undefined'||!REMOVED_ITEM_IDS.has(id)))ids.add(id);};
+  const addKey=key=>add(Number(key.split(':')[1]));
+  const visited=new Set();
+  for(const spawn of islandMonsterSpawns){
+    if(!spawn.count||!WorldMaps.has(spawn.mapId||0)||!islandMonsterFrames[spawn.npc?.gfx])continue;
+    if(spawn.resident){
+      for(const [id] of NativeNpcDialogs.shop(spawn.npcId))add(id);
+      continue;
+    }
+    if(spawn.ally||spawn.bot||spawn.npc?.kind!=='L1Monster')continue;
+    const npcs=[spawn.npcId,...(islandMonsterGroups[spawn.group]?.members||[]).map(([id])=>id)];
+    for(const npcId of npcs){
+      const npc=islandMonsterTemplates[npcId];
+      if(!islandMonsterFrames[npc?.gfx])continue;
+      const groupKey=[spawn.mapId,npcId,Boolean(spawn.boss)].join(':');
+      if(visited.has(groupKey))continue;
+      visited.add(groupKey);
+      const mob={spawn:{...spawn,npcId,npc}};
+      for(const drop of PlayerProgression.dropInfo(mob))add(drop.id);
+      for(const reward of DBGameRules.killRewards(mob))addKey(reward.key);
+    }
+  }
+  for(const [id] of islandNpcServiceData.shop)add(id);
+  for(const role of CreationRules.jobs)for(const entry of DBGameRules.starter(role,[]))addKey(entry.key);
+  for(const quest of LEVEL_QUESTS){
+    for(const [id] of quest.reward)add(id);
+    for(const target of quest.targets)if(target.drop>0)add(target.item);
+  }
+  for(const recipe of DBGameRules.craftRecipes()){
+    if(String(recipe.materials).split(',').every(id=>known.has(Number(id))))add(recipe.new_item);
+  }
+  for(const product of window.DIAMOND_SHOP_PRODUCTS||[])add(product.itemId);
+  for(const product of window.MERCENARY_RULES?.shop||[])addKey(product.key);
+  const boxRewards=new Map();
+  for(const row of [...DBGameRules.rows('etcitem_box').filter(row=>row.random>0),...DBGameRules.rows('etcitem_boxs').filter(row=>row.count>0&&row.use_type)]){
+    if(!boxRewards.has(row.box_item_id))boxRewards.set(row.box_item_id,[]);
+    boxRewards.get(row.box_item_id).push(row.get_item_id);
+  }
+  // Set 的迭代會包含新增的項目，因此也覆蓋箱中箱。
+  for(const id of ids)for(const reward of boxRewards.get(id)||[])add(reward);
+  return equipmentCatalogSources=ids;
+}
+
 function renderEquipmentCollection(sidebar,results,cards,detail,search,referenceSets,initialTab='weapon') {
   const gear = INTERFACE_CATALOG.items.filter(item=>item.kind==='weapon'||item.kind==='armor');
   const key = item => item.kind+':'+item.id;
@@ -9,11 +57,19 @@ function renderEquipmentCollection(sidebar,results,cards,detail,search,reference
     if(!variants.has(family))variants.set(family,[]);
     variants.get(family).push(item);
   }
-  const baseGear=gear.filter(item=>collectionKey(key(item))===key(item));
+  const obtainable=typeof islandMonsterSpawns==='undefined'?new Set():obtainableEquipmentIds();
+  const held=new Set([...OwnedInventory.items,...(OwnedInventory.storedItems||[])].map(item=>collectionKey(item.key)));
+  const baseGear=[];
+  for(const [family,members] of variants){
+    if(held.has(family)||OwnedInventory.hasCollection(family)||members.some(item=>obtainable.has(item.id))){
+      baseGear.push(byKey.get(family)||members[0]);
+    }
+  }
+  const visibleFamilies=new Set(baseGear.map(item=>collectionKey(key(item))));
   const rows = {
     weapon:baseGear.filter(i=>i.kind==='weapon'),
     armor:baseGear.filter(i=>i.kind==='armor'),
-    sets:EquipmentSets.definitions,
+    sets:EquipmentSets.definitions.filter(set=>set.keys.every(key=>visibleFamilies.has(collectionKey(key)))),
     references:referenceSets
   };
   const tabs=[['weapon','武器區'],['armor','防具區'],['sets','套裝配對'],['references','卡片收藏']];
@@ -40,7 +96,7 @@ function renderEquipmentCollection(sidebar,results,cards,detail,search,reference
         icon.append(itemIcon(item));
         icon.classList.toggle('collection-item-locked',!status.collected);
         line.append(icon,document.createTextNode((item?.name||required)+' · '+(status.collected?'已開圖':status.equipped?'未開圖 · 請先卸下':status.owned?'未開圖 · 可加入':'未開圖 · 尚未持有')));
-        if(item&&!status.collected)line.append(catalogButton('查看物品',()=>{tab=item.kind;page=0;selected=item;search.value='';refresh();}));
+        if(item&&!status.collected)line.append(catalogButton('查看物品',()=>{tab=item.kind;page=0;selected=baseGear.find(row=>collectionKey(key(row))===collectionKey(required));search.value='';refresh();}));
         detail.append(line);
       }
       return;
@@ -55,7 +111,7 @@ function renderEquipmentCollection(sidebar,results,cards,detail,search,reference
     const icon=uiElement('div','item-slot');
     icon.style.cssText='width:56px;height:56px';
     icon.append(itemIcon(row));
-    const matches=items.filter(i=>collectionKey(i.key)===key(row));
+    const matches=items.filter(i=>collectionKey(i.key)===collectionKey(key(row)));
     const owned=matches.reduce((total,i)=>total+i.count,0);
     const unlocked=!!window.OwnedInventory?.hasCollection(key(row));
     icon.classList.toggle('collection-item-locked',!unlocked);
@@ -66,7 +122,7 @@ function renderEquipmentCollection(sidebar,results,cards,detail,search,reference
     const register=catalogButton(unlocked?'已加入圖鑑':'加入圖鑑',()=>{if(window.OwnedInventory?.collect(candidate?.uid))refresh();});
     register.disabled=unlocked||!candidate;
     detail.append(uiElement('p','',unlocked?'已開圖 · 收藏永久保留':'未開圖 · 加入時消耗 1 件未穿戴道具'),register);
-    const sets=EquipmentSets.definitions.filter(set=>set.keys.includes(key(row)));
+    const sets=rows.sets.filter(set=>set.keys.some(required=>collectionKey(required)===collectionKey(key(row))));
     for(const set of sets)detail.append(catalogButton('查看 '+set.name,()=>{
       tab='sets';page=0;search.value='';selected=set;refresh();
     }));
@@ -76,7 +132,7 @@ function renderEquipmentCollection(sidebar,results,cards,detail,search,reference
     const items=window.OwnedInventory?.items||[];
     const query=search.value.trim().toLowerCase();
     const visible=rows[tab].filter(row=>{
-      const aliases=variants.get(key(row))||[];
+      const aliases=variants.get(collectionKey(key(row)))||[];
       const terms=[row.name,row.id,...aliases.flatMap(item=>[item.name,item.id]),...(row.required||[]),...(row.keys||[]).map(k=>byKey.get(k)?.name)];
       return terms.join(' ').toLowerCase().includes(query);
     });
