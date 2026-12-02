@@ -348,9 +348,9 @@ const IslandMonsters = (() => {
         pen.beginPath();pen.ellipse(x,y,Math.max(12,width*.36),6,0,0,Math.PI*2);
         pen.strokeStyle='#f0bc65';pen.lineWidth=2;pen.stroke();
       }
-      if(mob.spawn.shadow)pen.globalAlpha=.66;
+      if(mob.spawn.shadow){pen.save();pen.globalAlpha=.66;pen.filter='grayscale(1) sepia(1) hue-rotate(190deg) saturate(2)';}
       pen.drawImage(sheet,sx,sy,sw,sh,left,top,width,height); // 紅名只有名字紅色，身體不染色（使用者 2026-11-14）
-      if(mob.spawn.shadow)pen.globalAlpha=1;
+      if(mob.spawn.shadow)pen.restore();
       const vx=mob.death&&!mob.hp?mob.death.x:mob.step?mob.x+(mob.step.x-mob.x)*phase:mob.x,vy=mob.death&&!mob.hp?mob.death.y:mob.step?mob.y+(mob.step.y-mob.y)*phase:mob.y;window.NativeWorld?.paintEntity(pen,view,vx,vy,{left,top,width,height});
       mob.screenHead=[left+width/2,top,now];
       if(!mob.hp)continue; // 屍體不顯示名牌、血條，也不能被點選。
@@ -408,7 +408,7 @@ const IslandMonsters = (() => {
     }
     for(let i=effects.length-1;i>=0;i--){
       const effect=effects[i];
-      if(effect.failed||effect.owner&&effect.owner!==window.activeCharacterId||effect.weaponMagic&&effect.map!==(window.activeMapId||0)){effects.splice(i,1);continue;}
+      if(effect.failed||effect.owner&&effect.owner!==window.activeCharacterId||(effect.weaponMagic||effect.parasol)&&effect.map!==(window.activeMapId||0)){effects.splice(i,1);continue;}
       if(effect.waiting)continue;
       const elapsed=now-effect.start;
       if(elapsed>=effect.duration){effects.splice(i,1);continue;}
@@ -416,6 +416,11 @@ const IslandMonsters = (() => {
       if(followed?.fp?.hidden){effects.splice(i,1);continue;}
       const phase=followed?.step?Math.max(0,Math.min(1,(now-followed.step.start)/(followed.step.end-followed.step.start))):0;
       const [px,py]=project(followed?.step?followed.x+(followed.step.x-followed.x)*phase:followed?.x??effect.x,followed?.step?followed.y+(followed.step.y-followed.y)*phase:followed?.y??effect.y);
+      if(effect.parasol){
+        const [tx,ty]=effect.toward?project(effect.toward.x,effect.toward.y):[px+1,py];
+        OilParasolEffects.draw(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale,Math.atan2(ty-py,tx-px));
+        continue;
+      }
       if(effect.weaponMagic){drawWeaponMagic(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
       if(effect.nativeScreen&&window.NpcEffectRenderer){NpcEffectRenderer.draw(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
       let remaining=elapsed;
@@ -430,6 +435,11 @@ const IslandMonsters = (() => {
     window.DamageNumbers?.draw(pen,now,(target,t)=>{if(target==='player'){const p=visualWorldPosition(t),[x,y]=project(p.x,p.y);return [x*view.zoom+view.ox,y*view.zoom+view.oy-62*scale];}const h=target?.screenHead;return h&&t-h[2]<200?h:null;});
   }
   const weaponMagicColors={1:'#ffe38d',2:'#ff855b',4:'#a2e4ff',8:'#a8ffbd'};
+  function playParasol(kind,x,y,now,{follow,toward}={}){
+    const duration=window.OilParasolEffects?.duration(kind);
+    if(!duration||!window.activeCharacterId)return;
+    effects.push({parasol:kind,x,y,follow,toward,start:now,duration,owner:window.activeCharacterId,map:window.activeMapId||0});
+  }
   function playWeaponMagic(x,y,now,{follow,element}={}){
     effects.push({weaponMagic:true,color:weaponMagicColors[element]||'#d6a3ff',x,y,follow,start:now,
       owner:window.activeCharacterId,map:window.activeMapId||0,duration:460});
@@ -555,7 +565,7 @@ const IslandMonsters = (() => {
     preload(files){for(const f of files)loadSheet(f);},
     botHit(mob,amount,options={}){if(options.attacker)amount=window.ClassBuffs?.allyOut?.(options.attacker,amount)??amount;if(!mob?.hp||mob.spawn.resident||mob.spawn.ally||mob.spawn.bot)return false;if(options.party&&amount>=mob.hp&&!PlayerProgression.award(mob))return false;mob.hp=Math.max(0,mob.hp-amount);CombatSound.monsterHit(mob);if(mob.hp&&options.attacker)IslandNpcAi.provokeBot(mob,options.attacker);
      if(!mob.hp)markDead(mob);return true;},
-    transferBot,get botList(){ensurePopulation();const result=new Set();for(const list of [mobs,...populations.values(),...incomingBots.values()])for(const mob of list)if(mob.spawn.bot)result.add(mob);return [...result];},updateBackground,draw,selectAt,nearest,setTarget,damage,playEffect,playWeaponMagic,serviceNearby:(id,range)=>mobs.some(m=>(m.spawn.mapId||0)===(window.activeMapId||0)&&m.spawn.resident&&m.spawn.npcId===id&&Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=range),get target(){return selected;}};
+    transferBot,get botList(){ensurePopulation();const result=new Set();for(const list of [mobs,...populations.values(),...incomingBots.values()])for(const mob of list)if(mob.spawn.bot)result.add(mob);return [...result];},updateBackground,draw,selectAt,nearest,setTarget,damage,playEffect,playParasol,playWeaponMagic,serviceNearby:(id,range)=>mobs.some(m=>(m.spawn.mapId||0)===(window.activeMapId||0)&&m.spawn.resident&&m.spawn.npcId===id&&Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=range),get target(){return selected;}};
 })();
 const drawIslandScene=draw;
 draw=function(now=movementTime()){

@@ -82,7 +82,9 @@ const IslandNpcAi = (() => {
     }
     if ([11,29,33,76].includes(skill?.id)) {applyNegativeStatus(mob,skill,now);return;}
     if(skill&&!supportedSpell(skill))return;
-    const result=NativeCombatRules.resolve(mob,skill);if(!result.hit||result.damage<=0)return;
+    const result=NativeCombatRules.resolve(mob,skill);
+    if(result.oilEvade)IslandMonsters.playParasol('evade',worldX,worldY,now,{toward:{x:mob.x,y:mob.y}});
+    if(!result.hit||result.damage<=0)return;
     const dealt=window.ClassBuffs?ClassBuffs.onHurt(mob,result.damage,skill):result.damage;if(dealt<=0)return;
     CharacterActions.damage(dealt, {
       animate: !movementAnimating() && !navigationPath.length && !characterMovementBlocked()

@@ -78,6 +78,7 @@ const Summons=(()=>{
    const profile=PlayerClassStats.read(),cap=Math.max(1,Math.floor(maxHp/2));
    const npc={gfx:appearance.p.gfx,name:'油傘影分身',kind:'L1Monster',level:profile.level,hp:cap,mp:0,ac:NativeCombatRules.armorClass()};
    const {mob:shadow}=create(npc.gfx,x,y,0,'shadow',cap,{npc,duration:skill.duration*1000});
+   IslandMonsters.playParasol('shadow',x,y,now(),{follow:shadow});
    const map=window.activeMapId||0;
    if(WorldMaps.monsterSafe(map,x,y))return;
    IslandNpcAi.playerActive();
