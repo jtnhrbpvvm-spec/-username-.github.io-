@@ -249,7 +249,7 @@ window.TdjSystems = (() => {
     '.tdj-phantom{position:absolute;opacity:.48;image-rendering:pixelated;animation:tdjFloat 3.2s ease-in-out infinite;transform-origin:50% 100%}' +
     '.tdj-phantom-animated{animation:none;background-repeat:no-repeat}.tdj-phantom-group{position:absolute;left:0;top:0;opacity:.48;transform-origin:0 0}.tdj-phantom-group.phoenix-phantom{opacity:.64}.tdj-phantom-group .tdj-phantom-animated{opacity:1}.tdj-phantom-fx{opacity:.85}' +
     '.tdj-phantom.tdj-aura{width:56px;height:14px;left:-28px;top:-7px;border-radius:50%;background:radial-gradient(closest-side,var(--tdj-aura,#ffd27a88),transparent);opacity:.38;animation:none}' +
-    '.tdj-doll{position:absolute;transform:translate(-50%,-100%);width:calc(27px * var(--character-size-factor,1));height:calc(30px * var(--character-size-factor,1));object-fit:contain;object-position:bottom center;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}' +
+    '.tdj-doll{position:absolute;transform:translate(-50%,-100%) rotate(var(--doll-lean,0deg));transform-origin:50% 100%;width:calc(27px * var(--character-size-factor,1));height:calc(30px * var(--character-size-factor,1));object-fit:contain;object-position:bottom center;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}' +
     '.tdj-flash{position:absolute;opacity:0;animation:tdjFlash 1s ease-out forwards;filter:drop-shadow(0 0 14px #ff5a3a) brightness(1.4)}' +
     '@keyframes tdjFloat{0%,100%{transform:translateY(0) scale(1.35)}50%{transform:translateY(-4px) scale(1.35)}}' +
     '@keyframes tdjFlash{0%{opacity:0;transform:scale(1.2)}25%{opacity:.85;transform:scale(1.8)}100%{opacity:0;transform:scale(2.2)}}' +
@@ -333,17 +333,46 @@ window.TdjSystems = (() => {
     ringLayer.style.setProperty('--s',scale);
     ringFrontLayer.style.setProperty('--s',scale);
   }
-  let phantom = null, dollSprite = null;
-  // Projected one-tile offsets behind the actor, based on the direction it faces.
-  const dollBehind = {N: [0, 24], NE: [-24, 12], E: [-48, 0], SE: [-24, -12],
-    S: [0, -24], SW: [24, -12], W: [48, 0], NW: [24, 12]};
-  function positionDoll() {
-    if (!dollSprite) return;
-    const [x, y] = dollBehind[characterHeading];
-    dollSprite.style.left = (x * zoom) + 'px';
-    dollSprite.style.top = (y * zoom) + 'px';
-    const layer = y < 0 ? back : front;
-    if (dollSprite.parentNode !== layer) layer.append(dollSprite);
+  let phantom = null, dollFollower = null;
+  const headingOffsets={N:[-1,1],NE:[-1,0],E:[-1,-1],SE:[0,-1],S:[1,-1],SW:[1,0],W:[1,1],NW:[0,1]};
+  function positionDoll(now) {
+    if (!dollFollower || document.hidden || window.gameFlowState!=='playing') return;
+    const d=dollFollower,map=window.activeMapId||0,player=visualWorldPosition(now);
+    const discontinuity=d.map!==map||Math.max(Math.abs(worldX-d.lastX),Math.abs(worldY-d.lastY))>1;
+    if(discontinuity){
+      const [dx,dy]=headingOffsets[characterHeading]||headingOffsets.S;
+      Object.assign(d,{map,lastX:worldX,lastY:worldY,x:worldX+dx,y:worldY+dy,steps:[],heading:characterHeading,phase:0,at:now});
+    }else if(d.lastX!==worldX||d.lastY!==worldY){
+      d.steps.push({x:d.lastX,y:d.lastY});
+      d.lastX=worldX;d.lastY=worldY;
+    }
+    const speed=Math.max(1,MovementConfig.stepMs),elapsed=Math.max(0,now-d.at);
+    let budget=Math.min(elapsed,80)/(speed*.9);
+    d.at=now;
+    while(d.steps.length&&budget>0){
+      const next=d.steps[0],dx=next.x-d.x,dy=next.y-d.y,delta=Math.max(Math.abs(dx),Math.abs(dy));
+      if(delta<.001){d.steps.shift();continue;}
+      d.heading=characterHeadingForStep(Math.sign(dx),Math.sign(dy));
+      const stride=Math.min(budget,delta);
+      if(stride===delta){d.x=next.x;d.y=next.y;d.steps.shift();}
+      else{d.x+=dx*stride/delta;d.y+=dy*stride/delta;}
+      d.phase=(d.phase+stride)%1;budget-=stride;
+    }
+    const [dx,dy]=project(d.x,d.y),[px,py]=project(player.x,player.y);
+    d.root.style.left=(dx-px)*zoom+'px';d.root.style.top=(dy-py)*zoom+'px';
+    const layer=dy<py?back:front;
+    if(d.root.parentNode!==layer)layer.append(d.root);
+    const walking=d.steps.length>0,pose=walking?{clip:'walk',phase:d.phase}:{clip:'idle',time:now};
+    const scale=characterRenderScale()*.8;
+    const [anchorX,anchorY]=MonsterActions.groundAnchor(d.gfx,d.heading);
+    d.anchor.style.transform='translate('+(-anchorX*scale)+'px,'+(-anchorY*scale)+'px)';
+    const drawn=MonsterActions.draw(d.sprite,d.gfx,d.heading,pose,scale);
+    d.sprite.hidden=!drawn;
+    if(d.fallback){
+      d.fallback.hidden=drawn;
+      d.fallback.style.setProperty('--doll-lean',walking?Math.sin(d.phase*2*Math.PI)*4+'deg':'0deg');
+    }
+    if(walking)schedule();
   }
   function drawPhantom(now) {
     if (!phantom || document.hidden || window.gameFlowState !== 'playing') return;
@@ -374,7 +403,8 @@ window.TdjSystems = (() => {
   }
   function render() {
     const previousPhantom = phantom;
-    phantom = dollSprite = null;
+    const previousDoll = dollFollower;
+    phantom = dollFollower = null;
     back.replaceChildren(); front.replaceChildren(); ringLayer = ringFrontLayer = null;
     const lightweight=lightEffects.matches;
     back.classList.toggle('tdj-mobile-effects',lightweight);
@@ -423,14 +453,16 @@ window.TdjSystems = (() => {
     }
     const d = dollById.get(+state.dolls.active);
     const dollSrc = d && dollImage(d);
-    if (dollSrc) {
-      const img = new Image();
-      img.className = 'tdj-doll';
-      img.alt = d.name.replace(/^.*：/, '');
-      img.draggable = false;
-      img.src = dollSrc;
-      dollSprite = img;
-      positionDoll();
+    if(d&&(dollSrc||MonsterActions.hasClip(d.gfx,'S','walk'))){
+      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement('div');
+      root.className=anchor.className='tdj-layer';sprite.className='transform-atlas';sprite.hidden=true;
+      anchor.append(sprite);root.append(anchor);
+      const img=dollSrc?new Image():null;
+      if(img){img.className='tdj-doll';img.alt=d.name.replace(/^.*：/,'');img.draggable=false;img.src=dollSrc;root.append(img);}
+      const previous=previousDoll?.owner===owner&&previousDoll.id===d.id?previousDoll:null;
+      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img};
+      MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
+      positionDoll(movementTime());
     }
   }
   function flash(src, {skipOnMobile=false}={}) {
@@ -754,7 +786,7 @@ window.TdjSystems = (() => {
 
   // 進出遊戲、換角色時重畫
   const baseRefresh = refreshCharacter;
-  refreshCharacter = function (...args) { const before = owner; ensure(); if (before !== owner) render(); const result = baseRefresh.apply(this, args); drawPhantom(args[0] ?? movementTime()); positionDoll(); positionRings(); return result; };
+  refreshCharacter = function (...args) { const before = owner; ensure(); if (before !== owner) render(); const result = baseRefresh.apply(this, args); drawPhantom(args[0] ?? movementTime()); positionDoll(args[0] ?? movementTime()); positionRings(); return result; };
 
   // 2026-11-17：背包裡的魔法娃娃／武魂道具（扭蛋機、製作取得）雙擊 → 收進圖鑑變成擁有（道具消失、擁有數 +1）。
   //  原本擁有數只能靠圖鑑測試按鈕增加，扭蛋抽到的道具只會躺在背包裡。

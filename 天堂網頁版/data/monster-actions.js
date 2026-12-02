@@ -30,7 +30,7 @@ const MonsterActions = (() => {
     const key = 'd' + (directions[heading] ?? 5) + '/' + clip;
     const variant = weaponMorphModes[gfx]?.[weapon];
     if(weapon===20&&clip==='attack')return weaponMorphFrames[variant]?.[key];
-    return weaponMorphFrames[variant]?.[key] || monsterActionIndex[gfx]?.[key];
+    return weaponMorphFrames[variant]?.[key] || (typeof dollWalkActions!=='undefined'&&dollWalkActions[gfx]?.[key]) || monsterActionIndex[gfx]?.[key];
   };
   const groundAnchors = new WeakMap();
   function groundAnchor(gfx, heading, weapon) {
