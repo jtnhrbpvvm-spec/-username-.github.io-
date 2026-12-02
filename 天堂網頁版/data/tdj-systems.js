@@ -572,6 +572,14 @@ window.TdjSystems = (() => {
   function isEnchantLoot(drop) {
     return enchantById.has(Number(/^etcitem:(\d+)$/.exec(drop.key)?.[1]));
   }
+  function registerStone(entry, stone) {
+    if (!playing() || entry.slot || OwnedInventory.owner !== owner) return false;
+    const next = OwnedInventory.snapshot.filter(row => row.uid !== entry.uid);
+    const registered = creditEnchantLoot([entry], () => OwnedInventory.applyChange(next, {skipAutoSell:true}));
+    if (!registered) return false;
+    toast(stone.stone + ' ×' + entry.count + ' 已加入 BOSS 附魔。');
+    return true;
+  }
   function creditEnchantLoot(loot, commit) {
     if (!loot.length) return commit();
     if (!playing()) return false;
@@ -793,6 +801,7 @@ window.TdjSystems = (() => {
   function useItem(uid) {
     const e = window.OwnedInventory?.items.find(x => x.uid === uid);
     if (!e || e.item?.kind !== 'etcitem') return null;
+    if (isEnchantLoot(e)) return registerStone(e, enchantById.get(+e.item.id));
     const dollId = (typeof DOLL_ID_ALIASES !== 'undefined' && DOLL_ID_ALIASES[e.item.id]) || e.item.id;
     const doll = dollById.get(+dollId), soul = doll ? null : wuhunById.get(+e.item.id);
     if (!doll && !soul) return null;
