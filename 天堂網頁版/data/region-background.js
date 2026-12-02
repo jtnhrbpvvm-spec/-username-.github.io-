@@ -72,11 +72,14 @@ const RegionBackground=(()=>{
  }
  function prefetch(data,v,wx,wy){
   const key=[data.id,Math.floor(v.px/512),Math.floor(v.py/512),wx,wy].join('|');if(key===warmKey)return;warmKey=key;
-  const keep=new Set();
+  const keep=new Set(),denseForest=data.id===783;
   for(const page of visiblePages(data,v,512)){
    regionState(data,Math.floor(page.x/data.size)+','+Math.floor(page.y/data.size));
    const file=data.id+'/'+page.variants[''];keep.add(file);image(file);
-   for(const file of page.coverFiles||[]){keep.add(data.id+'/'+file);image(data.id+'/'+file);}
+   if(!denseForest)for(const file of page.coverFiles||[]){keep.add(data.id+'/'+file);image(data.id+'/'+file);}
+  }
+  if(denseForest)for(const group of stateAt(data,wx,wy).cover)for(const piece of data.groups[group]||[]){
+   const file=data.id+'/'+piece.file;keep.add(file);image(file,true);
   }
   // Warm roof-free versions before reaching a doorway, without fetching every indoor variant in the region.
   const masks=new Map();for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){const state=stateAt(data,wx+dx,wy+dy);if(state.hidden.length)masks.set(state.hidden.join('|'),new Set(state.hidden));}
@@ -101,12 +104,13 @@ const RegionBackground=(()=>{
  }
  function intersects(piece,v,bounds){const x=piece.x*v.zoom+v.ox,y=piece.y*v.zoom+v.oy;return x<bounds.left+bounds.width&&x+piece.w*v.zoom>bounds.left&&y<bounds.top+bounds.height&&y+piece.h*v.zoom>bounds.top;}
  function paintCover(target,v,ids,bounds){
-  if(!current)return;
-  target.save();target.beginPath();target.rect(bounds.left,bounds.top,bounds.width,bounds.height);target.clip();
+  if(!current||!ids.length)return;
+  let clipped=false;
   for(const group of ids){if(hidden.has(group))continue;for(const piece of current.groups[group]||[]){
    if(!intersects(piece,v,bounds))continue;const item=image(current.id+'/'+piece.file,true);if(!item.ready)continue;
+   if(!clipped){target.save();target.beginPath();target.rect(bounds.left,bounds.top,bounds.width,bounds.height);target.clip();clipped=true;}
    target.drawImage(item.image,piece.sx||0,piece.sy||0,piece.w,piece.h,piece.x*v.zoom+v.ox,piece.y*v.zoom+v.oy,piece.w*v.zoom,piece.h*v.zoom);
-  }}target.restore();
+  }}if(clipped)target.restore();
  }
  function drawForeground(v){
   if(!active||!current)return;const dpr=(window.renderDpr||Math.min(devicePixelRatio||1,2)),w=Math.round(v.width*dpr),h=Math.round(v.height*dpr);

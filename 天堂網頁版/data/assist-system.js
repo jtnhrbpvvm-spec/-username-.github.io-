@@ -82,7 +82,9 @@ const AssistSystem=(()=>{
  function teleport(){const s=teleportScrolls()[0];if(!s||movementTime()-lastTp<2000)return false;lastTp=movementTime();const ok=TeleportScrolls.random(s.uid);if(ok){idleSince=movementTime();IslandCombat.resetAfterTeleport?.();}return ok;}
  function potionFor(kind){const kinds=POTIONS.find(p=>p[0]===kind)[2];if(kinds.some(k=>Number(window.activePotionBuffs?.[k])>Date.now()+1500))return null;
   const ok=e=>kinds.includes(NativePotions.durationState(e.key)?.key),pick=state.pick[kind];
-  return owned().find(e=>ok(e)&&(!pick||e.key===pick))||null;}
+  const items=owned();
+  const preferred=items.find(e=>ok(e)&&(!pick||e.key===pick));
+  return preferred||(kind==='wisdom'?items.find(ok):null)||null;}
  // 每種補給：身上算哪些道具、要買哪一個（商店有賣、職業能用的最便宜那個）
  const kindsOf=k=>POTIONS.find(p=>p[0]===k)?.[2];
  function matcher(k){
@@ -108,21 +110,21 @@ const AssistSystem=(()=>{
  }
  function directOffer(kind,key){
   if(!key)return product(kind);
-  if(kind!=='antidote'&&!matcher(kind)(key))return null;
-  return shopProducts.find(offer=>offer.key===key)||null;
+  const selected=kind==='antidote'||matcher(kind)(key)?shopProducts.find(offer=>offer.key===key):null;
+  return selected||(kind==='wisdom'?product(kind):null);
  }
  function supplyPrice(kind,key){
   const offer=directOffer(kind,key);
   if(!offer)return kind==='wisdom'&&!NativePotions.canUseWisdom()?'限法師與幻術師使用':'商店未販售';
   const {count,cost}=quote(offer,state.buy[kind].n);
-  return (key?'':catalog.get(offer.key).name+' · ')+'補貨 ×'+count+' · '+cost.toLocaleString()+' 天幣';
+  return (offer.key===key?'':catalog.get(offer.key).name+' · ')+'補貨 ×'+count+' · '+cost.toLocaleString()+' 天幣';
  }
  function autoBuy(now){
   for(const [k] of BUYS){
    const b=state.buy[k],direct=DIRECT_BUYS.has(k)?directSupply(k):null;
    if(!(direct?direct.enabled:b.on)||(retry.get('buy'+k)||0)>now)continue;
    if(k==='arrow'&&!bowEquipped())continue;
-   const match=direct?.key?key=>key===direct.key:matcher(k);
+   const match=direct?.key&&k!=='wisdom'?key=>key===direct.key:matcher(k);
    const remaining=OwnedInventory.items.reduce((sum,e)=>sum+(!e.slot&&match(e.key)?e.count:0),0);
    if(remaining>(k==='arrow'?ARROW_RESTOCK_AT:0))continue;
    const p=direct?directOffer(k,direct.key):product(k);
@@ -465,7 +467,8 @@ const AssistSystem=(()=>{
    sel.onchange=()=>{save({pick:{...state.pick,[kind]:sel.value||null}});render();};
    const enabled=switcher(state.potions[kind],on=>save({potions:{...state.potions,[kind]:on}}),label);
    if(kind==='wisdom'&&!NativePotions.canUseWisdom())sel.disabled=enabled.disabled=true;
-   return row(ico(shown,'🧪'),label,'效果沒了自動喝 · 身上 '+n+' 個 · '+supplyPrice(kind,pick),sel,enabled);});
+   const policy=kind==='wisdom'&&pick?'效果沒了先喝指定藥水，缺貨時改用其他慎重藥水':'效果沒了自動喝';
+   return row(ico(shown,'🧪'),label,policy+' · 身上 '+n+' 個 · '+supplyPrice(kind,pick),sel,enabled);});
   p.append(head('狀態藥水'),group(...rows),el('p','assist-note','啟用後，庫存用完會按標示價格扣天幣補貨。只會購買目前職業可用的藥水。'));
   const expItems=owned().filter(e=>window.ItemEffects?.parse(e)?.kind==='exp');
   const barrier=owned().filter(e=>{const q=window.ItemEffects?.parse(e);return q?.kind==='scroll'&&q.skill===31;});
