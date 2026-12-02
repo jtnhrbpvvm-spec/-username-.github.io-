@@ -206,6 +206,7 @@ const IslandCombat=(()=>{
           ? window.TdjSystems?.rollEnchantProc(mob,damage) : null;
         const magic=window.WeaponMagic?.onHit(mob,weapon,physicalDamage,profile)||0;
         IslandMonsters.damage(mob,damage+magic+(proc?.damage||0),{weaponStrike});
+        if(mob.hp<beforeHp)window.ClassBuffs?.rechargeOilShield(weapon?.item,beforeHp-mob.hp);
         if(weaponStrike&&mob.hp<beforeHp){mob.weaponStrike=weaponStrike;mob.weaponStrikeUntil=movementTime()+650;}
         if(proc&&mob.hp<beforeHp)window.TdjSystems.applyEnchantProc(proc);
         if(offhand)followUp={mob,...offhand,profile,at:movementTime()+180};

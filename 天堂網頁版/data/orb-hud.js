@@ -110,6 +110,10 @@
   main.game.orb-hud.orb-hud.orb-hud>.minimap-button canvas{width:100%!important;height:100%!important}
  main.game.orb-hud.orb-hud.orb-hud>.hud{height:auto!important}
  main.game.orb-hud.orb-hud.orb-hud>.hud .oh-def{display:flex;justify-content:space-between;gap:8px;margin-top:2px}
+ .game>.hud .bar.oh-shield{position:relative;display:block;height:14px!important;margin-top:4px!important;background:#101919e8;overflow:hidden}
+ .game>.hud .bar.oh-shield[hidden]{display:none!important}
+ .game>.hud .bar.oh-shield i{width:0;background:linear-gradient(#5cb4b0,#1d6867)!important;box-shadow:inset 0 1px #a1e6db80}
+ .game>.hud .bar.oh-shield span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:11px/1 sans-serif;text-shadow:0 1px 2px #000}
  main.game.orb-hud.orb-hud.orb-hud>.hud .oh-def small b{color:#ffe08a;font-weight:normal}
  `;document.head.append(css);
 
@@ -172,8 +176,21 @@
   const lock=document.querySelector('.bottom .actions>.reference-lock');if(lock){const want=top+80*s,def=g.height-(244+65)*s;if(def<want){lock.style.setProperty('top',want+'px','important');lock.style.setProperty('bottom','auto','important')}else{lock.style.removeProperty('top');lock.style.removeProperty('bottom')}}}
  // 左上頭像框加一行防禦／魔防
  const hudBox=game.querySelector(':scope>.hud'),defRow=el('div','row oh-def'),acT=el('b'),mrT=el('b');{const a=el('small','','防禦 '),m=el('small','','魔防 ');a.append(acT);m.append(mrT);defRow.append(a,m);hudBox?.append(defRow)}
+ const shieldBar=el('div','bar oh-shield'),shieldFill=el('i'),shieldText=el('span');
+ shieldBar.hidden=true;
+ shieldBar.append(shieldFill,shieldText);
+ hudBox?.querySelector('.bar.mana')?.after(shieldBar);
+ function refreshShield(){
+  const shield=window.ClassBuffs?.oilShieldStatus();
+  shieldBar.hidden=!shield?.max;
+  if(shieldBar.hidden)return;
+  const text='護盾 '+shield.current+'／'+shield.max;
+  if(shieldText.textContent===text)return;
+  shieldText.textContent=text;
+  shieldFill.style.width=shield.current*100/shield.max+'%';
+ }
  function refreshDef(){try{acT.textContent=String(typeof previewArmorClass==='function'?previewArmorClass():'—');mrT.textContent=String(window.NativeCombatRules?.defense?.()?.mr??0)}catch{}}
- function refresh(){if(window.gameFlowState!=='playing')return;if(!game.classList.contains('orb-hud'))return;refreshDef();if(!game.classList.contains('oh-phone')){setOrb(hpO,'hp',hp,maxHp);setOrb(mpO,'mp',mp,maxMp);}const e=expPct();exp.style.setProperty('--fill',e+'%');exp.title='經驗 '+e.toFixed(2)+'%';labelSlots();placeMenu()}
+ function refresh(){refreshShield();if(window.gameFlowState!=='playing')return;if(!game.classList.contains('orb-hud'))return;refreshDef();if(!game.classList.contains('oh-phone')){setOrb(hpO,'hp',hp,maxHp);setOrb(mpO,'mp',mp,maxMp);}const e=expPct();exp.style.setProperty('--fill',e+'%');exp.title='經驗 '+e.toFixed(2)+'%';labelSlots();placeMenu()}
  // 2026-11-19 使用者：電腦版隨身傳送要維持原位 → 快捷列放大（oh-compact）只用在觸控手機
  const touchPhone=()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600}catch{return false}};
  function layout(){const r=game.getBoundingClientRect(),on=r.width>=560&&r.width>r.height;game.classList.toggle('orb-hud',on);
@@ -184,5 +201,6 @@
  new ResizeObserver(layout).observe(game);addEventListener("resize",layout);
  const baseStats=stats;stats=function(...args){const out=baseStats.apply(this,args);refresh();return out};
  setInterval(refresh,1000);
+ setInterval(refreshShield,250);
  layout();
 })();

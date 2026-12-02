@@ -22,12 +22,12 @@ const OilParasolRules = (() => {
     makeWeapon(980026,'銀濤油傘',3500,[10,8],{profile:'回魔型',mpr:2,mp:8}),
     makeWeapon(980027,'蒼雲凝珠傘',4000,[12,10],{profile:'回魔型',mpr:3,mp:12}),
     makeWeapon(980028,'星潮引靈傘',4500,[14,12],{profile:'回魔型',mpr:4,mp:16}),
-    makeWeapon(980029,'滄龍聚潮傘',5000,[17,15],{profile:'回魔型',boss:true,mpr:5,mp:25}),
-    makeWeapon(980030,'青竹護傘',3000,[8,8],{profile:'護盾型',shield:4,hp:6}),
-    makeWeapon(980031,'琥珀銅骨傘',3500,[10,10],{profile:'護盾型',shield:7,hp:10}),
-    makeWeapon(980032,'翠甲六稜傘',4000,[12,12],{profile:'護盾型',shield:10,hp:15}),
-    makeWeapon(980033,'磐岩鎖甲傘',4500,[14,14],{profile:'護盾型',shield:14,hp:20}),
-    makeWeapon(980034,'玄武鎮岳傘',5000,[17,17],{profile:'護盾型',boss:true,shield:20,hp:32}),
+    makeWeapon(980029,'滄龍聚潮傘',5000,[17,15],{profile:'回魔型',boss:true,mpr:10,mp:25}),
+    makeWeapon(980030,'青竹護傘',3000,[8,8],{profile:'護盾型',shield:20,hp:6}),
+    makeWeapon(980031,'琥珀銅骨傘',3500,[10,10],{profile:'護盾型',shield:40,hp:10}),
+    makeWeapon(980032,'翠甲六稜傘',4000,[12,12],{profile:'護盾型',shield:60,hp:15}),
+    makeWeapon(980033,'磐岩鎖甲傘',4500,[14,14],{profile:'護盾型',shield:80,hp:20}),
+    makeWeapon(980034,'玄武鎮岳傘',5000,[17,17],{profile:'護盾型',boss:true,shield:100,hp:32}),
     makeWeapon(980035,'春杏油傘',3000,[10,8],{profile:'平均型',hit:1,mpr:1,shield:2}),
     makeWeapon(980036,'紫梅油傘',3500,[12,10],{profile:'平均型',hit:1,extraDamage:1,mpr:1,shield:4}),
     makeWeapon(980037,'靛月雙紋傘',4000,[14,13],{profile:'平均型',hit:2,extraDamage:1,mpr:2,shield:6}),
@@ -52,7 +52,7 @@ const OilParasolRules = (() => {
     ({id, name, icon:'assets/interface/skills/oil-parasol/'+id+'.png', circle:31, mp, fixedMp:true, hp:0, material:0, materialCount:0, reuse, duration, target, range, damage:[0,0,0], gfx:0});
   const skills = {
     [skillIds.slash]: {...skill(skillIds.slash, '傘鋒斬', 2, 3500, 0, 'attack', 1), description: '近身揮傘斬擊。持傘時敏捷提高命中與傷害。'},
-    [skillIds.shield]: {...skill(skillIds.shield, '張傘護身', 4, 12000, 8, 'none', 0), description: '需裝備傘類武器。8 秒內可吸收 10＋敏捷一半（捨去小數）＋武器護盾量的傷害。'},
+    [skillIds.shield]: {...skill(skillIds.shield, '張傘護身', 4, 12000, 8, 'none', 0), description: '需裝備傘類武器。8 秒內可吸收 等級＋精神（捨去小數）＋武器護盾值的傷害。'},
     [skillIds.lightfoot]: {...skill(skillIds.lightfoot, '輕足', 0, 0, 0, 'none', 0), description: '被動。持傘時近距離迴避 +2。'},
     [skillIds.counter]: {...skill(skillIds.counter, '回身傘擊', 3, 6000, 0, 'attack', 1), description: '近身單體斬擊。有護盾時，此擊傷害提高 25%。'},
     [skillIds.step]: {...skill(skillIds.step, '傘影步', 50, 18000, 300, 'none', 0), description: '300 秒內敏捷 +3、近距離迴避 +4。'},
@@ -60,7 +60,7 @@ const OilParasolRules = (() => {
     [skillIds.decoy]: {...skill(skillIds.decoy, '油傘影分身', 50, 120000, 10, 'none', 3), description: '召出一個分身，持續 10 秒，吸引周圍 3 格內最多 4 隻普通怪物的攻擊。'},
     [skillIds.riposte]: {...skill(skillIds.riposte, '收傘反鋒', 20, 12000, 0, 'none', 1), description: '掃擊周圍 1 格，最多 3 隻怪物。消耗最多 10 點剩餘護盾，每隻追加等量傷害。'},
     [skillIds.twinSweep]: {...skill(skillIds.twinSweep, '雙影旋傘', 18, 18000, 0, 'none', 1), description: '須有分身。本體與分身各掃擊周圍 1 格，最多 5 隻怪物，每隻只受一次傷害。'},
-    [skillIds.shieldMastery]: {...skill(skillIds.shieldMastery, '傘心不破', 0, 0, 0, 'none', 0), description: '被動。張傘護身的護盾量提高 25%，持續 10 秒。'}
+    [skillIds.shieldMastery]: {...skill(skillIds.shieldMastery, '傘心不破', 0, 0, 0, 'none', 0), description: '被動。張傘護身的護盾量提高 25%，持續 10 秒。護盾被打破後，持傘普攻命中可補回該次普攻實際傷害的三分之一（捨去小數，最高補至護盾上限），持續 10 秒，每 4 秒最多觸發一次。護盾自然到期不觸發。'}
   };
   const bookIds = {
     [skillIds.slash]:980040,[skillIds.shield]:980041,[skillIds.step]:980042,[skillIds.shieldMastery]:980043,
@@ -83,8 +83,8 @@ const OilParasolRules = (() => {
     books,bookItems,starterBookId:bookIds[skillIds.slash],
     isWeapon,
     baseDamage: (item,mob) => item.damage[mob?.spawn?.npc?.size==='large'?1:0],
-    shieldCapacity(dex,item,mastery=false){
-      const amount=isWeapon(item)?10+Math.floor((dex||0)/2)+(item.shield||0):0;
+    shieldCapacity(level,wis,item,mastery=false){
+      const amount=isWeapon(item)?level+Math.floor(wis||0)+(item.shield||0):0;
       return mastery?Math.floor(amount*1.25):amount;
     },
     // 基礎敏捷 17 保留 2 點傷害加成，之後每點敏捷加 1。

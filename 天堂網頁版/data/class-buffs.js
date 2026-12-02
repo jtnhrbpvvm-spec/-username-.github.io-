@@ -17,7 +17,7 @@
 const ClassBuffs=(()=>{
  const sk=id=>playerSkillData.skills[id];
  const oil=OilParasolRules.skillIds;
- let oilShield=null;
+ let oilShield=0,oilShieldMax=0,oilShieldBroken=false,oilShieldRechargeAt=0;
  const buffs=new Map(),cooldowns=new Map();let debuffs=new WeakMap();let owner=null,cubes=[],dots=[],barrierSet=false;
  const now=()=>movementTime();
  const knows=id=>window.PlayerSkills?.knows(id)??(OwnedInventory.owner===window.activeCharacterId&&OwnedInventory.skills.ids.includes(id));
@@ -85,11 +85,36 @@ const ClassBuffs=(()=>{
  function ac(){return sum('ac')+(knows(119)?-2:0);}
  function dodge(){return sum('dodge')+(job==='油傘女'&&OwnedInventory.equippedWeaponType==='parasol'&&knows(oil.lightfoot)?2:0);}
  const shieldLeft=()=>on(oil.shield)?oilShield:0;
- function absorbOilParasolDamage(damage){
+ const hasShieldMastery=()=>level()>=32&&knows(oil.shieldMastery);
+ function oilShieldStatus(){
+  if(window.gameFlowState!=='playing'||CharacterActions.dead||job!=='油傘女'||!knows(oil.shield))return null;
+  const current=shieldLeft();
+  if(current>0)return {current,max:oilShieldMax};
+  if(OwnedInventory.equippedWeaponType!=='parasol')return null;
+  const {level,attributes,weapon}=PlayerClassStats.read();
+  return {current:0,max:OilParasolRules.shieldCapacity(level,attributes.wis,weapon,hasShieldMastery())};
+ }
+ function rechargeOilShield(weapon,damage){
+  if(!oilShieldBroken||now()<oilShieldRechargeAt||!hasShieldMastery()||!OilParasolRules.isWeapon(weapon))return;
+  const shield=oilShieldStatus();
+  if(!shield?.max||shield.current)return;
+  const restored=Math.min(shield.max,Math.floor(damage/3));
+  if(!(restored>0))return;
+  const t=now();
+  oilShieldMax=shield.max;
+  oilShield=restored;
+  oilShieldBroken=false;
+  oilShieldRechargeAt=t+4000;
+  buffs.set(oil.shield,t+10000);
+ }
+ function absorbOilParasolDamage(damage,{incoming=true}={}){
   const absorbed=Math.min(damage,shieldLeft()||0);
   if(!absorbed)return damage;
   oilShield-=absorbed;
-  if(!oilShield)buffs.delete(oil.shield);
+  if(!oilShield){
+   buffs.delete(oil.shield);
+   oilShieldBroken=incoming;
+  }
   return damage-absorbed;
  }
  function mpr(){return sum('mpr');}
@@ -323,12 +348,13 @@ const ClassBuffs=(()=>{
   if(shadowCast)shadowCast();
   if(parasolMobs){
    const extra=id===oil.riposte?Math.min(10,shieldLeft()||0):0;
-   if(extra)absorbOilParasolDamage(extra);
+   if(extra)absorbOilParasolDamage(extra,{incoming:false});
    for(const target of parasolMobs)parasolHit(parasolProfile,target,area.scale,t,extra);
   }
   if(id===oil.shield){
-   const mastery=level()>=32&&knows(oil.shieldMastery);
-   oilShield=OilParasolRules.shieldCapacity(parasolProfile.attributes.dex,parasolProfile.weapon,mastery);
+   const mastery=hasShieldMastery();
+   oilShield=oilShieldMax=OilParasolRules.shieldCapacity(parasolProfile.level,parasolProfile.attributes.wis,parasolProfile.weapon,mastery);
+   oilShieldBroken=false;
    if(mastery)buffs.set(id,t+10000);
    toast(skill.name+'可吸收 '+oilShield+' 點傷害。');
   }
@@ -400,7 +426,7 @@ const ClassBuffs=(()=>{
  style.textContent+='.game.spell-daylight::after{content:"";position:absolute;left:50%;top:45%;width:min(60vw,600px);height:min(60vw,600px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,#ffec9e18,transparent 68%);backdrop-filter:brightness(1.15);mask-image:radial-gradient(ellipse,#000,transparent 70%);pointer-events:none;z-index:2}';
  document.head.append(style);document.querySelector('.game')?.append(bar);
  let vitalsKey='';
- function reset(){document.querySelector('.game')?.classList.remove('spell-daylight');const hadVitals=on(226)||on(79);buffs.clear();cooldowns.clear();oilShield=null;cubes=[];dots=[];invisible=false;focused=null;debuffs=new WeakMap();
+ function reset(){document.querySelector('.game')?.classList.remove('spell-daylight');const hadVitals=on(226)||on(79);buffs.clear();cooldowns.clear();oilShield=oilShieldMax=oilShieldRechargeAt=0;oilShieldBroken=false;cubes=[];dots=[];invisible=false;focused=null;debuffs=new WeakMap();
   if(barrierSet&&window.playerItemState){playerItemState.absoluteBarrier=false;}barrierSet=false;if(hadVitals)vitals();}
  function detailDescription(id){
   const e=SELF[id]||{},values=[];
@@ -439,5 +465,5 @@ const ClassBuffs=(()=>{
   window.NativePotions?.layout?.();
  }
  setInterval(tick,250);
- return {supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,absorbOilParasolDamage,ac,dodge,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ return {supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,rechargeOilShield,absorbOilParasolDamage,ac,dodge,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;
