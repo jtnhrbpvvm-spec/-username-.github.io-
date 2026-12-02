@@ -310,6 +310,7 @@ const IslandMonsters = (() => {
     pen.clearRect(0,0,view.width,view.height);
     pen.imageSmoothingEnabled=false;
     const scale=characterRenderScale();
+    drawIllusionCubes(view,now,scale);
     const visible=[];
     for(const mob of drawCandidates(view)){
       if((mob.spawn.mapId||0)!==(window.activeMapId||0))continue;
@@ -433,6 +434,24 @@ const IslandMonsters = (() => {
     }
     // 傷害數字：怪物用這一幀畫的頭頂位置；玩家用目前位置往上約一個身高
     window.DamageNumbers?.draw(pen,now,(target,t)=>{if(target==='player'){const p=visualWorldPosition(t),[x,y]=project(p.x,p.y);return [x*view.zoom+view.ox,y*view.zoom+view.oy-62*scale];}const h=target?.screenHead;return h&&t-h[2]<200?h:null;});
+  }
+  const illusionCubeColors={205:[255,119,60],210:[236,192,91],215:[155,146,255],220:[104,232,175]};
+  function drawIllusionCubes(view,now,scale){
+    for(const field of window.ClassBuffs?.visibleIllusionCubes(now)||[]){
+      const [px,py]=project(field.x,field.y),[a]=project(field.x+field.r,field.y+field.r);
+      const [,b]=project(field.x-field.r,field.y+field.r);
+      const color=illusionCubeColors[field.id].join(','),rx=(a-px)*view.zoom,ry=(b-py)*view.zoom;
+      const pulse=Math.max(0,1-Math.max(0,now-field.next+4000)/700);
+      pen.save();pen.translate(px*view.zoom+view.ox,py*view.zoom+view.oy);
+      pen.beginPath();pen.moveTo(0,-ry);pen.lineTo(rx,0);pen.lineTo(0,ry);pen.lineTo(-rx,0);pen.closePath();
+      pen.fillStyle='rgba('+color+','+(.08+.08*pulse)+')';pen.fill();
+      pen.strokeStyle='rgba('+color+','+(.65+.25*pulse)+')';pen.lineWidth=1.5;pen.stroke();
+      pen.scale(scale,scale);pen.translate(0,-14);
+      pen.beginPath();pen.moveTo(0,-13);pen.lineTo(12,-7);pen.lineTo(12,5);pen.lineTo(0,11);pen.lineTo(-12,5);pen.lineTo(-12,-7);pen.closePath();
+      pen.fillStyle='rgba('+color+',.55)';pen.fill();pen.stroke();
+      pen.beginPath();pen.moveTo(-12,-7);pen.lineTo(0,-1);pen.lineTo(12,-7);pen.moveTo(0,-1);pen.lineTo(0,11);pen.stroke();
+      pen.restore();
+    }
   }
   const weaponMagicColors={1:'#ffe38d',2:'#ff855b',4:'#a2e4ff',8:'#a8ffbd'};
   function playParasol(kind,x,y,now,{follow,toward}={}){

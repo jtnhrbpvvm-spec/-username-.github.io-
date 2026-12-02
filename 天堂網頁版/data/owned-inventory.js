@@ -140,7 +140,18 @@ window.OwnedInventory=(()=>{
   if(skill.arrows){let left=skill.arrows;for(const row of [...next])if(definition(row).type==='arrow'){const n=Math.min(left,row.count);if(!deduct(next,row.uid,n))return false;left-=n;if(!left)break;}if(left)return false;}
   const mpCost=window.PlayerAbilityRules?.manaCost(skill)??skill.mp;
   if(mp<mpCost||hp<=skill.hp)return false;
-  if(skill.materialCount&&!deduct(next,next.find(e=>e.key==='etcitem:'+skill.material)?.uid,skill.materialCount))return false;
+  if(skill.materialCount){
+   const key='etcitem:'+skill.material;
+   let remaining=skill.materialCount;
+   for(const row of [...next]){
+    if(row.key!==key||row.slot)continue;
+    const amount=Math.min(row.count,remaining);
+    if(!deduct(next,row.uid,amount))return false;
+    remaining-=amount;
+    if(!remaining)break;
+   }
+   if(remaining)return false;
+  }
   return transact(next,{hp:nextHp??hp-skill.hp,mp:mp-mpCost});
  }
  // unid：怪物掉落的祝福／詛咒物品先未鑑定（blessed-item-names.js 給 baseName；item-identify.js 鑑定）

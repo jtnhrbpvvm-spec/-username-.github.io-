@@ -48,6 +48,7 @@ const ClassBuffs=(()=>{
  };
  const AREA_TARGET={76:{slow:1},161:{silence:1}};
  const ATTACK={108:1,187:1,207:1,229:1,[oil.slash]:1,[oil.counter]:1};
+ const illusionCubes=new Set([205,210,215,220]);
  const AREA={205:1,210:1,215:1,220:1,225:1};
  const PASSIVE={233:1,234:1,235:1,236:1,237:1,238:1,239:1,[oil.lightfoot]:1,[oil.shieldMastery]:1};
  const oilArea={[oil.sweep]:{limit:3,scale:.7},[oil.riposte]:{limit:3,scale:.7},[oil.twinSweep]:{limit:5,scale:.85}};
@@ -298,9 +299,11 @@ const ClassBuffs=(()=>{
   return true;
  }
  function cast(id,options={}){
-  const skill=sk(id);if(!skill||!options.scroll&&!knows(id))return false;
+  const skill=sk(id),cube=illusionCubes.has(id);
+  if(!skill)return false;
+  if(!options.scroll&&!knows(id)){if(cube&&!options.automatic)toast('尚未學會「'+skill.name+'」。');return false;}
   const parasolProfile=Object.hasOwn(OilParasolRules.skills,id)?PlayerClassStats.read():null;
-  const reject=message=>{if(options.automatic)return false;if(parasolProfile)toast(message);return say(message);};
+  const reject=message=>{if(options.automatic)return false;if(parasolProfile||cube)toast(message);return say(message);};
   if(parasolProfile&&PASSIVE[id])return reject('「'+skill.name+'」是被動技能，學會後自動生效。');
   if(parasolProfile&&(job!=='油傘女'||!knows(id)||!OilParasolRules.isWeapon(parasolProfile.weapon)))return reject('油傘女技能需要裝備傘類武器。');
   if(owner!==window.activeCharacterId){reset();owner=window.activeCharacterId;}
@@ -310,10 +313,11 @@ const ClassBuffs=(()=>{
   if(UTIL[id]){if(CharacterActions.dead||window.gameFlowState!=='playing'||CharacterActions.skillBlocked()||!TransformCards.canCast||now()<(cooldowns.get(id)||0))return false;return utility(id,skill,options);}
   const pay=options.pay;
   invisible=false;
-  if(CharacterActions.dead||window.gameFlowState!=='playing'||!TransformCards.canCast)return false;
-  if(CharacterActions.skillBlocked())return parasolProfile?reject('請等目前的動作結束再施放。'):false;
+  if(CharacterActions.dead||window.gameFlowState!=='playing')return false;
+  if(!TransformCards.canCast)return cube?reject('目前變身無法施法。'):false;
+  if(CharacterActions.skillBlocked())return parasolProfile||cube?reject('請等目前的動作結束再施放。'):false;
   const remaining=(cooldowns.get(id)||0)-now();
-  if(remaining>0)return parasolProfile?reject(skill.name+'冷卻中，剩 '+Math.ceil(remaining/1000)+' 秒。'):false;
+  if(remaining>0)return parasolProfile||cube?reject(skill.name+'冷卻中，剩 '+Math.ceil(remaining/1000)+' 秒。'):false;
   // 2026-11-20 手動施放可對他人放的增益（DB target＝buff 且有持續時間）：有輔助目標就放在對方身上
   if(options.support&&SELF[id]&&!PASSIVE[id]&&skill.target==='buff'&&(skill.duration||0)>0){const ally=supportTarget(skill);if(ally===false)return false;if(ally)return castAlly(id,skill,ally,pay);}
   if(id===132&&!['bow','singlebow'].includes(OwnedInventory.equippedWeaponType))return say('三重矢需要裝備弓。');
@@ -334,6 +338,12 @@ const ClassBuffs=(()=>{
    if(!parasolMobs.length)return reject('範圍內沒有怪物。');
   }
   if(parasolProfile&&!pay&&mp<skill.mp)return reject(skill.name+'需要 '+skill.mp+' MP，目前 '+mp+' MP。');
+  if(cube&&!pay){
+   const mana=window.PlayerAbilityRules?.manaCost(skill)??skill.mp;
+   if(mp<mana)return reject(skill.name+'需要 '+mana+' MP，目前 '+mp+' MP。');
+   const stones=OwnedInventory.items.filter(item=>!item.slot&&item.key==='etcitem:'+skill.material).reduce((sum,item)=>sum+item.count,0);
+   if(stones<skill.materialCount)return reject(skill.name+'需要屬性石 ×'+skill.materialCount+'，目前有 '+stones+' 個。');
+  }
   if(!(pay?pay():OwnedInventory.castCost(id===132?{...skill,arrows:3}:skill)))return reject('魔力、體力、箭矢或材料不足。');
   if(!CharacterActions.play('skill'))return false;
   const t=now(),dur=(skill.duration||0)*1000;cooldowns.set(id,t+(skill.reuse||0));
@@ -381,9 +391,9 @@ const ClassBuffs=(()=>{
   if(id===229&&Math.random()<.9)dots.push({mob,until:t+dur,next:t+1000,every:1000,dmg:Math.trunc(level()/2)+6});
   // 2026-11-17 戰士裝雙斧（右手 weapon2）時連副手斧一起丟：另外 90% 機率再上一層持續傷害，數值一半
   if(id===229&&OwnedInventory.items.some(e=>e.slot==='weapon2')&&Math.random()<.9){dots.push({mob,until:t+dur,next:t+1000,every:1000,dmg:Math.max(1,Math.trunc((Math.trunc(level()/2)+6)/2))});IslandMonsters.playEffect(skill.gfx,mob.x,mob.y,t+150);}
-  if([63,205,210,215,220].includes(id)){cubes=cubes.filter(c=>c.id!==id);cubes.push({id,mapId:window.activeMapId||0,x:worldX,y:worldY,until:t+dur,next:t+4000,dmg:skill.damage[0]||10,r:skill.area||3});}
+  if(id===63||cube){cubes=cubes.filter(c=>c.id!==id);cubes.push({id,mapId:window.activeMapId||0,x:worldX,y:worldY,until:t+dur,next:t+4000,dmg:skill.damage[0]||10,r:skill.area||3});}
   if(id===225)for(const m of IslandMonsters.around(worldX,worldY,skill.area||3))if(IslandCombat.clearShot(worldX,worldY,m.x,m.y)){IslandMonsters.damage(m,50);window.IslandNpcAi?.provoke?.(m,[]);}
-  if(AREA[id]&&id!==205)for(const m of IslandMonsters.around(worldX,worldY,skill.area||3))IslandMonsters.playEffect(skill.gfx,m.x,m.y,t);
+  if(AREA[id]&&!cube)for(const m of IslandMonsters.around(worldX,worldY,skill.area||3))IslandMonsters.playEffect(skill.gfx,m.x,m.y,t);
   return true;
  }
 
@@ -478,5 +488,9 @@ const ClassBuffs=(()=>{
   window.NativePotions?.layout?.();
  }
  setInterval(tick,250);
- return {supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ function visibleIllusionCubes(t){
+  if(owner!==window.activeCharacterId||CharacterActions.dead)return [];
+  return cubes.filter(c=>illusionCubes.has(c.id)&&c.mapId===(window.activeMapId||0)&&t<c.until);
+ }
+ return {visibleIllusionCubes,supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;
