@@ -29,7 +29,7 @@ const PlayerClassStats = (() => {
     gearHp+=(window.ClassBuffs?.hpr?.()||0);
     const hpMin = 1 + gearHp, hpMax = hpDie + gearHp;
     const oilParasol=job==='油傘女'&&OilParasolRules.isWeapon(weapon);
-    return {attributes, level, weapon, sp:items.filter(e=>e.slot).reduce((n,e)=>n+(e.item.sourceRules?.add_sp||0),0)+(equipmentSets.sp||0)+(window.NativePotions?.spBonus||0)+(window.ClassBuffs?.sp()||0)+(soul.sp||0), hpDie, gearHp, mpAmount, equipmentSets,
+    return {attributes, level, weapon, sp:items.filter(e=>e.slot).reduce((n,e)=>n+(e.item.sourceRules?.add_sp||0),0)+(equipmentSets.sp||0)+(window.NativePotions?.spBonus||0)+(window.ClassBuffs?.sp()||0)+(soul.sp||0)+(window.activeTransformCard?.spBonus||0), hpDie, gearHp, mpAmount, equipmentSets,
       meleeBonus: (oilParasol?OilParasolRules.meleeDexBonus(attributes.dex):(window.PlayerAbilityRules?.strengthDamage(attributes.str)||0))+(job === '騎士' ? Math.trunc(level / 10) : 0)+(window.DBGameRules?.damageBonus(false)||0),
       meleeHitBonus: PlayerRangedRules.meleeHitBonus(oilParasol?attributes.dex:attributes.str,items,equipmentSets)+(soul.meleeHit||0),
       rangedHitBonus: PlayerRangedRules.hitBonus(attributes.dex,items,equipmentSets)+(soul.rangedHit||0),

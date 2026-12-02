@@ -30,7 +30,15 @@
  }
  function grade(score){return 1+LIMITS.filter(limit=>score>=limit).length;}
  function evaluate(card){const power=score(card),fixed=Object.hasOwn(FIXED,card.n);return {score:power,grade:fixed?FIXED[card.n]:grade(power),fixed};}
- function apply(book){for(const card of book){const result=evaluate(card);card.g=result.grade;card.powerScore=result.score;card.fixedRarity=result.fixed;}return book;}
+ function apply(book){
+  for(const card of book){
+   const result=evaluate(card);
+   card.g=result.grade;card.powerScore=result.score;card.fixedRarity=result.fixed;
+   card.spBonus=Math.max(0,...[...(card.fx||[]),...(card.pb?.fx||[])].map(effect=>
+    Number(String(effect).trim().match(/^(?:魔攻|魔法攻擊|魔法增幅力|SP)\s*\+\s*(\d+)$/i)?.[1])||0));
+  }
+  return book;
+ }
  const ATTACK_CAPS={2:30,3:38,4:48,5:58,6:68};
  const ATTACK_SPEED=/^攻擊速度\s*\+\s*(\d+(?:\.\d+)?)\s*%$/;
  function applyAttackSpeeds(book){
