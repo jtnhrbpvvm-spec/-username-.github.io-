@@ -102,9 +102,25 @@ const DBGameRules = (() => {
     return regionalParasols(map,spawn.point?.[0],spawn.point?.[1])
       .map(id=>({id,min:1,max:1,chance:1000,fixedRate:true}));
   }
+  function towerBossDropNames(map){
+    const inTower=oldTower(map)?oldTower:newTower(map)?newTower:null;
+    if(!inTower)return [];
+    const floorsByItem=new Map();
+    for(const spawn of islandMonsterSpawns){
+      if(!inTower(spawn.mapId)||!towerParasolDrops.has(spawn.npcId))continue;
+      const boss=spawn.boss||/BOSS/i.test(spawn.npc?.name||'');
+      if(!boss)continue;
+      for(const {id} of parasolDrops(spawn.mapId,spawn,spawn.npc,boss)){
+        const floor=inTower===newTower?spawn.mapId-3300:spawn.mapId<=110?1:spawn.mapId/10-10;
+        if(!floorsByItem.has(id))floorsByItem.set(id,new Set());
+        floorsByItem.get(id).add(floor);
+      }
+    }
+    return [...floorsByItem].map(([id,floors])=>byId.get(id).name+'（'+[...floors].sort((a,b)=>a-b).join('、')+' 樓首領）');
+  }
   const supplementalDropNames=(map,x,y)=>[
     ...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y)
-  ].map(id=>byId.get(id).name);
+  ].map(id=>byId.get(id).name).concat(towerBossDropNames(map));
   const bossWeaponOwners=new Map([[58,[55182]],[59,[45618]],[121,[46141]]]);
   const isBossWeaponDrop=id=>bossWeaponOwners.has(id);
   const matchingWeaponBoss=(id,spawn)=>bossWeaponOwners.get(id)?.includes(spawn?.npcId)&&!spawn.resident&&!spawn.ally&&!spawn.bot;
