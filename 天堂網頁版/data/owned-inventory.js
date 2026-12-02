@@ -389,11 +389,23 @@ window.OwnedInventory=(()=>{
   }
   return merged;
  }
- function sortedItems(rows){
-  const rank={weapon:0,armor:1,etcitem:2},collator=new Intl.Collator('zh-Hant',{numeric:true});
-  return mergeStoredStacks(clone(rows)).sort((a,b)=>(rank[definition(a).kind]??3)-(rank[definition(b).kind]??3)||collator.compare(presented(a).name,presented(b).name)||collator.compare(a.uid,b.uid));
+ const bagTypes=['potion','scroll','food','arrow','sting','spellbook','weapon','armor','treasure_box','material','gem','questitem','wand','light','totem','petitem','firecracker','event'];
+ const bagRank=new Map(bagTypes.map((type,index)=>[type,index]));
+ function bagType(entry){
+  const item=definition(entry);
+  return item.kind==='etcitem'?(entry.key===money?'currency':item.type):item.kind;
  }
- function sortInventory(){return transact(sortedItems(entries));}
+ function sortedItems(rows,byType=false){
+  const rank={weapon:0,armor:1,etcitem:2},collator=new Intl.Collator('zh-Hant',{numeric:true});
+  function compareType(a,b){
+   const first=bagType(a),second=bagType(b);
+   return (bagRank.get(first)??(first==='other'?bagTypes.length+1:bagTypes.length))
+    -(bagRank.get(second)??(second==='other'?bagTypes.length+1:bagTypes.length))||collator.compare(first||'',second||'');
+  }
+  return mergeStoredStacks(clone(rows)).sort((a,b)=>(byType?compareType(a,b):(rank[definition(a).kind]??3)-(rank[definition(b).kind]??3))
+    ||collator.compare(presented(a).name,presented(b).name)||collator.compare(a.uid,b.uid));
+ }
+ function sortInventory(){return transact(sortedItems(entries,true));}
  function usePotion(){const e=entries.find(i=>i.key==='etcitem:40010')||entries.find(i=>window.NativePotions?.isHealing(i.key)||rules.handlers[config(i).handler]?.kind==='hpGaussian');if(!e){toast('背包中沒有回復藥水。');return false}return use(e.uid)}
  document.querySelector('#heal').onclick=usePotion;potions=0;
  return {displayName,splitLegacyEquipment,collect,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,warehouseCapacity,trade,buyBatch,receive,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};

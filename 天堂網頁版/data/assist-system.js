@@ -113,7 +113,7 @@ const AssistSystem=(()=>{
  }
  function supplyPrice(kind,key){
   const offer=directOffer(kind,key);
-  if(!offer)return kind==='wisdom'&&job!=='法師'?'限法師使用':'商店未販售';
+  if(!offer)return kind==='wisdom'&&!NativePotions.canUseWisdom()?'限法師與幻術師使用':'商店未販售';
   const {count,cost}=quote(offer,state.buy[kind].n);
   return (key?'':catalog.get(offer.key).name+' · ')+'補貨 ×'+count+' · '+cost.toLocaleString()+' 天幣';
  }
@@ -464,7 +464,7 @@ const AssistSystem=(()=>{
    if(pick&&!keys.includes(pick))sel.append(new Option(catalog.get(pick).name+' ×0',pick,false,true));
    sel.onchange=()=>{save({pick:{...state.pick,[kind]:sel.value||null}});render();};
    const enabled=switcher(state.potions[kind],on=>save({potions:{...state.potions,[kind]:on}}),label);
-   if(kind==='wisdom'&&job!=='法師')sel.disabled=enabled.disabled=true;
+   if(kind==='wisdom'&&!NativePotions.canUseWisdom())sel.disabled=enabled.disabled=true;
    return row(ico(shown,'🧪'),label,'效果沒了自動喝 · 身上 '+n+' 個 · '+supplyPrice(kind,pick),sel,enabled);});
   p.append(head('狀態藥水'),group(...rows),el('p','assist-note','啟用後，庫存用完會按標示價格扣天幣補貨。只會購買目前職業可用的藥水。'));
   const expItems=owned().filter(e=>window.ItemEffects?.parse(e)?.kind==='exp');

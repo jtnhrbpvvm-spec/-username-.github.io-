@@ -114,15 +114,18 @@ const NativePotions=(()=>{
     return oilParasolPotions.has(Number(key.split(':')[1]))||(!handler.startsWith('brave.StatusElfBrave')&&(!handler.startsWith('brave.')||Number(parameters[2])===255));
   }
   for(const item of INTERFACE_CATALOG.items){
-    if(item.kind!=='etcitem'||item.allowed.includes('油傘女'))continue;
+    if(item.kind!=='etcitem')continue;
     const key='etcitem:'+item.id,config=parse(key);
-    if(config&&oilCanUse(key,config.handler,config.parameters))item.allowed.push('油傘女');
+    if(!config)continue;
+    if(!item.allowed.includes('油傘女')&&oilCanUse(key,config.handler,config.parameters))item.allowed.push('油傘女');
+    if(config.handler.startsWith('brave.StatusWisdomPotion')&&!item.allowed.includes('幻術師'))item.allowed.push('幻術師');
   }
+  const canUseWisdom=()=>['法師','幻術師'].includes(job);
   function canUseForClass(key,handler,parameters){
     if(job==='油傘女')return oilCanUse(key,handler,parameters);
     if(handler.startsWith('brave.StatusElfBrave'))return job==='妖精';
     if(!handler.startsWith('brave.'))return true;
-    if(handler.startsWith('brave.StatusWisdomPotion')&&job==='幻術師')return true;
+    if(handler.startsWith('brave.StatusWisdomPotion')&&canUseWisdom())return true;
     const allowed=Number(parameters[2]);
     return Number.isInteger(allowed)&&!!(allowed&flags[job]);
   }
@@ -287,6 +290,6 @@ const NativePotions=(()=>{
     return factor;
   }
   setInterval(sync,500);
-  return {clearOnDeath,cancelHaste,use,isHealing,sync,layout:positionBuffs,durationState,recoveryBonus,actionMultiplier,get spBonus(){return active('wisdom')?2:0;}};
+  return {canUseWisdom,clearOnDeath,cancelHaste,use,isHealing,sync,layout:positionBuffs,durationState,recoveryBonus,actionMultiplier,get spBonus(){return active('wisdom')?2:0;}};
 })();
 window.NativePotions=NativePotions;
