@@ -46,6 +46,16 @@ window.PlayerAbilityRules=(()=>{
   const level=Number(target.level)||1,mr=Math.max(0,Number(target.mr)||0);
   return clamp(85+(profile.level-level)+magicAccuracy(profile)-mr/2,5,95);
  }
+ function kiringkuDamage(profile,mob,fixedBonus,rng=Math.random){
+  const dieMax=Math.max(1,Number(profile.weapon.damage?.[mob.spawn.npc.size==='large'?1:0])||1);
+  const d5=()=>1+Math.floor(rng()*5);
+  const roll=[270,271].includes(profile.weapon.id)?dieMax-10+d5()+d5():1+Math.floor(rng()*dieMax);
+  const initialInt=window.initialPlayerAttributes?.int??window.playerAttributes?.int??12;
+  const initialDamage=initialInt>=17?2:initialInt>=16?1:0;
+  const scale=Math.max(0,1+.09375*((profile.attributes.int||0)-12+(profile.sp||0)));
+  const target=window.ClassBuffs?.targetNpc?.(mob)||mob.spawn.npc;
+  return Math.max(0,Math.floor((Math.floor(roll*scale)+initialDamage+fixedBonus)*mrFactor(Number(target.mr)||0)));
+ }
  function magicAmount(skill,mob,{healing=false,raw,rng=Math.random,profile=PlayerClassStats.read()}={}){
   if(!healing&&mob?.spawn?.npc&&rng()*100>=magicDamageChance(profile,mob))return {amount:0,critical:false,power:0,hit:false};
   let amount=raw;if(amount===undefined){amount=skill.damage?.[0]||0;for(let i=0;i<(skill.damage?.[2]||0);i++)amount+=1+Math.floor(rng()*Math.max(1,skill.damage[1]));}
@@ -57,5 +67,5 @@ window.PlayerAbilityRules=(()=>{
   }
   return {amount:Math.max(0,amount),critical,power,hit:true};
  }
- return {strengthDamage,intelligencePower,manaReduction,originalManaReduction,magicCritical,resistances,statusResistances,element,elementalFactor,mrFactor,manaCost,helmetSkills,magicAmount,magicHitBonus,magicAccuracy,magicDamageChance,statusChance,statusHits};
+ return {strengthDamage,intelligencePower,manaReduction,originalManaReduction,magicCritical,resistances,statusResistances,element,elementalFactor,mrFactor,manaCost,helmetSkills,kiringkuDamage,magicAmount,magicHitBonus,magicAccuracy,magicDamageChance,statusChance,statusHits};
 })();

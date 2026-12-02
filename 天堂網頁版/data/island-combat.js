@@ -144,11 +144,15 @@ const IslandCombat=(()=>{
     if(bow&&!OwnedInventory.consumeArrow()){stop();return false;}
     const profile=PlayerClassStats.read();
     const weaponMax=Math.max(1,OilParasolRules.isWeapon(profile.weapon)?OilParasolRules.baseDamage(profile.weapon,mob):(profile.weapon?.damage[0]||2));
-    const landed=bow?PlayerRangedRules.hits(profile,mob):PlayerRangedRules.meleeHits(profile,mob);
+    const kiringku=profile.weapon?.type==='kiringku';
+    const landed=kiringku?Math.random()*100<PlayerAbilityRules.magicDamageChance(profile,mob):
+      bow?PlayerRangedRules.hits(profile,mob):PlayerRangedRules.meleeHits(profile,mob);
     const equippedWeapon=OwnedInventory.items.find(e=>e.slot==='weapon');
     const elementalDamage=landed?window.ItemEffects?.elementalHit(equippedWeapon,mob)||0:0;
-    const physical=landed?normalPhysicalDamage(profile,mob,bow,weaponMax,equippedWeapon):null;
-    const damage=physical?physical.amount+DBGameRules.weaponProc(mob)+(window.ClassBuffs?.onHit(mob,bow)||0)+(window.DollEffects?.onHit(mob)||0)+elementalDamage:0;
+    const strike=landed?(kiringku
+      ? {amount:PlayerAbilityRules.kiringkuDamage(profile,mob,DBGameRules.damageBonus(false))}
+      : normalPhysicalDamage(profile,mob,bow,weaponMax,equippedWeapon)):null;
+    const damage=strike?strike.amount+DBGameRules.weaponProc(mob)+(window.ClassBuffs?.onHit(mob,bow)||0)+(window.DollEffects?.onHit(mob)||0)+elementalDamage:0;
     // 2026-11-17 戰士副手斧（右手 weapon2）：近戰命中時 20% 機率追擊（學會迅猛雙斧 235 → 35%），
     //  只有觸發時才用副手斧攻擊，傷害＝副手斧照普攻公式算的一半；粉碎／狂暴在追擊上也能觸發。
     let offhand=null;const off=landed&&!bow&&typeof job!=='undefined'&&job==='戰士'&&window.OwnedInventory?.items?.find(e=>e.slot==='weapon2');
@@ -157,7 +161,7 @@ const IslandCombat=(()=>{
       const physical=Math.max(1,Math.floor((1+Math.floor(Math.random()*offMax)+profile.meleeBonus+(window.ClassBuffs?.onHit(mob,false)||0))/2));
       offhand={weapon:off,physical,damage:physical+(window.ItemEffects?.elementalHit(off,mob)||0)};
     }
-    pending={mob,damage,landed,offhand,weapon:equippedWeapon,profile,physicalDamage:physical?.amount,weaponStrike:physical?.weaponStrike,at:movementTime()+characterActionState.duration*.4};
+    pending={mob,damage,landed,offhand,weapon:equippedWeapon,profile,physicalDamage:strike?.amount,weaponStrike:strike?.weaponStrike,at:movementTime()+characterActionState.duration*.4};
     return true;
   }
   function handleHuntReturn(point){
