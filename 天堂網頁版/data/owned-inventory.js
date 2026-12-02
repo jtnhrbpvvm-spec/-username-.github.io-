@@ -315,6 +315,7 @@ window.OwnedInventory=(()=>{
   const foodUse=window.Satiety?.use(uid);if(foodUse!==undefined&&foodUse!==null)return foodUse; // 食物（data/satiety.js）
   const potionUse=window.NativePotions?.use(uid);if(potionUse!==undefined&&potionUse!==null)return potionUse;
   const effectUse=window.ItemEffects?.use(uid);if(effectUse!==undefined&&effectUse!==null)return effectUse; // 經驗藥水、魔法卷軸（data/item-effects.js）
+  const hatchUse=window.Summons?.hatch(uid,e.key);if(hatchUse!==undefined&&hatchUse!==null)return hatchUse;
   const nativeUse=window.DBGameRules?.useItem(uid);if(nativeUse!==undefined&&nativeUse!==null)return nativeUse;
   const item=definition(e),r=config(e);if(item.kind!=='etcitem')return equip(uid);if(level()<r.minLevel||r.maxLevel&&level()>r.maxLevel){toast('等級不符合道具限制。');return false}
   const handler=rules.handlers[r.handler];if(!handler){toast('此道具需要目標或尚未接入的功能，物品未消耗。');return false}if(window.playerItemState?.decayPotion){toast('喉嚨灼熱，無法喝東西。');return false}

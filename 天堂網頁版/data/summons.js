@@ -11,6 +11,8 @@ const Summons=(()=>{
  const SUMMON_IDS=[81210,81213,81216,81219,81222,81225,81228];
  const ELEMENTAL={地:[45306,81053],火:[45303,81050],水:[45304,81051],風:[45305,81052]};
  const LIFE=3600*1000;
+ const hatchlings={'etcitem:42531':97023,'etcitem:42513':97022};
+ const HATCHLING_COST=6;
  // 召喚控制戒指 (armor 20284／120284): SUMMON_MONSTER.start(pc, choice) — 31 choices, minimum level and cost per summon;
  // count = (CHA + 6 − used) ÷ cost; the last three (81238–81240) only when no other summon is out.
  const RING_IDS=Array.from({length:31},(_,i)=>81210+i);
@@ -51,7 +53,7 @@ const Summons=(()=>{
    const t=tile(tx,ty);if(t&&!(t&128)&&!IslandMonsters.occupied(tx,ty)&&!allies.some(a=>a.mob.x===tx&&a.mob.y===ty)&&!(tx===worldX&&ty===worldY))return [tx,ty];}
   return [x,y];
  }
- function create(npcId,x,y,cost,kind,hp,shadow){
+ function create(npcId,x,y,cost,kind,hp,shadow,{quiet=false}={}){
   const npc=shadow?.npc||summonTemplate(npcId);if(!npc||!islandMonsterFrames[npc.gfx])return null;
   const [sx,sy]=shadow?[x,y]:spot(x,y);
   const spawn={mapId:window.activeMapId||0,spawnId:-npcId,zone:'召喚',count:1,npcId,group:0,point:[sx,sy],random:[0,0],bounds:[0,0,0,0],heading:0,respawn:[0,0],movement:0,npc,ally:true};
@@ -60,10 +62,30 @@ const Summons=(()=>{
   mob.lastRegen=now();IslandNpcAi.reset(mob);mob.ready=0;
   IslandMonsters.addAlly(mob);
   const a={mob,cost,kind,until:kind==='tame'||kind==='zombie'?Infinity:now()+(shadow?.duration??LIFE)};allies.push(a);
-  IslandMonsters.playEffect(169,sx,sy,now());
+  if(!quiet)IslandMonsters.playEffect(169,sx,sy,now());
   return a;
  }
  function release(filter=()=>true){for(const a of allies.filter(filter)){IslandMonsters.removeAlly(a.mob);IslandMonsters.playEffect(169,a.mob.x,a.mob.y,now());}allies=allies.filter(a=>!filter(a));}
+ function hatch(uid,key){
+  const npcId=hatchlings[key];
+  if(!npcId)return null;
+  if(window.gameFlowState!=='playing'||CharacterActions.dead||OwnedInventory.owner!==window.activeCharacterId)return false;
+  tick();
+  const next=OwnedInventory.snapshot,index=next.findIndex(entry=>entry.uid===uid&&entry.key===key&&!entry.slot);
+  if(index<0)return false;
+  if(room()<HATCHLING_COST||snapshot().length>=12){toast('召喚空間不足，幼龍蛋未消耗。');return false;}
+  const hatchling=create(npcId,worldX,worldY,HATCHLING_COST,'hatchling',undefined,undefined,{quiet:true});
+  if(!hatchling){toast('幼龍無法出現，幼龍蛋未消耗。');return false;}
+  if(--next[index].count===0)next.splice(index,1);
+  if(!OwnedInventory.applyChange(next,{skipAutoSell:true})){
+   IslandMonsters.removeAlly(hatchling.mob);
+   allies=allies.filter(ally=>ally!==hatchling);
+   return false;
+  }
+  IslandMonsters.playEffect(169,hatchling.mob.x,hatchling.mob.y,now());
+  toast('成功孵化 '+hatchling.mob.spawn.npc.name+'，跟隨你戰鬥 1 小時。');
+  return true;
+ }
  function activeShadow(){
   if(owner!==window.activeCharacterId||window.gameFlowState!=='playing'||CharacterActions.dead)return null;
   return allies.find(a=>a.kind==='shadow'&&a.mob.hp&&a.until>now()&&a.mob.spawn.mapId===(window.activeMapId||0))?.mob||null;
@@ -224,5 +246,5 @@ const Summons=(()=>{
  setInterval(tick,500);
  function snapshot(){const t=now();return allies.filter(a=>a.kind!=='shadow'&&a.mob.hp).map(a=>({npcId:a.mob.spawn.npcId,hp:a.mob.hp,cost:a.cost,kind:a.kind,left:a.until===Infinity?null:Math.max(0,Math.round(a.until-t))}));}
  function restore(id,list){pending=Array.isArray(list)&&list.length?{id,list:list.filter(s=>s&&Number.isInteger(s.npcId)&&islandMonsterTemplates[s.npcId]&&s.hp>0).slice(0,12)}:null;}
- return {prepare,prepareShadow,activeShadow,update,drive,killed,restore,get snapshot(){return owner===window.activeCharacterId?snapshot():[];},release:()=>release(),get mobs(){return allies.map(a=>a.mob);},get list(){return allies.map(a=>({name:a.mob.spawn.npc.name,hp:a.mob.hp,kind:a.kind}))},get room(){return room();},hasRing:()=>hasRing(),useLast(){if(lastChosen===null)return false;chosen=lastChosen;return true;},get lastName(){return lastChosen===null?null:islandMonsterTemplates[RING_IDS[lastChosen]]?.name||null;}};
+ return {hatch,prepare,prepareShadow,activeShadow,update,drive,killed,restore,get snapshot(){return owner===window.activeCharacterId?snapshot():[];},release:()=>release(),get mobs(){return allies.map(a=>a.mob);},get list(){return allies.map(a=>({name:a.mob.spawn.npc.name,hp:a.mob.hp,kind:a.kind}))},get room(){return room();},hasRing:()=>hasRing(),useLast(){if(lastChosen===null)return false;chosen=lastChosen;return true;},get lastName(){return lastChosen===null?null:islandMonsterTemplates[RING_IDS[lastChosen]]?.name||null;}};
 })();window.Summons=Summons;

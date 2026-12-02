@@ -42,6 +42,7 @@
    else if((m=h.match(/^hp\.UserAddHp\s+(\d+)\s+(\d+)/)))add('使用效果','回復 HP '+m[1]+'～'+m[2]);
    else if(definition?.kind==='hpGaussian')add('使用效果','回復 HP 約 '+definition.base+'（有浮動）');
    else if(item.type==='material'||item.type==='gem'||item.type==='questitem'||h==='0')add('用途','製作／任務材料；實際用途依配方而定');
+   else if(/^dragon.HatchlingEgg_(Green|Yellow)$/.test(h))add('使用效果','雙擊消耗 1 顆，孵化幼龍跟隨戰鬥 1 小時，佔用 6 點召喚容量。');
    else add('使用說明','使用效果依道具規則；此處僅查看屬性');
   }
   return out;
