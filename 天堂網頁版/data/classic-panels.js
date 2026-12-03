@@ -71,12 +71,28 @@ itemNameStyle.textContent=`
  @media (prefers-reduced-motion:reduce){.item-name-blessed{animation:none}}
 `;
 document.head.append(itemNameStyle);
+function refreshBagItemCount(uid,count){
+ for(const button of document.querySelectorAll('button[data-bag-uid]')){
+  if(button.dataset.bagUid!==uid)continue;
+  const label=button.getAttribute('aria-label')?.replace(/ × \d+$/, ' × '+count);
+  if(label)button.setAttribute('aria-label',label);
+  button.title=button.title.replace(/ × \d+/, ' × '+count);
+  const badge=button.querySelector('.inventory-count');
+  if(count===1)badge?.remove();
+  else if(badge)badge.textContent=String(count);
+ }
+ for(const label of document.querySelectorAll('[data-bag-count]')){
+  if(label.dataset.bagCount===uid)label.textContent='數量 '+count;
+ }
+}
 function showItemDetails(item,detail,entry,bringToFront=true,origin){
  detail.replaceChildren();
  const heading=uiElement('div','classic-detail-heading'),picture=itemIcon(item);
  if(picture.tagName==='IMG')picture.loading='eager';
  heading.append(picture,itemNameText('strong','',OwnedInventory.displayName(entry),item));
- detail.append(heading,uiElement('p','','數量 '+entry.count+(entry.slot?' · 已穿戴':'')));
+ const quantity=uiElement('p','','數量 '+entry.count+(entry.slot?' · 已穿戴':''));
+ quantity.dataset.bagCount=entry.uid;
+ detail.append(heading,quantity);
  const equipment=item.kind==='weapon'||item.kind==='armor';
  if(equipment){
   const rows=ItemProperties.read(item,{enchant:entry.enchant,armorData:window.PLAYER_ABILITY_DATA?.armor[item.id]});
@@ -182,7 +198,10 @@ bagEnchantStyle.textContent='.bag-enchant-bar{padding:8px;border:1px solid #a68d
 document.head.append(bagEnchantStyle);
 function bindOwnedItemButton(button,entry,detail){
  window.QuickSlots?.bindSource(button,{kind:'item',key:entry.key});
- let press=null;button.onclick=()=>showItemDetails(entry.item,detail,entry,true,button.closest('.inventory-window'));
+ let press=null;button.onclick=()=>{
+  const current=OwnedInventory.items.find(item=>item.uid===entry.uid);
+  if(current)showItemDetails(current.item,detail,current,true,button.closest('.inventory-window'));
+ };
  button.ondblclick=event=>{event?.preventDefault();if(movementTime()<suppressInventoryDblClickUntil)return;lastInventoryTap=null;beginBagEnchant(entry)};
  button.onpointerdown=e=>{if(e.pointerType==='touch'||e.pointerType==='pen')press={id:e.pointerId,x:e.clientX,y:e.clientY}};
  button.onpointercancel=()=>{press=null;lastInventoryTap=null};
@@ -208,7 +227,7 @@ function renderInventoryPane(){
   const nextBar=makeBagEnchantBar(mode,refreshBagEnchant);
   if(enchantBar)enchantBar.replaceWith(nextBar);else pane.prepend(nextBar);
   enchantBar=nextBar;
-  const rows=catalogMatches(),pages=Math.max(1,Math.ceil(rows.length/inventoryPageSize));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));grid.replaceChildren();const page=rows.slice(catalogPage*inventoryPageSize,catalogPage*inventoryPageSize+inventoryPageSize);for(const entry of page){const item=entry.item,b=uiElement('button','item-slot');b.type='button';b.title=OwnedInventory.displayName(entry)+' × '+entry.count;b.setAttribute('aria-label',b.title);b.append(itemIcon(item));if(entry.count>1)b.append(uiElement('span','inventory-count',String(entry.count)));if(entry.slot)b.append(uiElement('span','equipped-mark','E'));
+  const rows=catalogMatches(),pages=Math.max(1,Math.ceil(rows.length/inventoryPageSize));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));grid.replaceChildren();const page=rows.slice(catalogPage*inventoryPageSize,catalogPage*inventoryPageSize+inventoryPageSize);for(const entry of page){const item=entry.item,b=uiElement('button','item-slot');b.type='button';b.dataset.bagUid=entry.uid;b.title=OwnedInventory.displayName(entry)+' × '+entry.count;b.setAttribute('aria-label',b.title);b.append(itemIcon(item));if(entry.count>1)b.append(uiElement('span','inventory-count',String(entry.count)));if(entry.slot)b.append(uiElement('span','equipped-mark','E'));
   if(entry.enchant&&(item.kind==='weapon'||item.kind==='armor')){
    const mark=uiElement('span','inventory-enchant',(entry.enchant>0?'+':'')+entry.enchant);
    mark.setAttribute('aria-hidden','true');

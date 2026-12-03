@@ -73,7 +73,12 @@ window.OwnedInventory=(()=>{
   if(effect.position){worldX=effect.position.x;worldY=effect.position.y;}
   const mode=visualMode(entries);if(mode!==oldMode||CharacterActions.dead!==(hp<=0))CharacterActions.reset(mode);
   if(!window.GameEntry?.saveActive()){entries=old;warehouse=oldStorage;collection=oldCollection;skillState=oldSkills;window.activeElixirStats=oldElixirs;window.playerAttributes=oldAttributes;window.activePotionBuffs=oldBuffs;hp=oldHp;mp=oldMp;worldX=oldX;worldY=oldY;if(CharacterActions.weapon!==oldMode||CharacterActions.dead!==(oldHp<=0))CharacterActions.reset(oldMode);sync();toast('儲存失敗，物品與狀態未變更。');return false}
-  refresh();return true;
+  const arrow=effect.arrowUid&&entries.find(entry=>entry.uid===effect.arrowUid);
+  if(arrow&&entries.length===old.length&&entries.every((entry,i)=>entry.uid===old[i].uid&&(entry===arrow||entry.count===old[i].count))){
+   sync();
+   refreshBagItemCount(arrow.uid,arrow.count);
+  }else refresh();
+  return true;
  }
  function reward(gain,loot,consumeUid=null){
   const tdj=window.TdjSystems;
@@ -101,8 +106,9 @@ window.OwnedInventory=(()=>{
  function consumeArrow(){
   const next=clone(entries),index=next.findIndex(e=>definition(e).type==='arrow');
   if(index<0)return false;
+  const arrowUid=next[index].uid;
   if(--next[index].count===0)next.splice(index,1);
-  return transact(next);
+  return transact(next,{arrowUid});
  }
  function activate(rows=[],storage=[],skills={ids:[],element:''},collected=[]){const error=validate(rows,job,level());if(error)throw Error(error);owner=window.activeCharacterId||'';entries=clone(rows);collection=[...new Set((Array.isArray(collected)?collected:[]).filter(key=>['weapon','armor'].includes(catalog.get(key)?.kind)))];warehouse=clone(storage);skillState=DBGameRules.automaticSkills(job,level(),clone(skills));cooldowns.clear();CharacterActions.reset(visualMode(entries));sync()}
  function learnSkill(uid,skill){
