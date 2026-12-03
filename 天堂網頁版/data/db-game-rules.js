@@ -503,7 +503,14 @@ const DBGameRules = (() => {
   ];
   const isElvenCraft=recipe=>elvenNpcIds.has(recipe.npcid);
   const fireRefiningRemovedWeapons=new Set([12,86,190,410129,410130]);
-  const baseCraftRecipes=rows('system_item_blend');
+  const baseCraftRecipes=rows('system_item_blend').map(recipe=>{
+    if(recipe.npcid!==148387||recipe.new_item<62000||recipe.new_item>62015)return recipe;
+    const crystalIndex=split(recipe.materials).indexOf(39287);
+    if(crystalIndex<0)return recipe;
+    const counts=split(recipe.materials_count);
+    counts[crystalIndex]=2000;
+    return {...recipe,materials_count:counts.join(',')};
+  });
   const fireBowRecipe=baseCraftRecipes.find(r=>r.npcid===148367&&r.new_item===115206);
   const fireAxeRecipe=fireBowRecipe&&!baseCraftRecipes.some(r=>r.new_item===115207)?[{
     ...fireBowRecipe,id:-115207,action:'craft7',new_item:115207,note:'火神赫發斯特斯巨斧',

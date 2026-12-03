@@ -1944,10 +1944,7 @@ function openGameCatalog(type) {
   if (type === 'dolls' || type === 'enchant' || type === 'wuhun') {
     const status = uiElement('span', 'game-catalog-status', '');
     const toolbar = uiElement('div', 'game-catalog-toolbar');
-    const add = (label, fn) => toolbar.append(catalogButton(label, () => { const got = fn(); if (!got.filter(Boolean).length) return; toast('獲得：' + got.filter(Boolean).map(x => x.stone || x.name).join('、')); updateCounts(); refreshCards(); }));
-    const times = (n, fn) => () => Array.from({length: n}, fn);
     if (type === 'dolls') { toolbar.append(catalogButton('製作',()=>runGameMenuAction('craft')),catalogButton('扭蛋',()=>runGameMenuAction('gacha'))); toolbar.append(uiElement('small','doll-sort-note','依稀有度排列：一般→超越')); }
-    if (type === 'enchant') { add('取得附魔石', times(1, () => TdjSystems.enchant.get())); add('取得 5 個', times(5, () => TdjSystems.enchant.get())); }
     // 2026-11-17 使用者：武魂真身上方的測試按鈕（取得武魂／取得 5 個）取消，改成「武魂提煉」
     if (type === 'wuhun') { const panel=uiElement('div','wuhun-fuse-panel');panel.hidden=true;
       const fill=()=>{panel.replaceChildren(uiElement('strong','','武魂提煉：同品階武魂（不必同一種）合成魂環，裝備中的不會被用掉'));const rings=TdjSystems.wuhun.rings();
@@ -1964,7 +1961,7 @@ function openGameCatalog(type) {
     results.prepend(toolbar);
     status.update = () => {
       if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; }
-      if (type === 'enchant') { const c = TdjSystems.enchant.current(); status.textContent = '測試用（免費）· ' + (c ? c.weapon.item.name + '：' + c.level.name : '武器未附魔'); }
+      if (type === 'enchant') { const c = TdjSystems.enchant.current(); status.textContent = c ? c.weapon.item.name + '：' + c.level.name : '武器未附魔'; }
       if (type === 'wuhun') { const w = entries.find(x => String(x.w.id) === String(TdjSystems.wuhun.active)); status.textContent = w ? '裝備中：' + w.name : '未裝備武魂'; }
     };
     var tdjStatus = status;
