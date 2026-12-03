@@ -299,7 +299,7 @@ window.OwnedInventory=(()=>{
   if(characterLevel<rule.minLevel||rule.maxLevel&&characterLevel>rule.maxLevel){toast('需要等級 '+rule.minLevel+' 才能使用萬能藥。');return false;}
   if(used.length>=PlayerGrowth.elixirLimit){toast('已達萬能藥使用上限 '+PlayerGrowth.elixirLimit+' 瓶。');return false;}
   const stat=PlayerGrowth.statNames[key];
-  if(window.playerAttributes[key]>=PlayerGrowth.elixirStatLimit){toast(stat+'已達萬能藥上限 '+PlayerGrowth.elixirStatLimit+'。');return false;}
+  if(window.playerAttributes[key]>=PlayerGrowth.statLimit){toast(stat+'已達萬能藥上限 '+PlayerGrowth.statLimit+'。');return false;}
   const next=clone(entries);
   if(!deduct(next,entry.uid,1)||!transact(next,{elixirStats:[...used,{key,level:characterLevel}]}))return false;
   toast('使用 '+definition(entry).name+'，'+stat+'永久 +1。');

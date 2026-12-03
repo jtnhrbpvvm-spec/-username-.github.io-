@@ -6,21 +6,23 @@ const PlayerGrowth = (() => {
     return Math.floor(hash/4294967296*size);
   }
   const statNames={str:'力量',dex:'敏捷',con:'體質',int:'智力',wis:'精神',cha:'魅力'};
-  const elixirLimit=10,elixirStatLimit=35;
+  const elixirLimit=10,statLimit=35;
   function elixirs(value,level){
     if(!Array.isArray(value))return [];
     return value.filter(point=>point&&Object.hasOwn(statNames,point.key)&&Number.isInteger(point.level)&&point.level>=5&&point.level<=level)
       .slice(0,elixirLimit).map(({key,level})=>({key,level}));
   }
   const earned=level=>Math.max(0,level-50);
-  function allocations(value,level){
+  function allocations(value,level,base,elixirPoints=[]){
     if(!Array.isArray(value))return [];
     const valid=value.filter(point=>point&&Object.hasOwn(statNames,point.key)&&Number.isInteger(point.level)&&point.level>=50&&point.level<=level);
-    const result=[];
+    const result=[],attributes=attributesWithPoints(base,elixirPoints);
     for(const {key,level:allocatedLevel} of valid.sort((a,b)=>a.level-b.level)){
       // 舊版多給的一點延到有合法點數的等級，保留仍可成立的分配。
       const effectiveLevel=Math.max(allocatedLevel,51+result.length);
-      if(effectiveLevel<=level)result.push({key,level:effectiveLevel});
+      if(effectiveLevel>level||attributes[key]>=statLimit)continue;
+      result.push({key,level:effectiveLevel});
+      attributes[key]++;
     }
     return result;
   }
@@ -33,7 +35,7 @@ const PlayerGrowth = (() => {
     return earned(window.activeCharacterLevel||1)-(window.activeStatAllocations?.length||0);
   }
   function allocate(key){
-    if(window.gameFlowState!=='playing'||!window.activeCharacterId||!Object.hasOwn(statNames,key)||available()<1)return false;
+    if(window.gameFlowState!=='playing'||!window.activeCharacterId||!Object.hasOwn(statNames,key)||available()<1||window.playerAttributes[key]>=statLimit)return false;
     const previous=window.activeStatAllocations,attributes=window.playerAttributes;
     window.activeStatAllocations=[...previous,{key,level:window.activeCharacterLevel}];
     window.playerAttributes={...attributes,[key]:attributes[key]+1};
@@ -68,7 +70,8 @@ const PlayerGrowth = (() => {
     const saved=character.vitalGrowth;
     const valid=saved&&Number.isInteger(saved.level)&&saved.level>=1&&saved.level<=target&&Number.isInteger(saved.maxHp)&&Number.isInteger(saved.maxMp);
     let initial=valid?{...saved}:{level:1,maxHp:base.hp,maxMp:base.mp};delete initial.repairedHp;delete initial.repairedMp;
-    const points=[...allocations(character.statAllocations,target),...elixirs(character.elixirStats,target)].sort((a,b)=>a.level-b.level);
+    const elixirPoints=elixirs(character.elixirStats,target);
+    const points=[...allocations(character.statAllocations,target,character.stats,elixirPoints),...elixirPoints].sort((a,b)=>a.level-b.level);
     if(valid){
       const start={level:1,maxHp:base.hp,maxMp:base.mp};
       const growToSaved=random=>grow(start,character.role,character.stats,character.id,saved.level,points,random);
@@ -92,6 +95,6 @@ const PlayerGrowth = (() => {
     maxHp=next.maxHp+hpGear;maxMp=next.maxMp+mpGear;
     window.activeVitalGrowth=next;
   }
-  return {fromCharacter,advance,allocations,elixirs,elixirLimit,elixirStatLimit,attributesWithPoints,available,allocate,statNames};
+  return {fromCharacter,advance,allocations,elixirs,elixirLimit,statLimit,attributesWithPoints,available,allocate,statNames};
 })();
 window.PlayerGrowth=PlayerGrowth;

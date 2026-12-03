@@ -111,6 +111,10 @@
    const actions=el('div','qy-stat-point-actions');
    for(const [key,label] of Object.entries(PlayerGrowth.statNames)){
     const add=el('button','act',label+' +1');add.type='button';add.dataset.statPoint=key;
+    if(window.playerAttributes[key]>=PlayerGrowth.statLimit){
+     add.disabled=true;
+     add.textContent=label+'（已達 '+PlayerGrowth.statLimit+'）';
+    }
     add.onclick=()=>{
      if(!PlayerGrowth.allocate(key)){toast('屬性點分配未儲存。');return;}
      const body=box.closest('.qy-body'),scroll=body.scrollTop;

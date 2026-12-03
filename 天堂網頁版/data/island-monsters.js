@@ -569,13 +569,14 @@ const IslandMonsters = (() => {
   }
   function updateBackground(now){
     ensurePopulation();
-    if(window.gameFlowState!=='playing'||!sceneStarted)return;
+    if(window.gameFlowState!=='playing'||!sceneStarted){BossNotices.update(mobs,now,false);return;}
     IslandNpcAi.playerActive();
     for(const mob of mobs){
       if((mob.spawn.mapId||0)!==(window.activeMapId||0))continue;
       if(!mob.hp){if(mob.spawn.ally||now<mob.respawnAt)continue;mob.spawn=rollDreamIslandLevel(mob.spawn);mob.hp=mob.spawn.npc.hp;mob.x=mob.homeX;mob.y=mob.homeY;IslandNpcAi.reset(mob);mob.reward=null;mob.death=null;}
       if(Math.max(Math.abs(worldX-mob.x),Math.abs(worldY-mob.y))<=Math.max(22,window.IslandCombat?.autoRange||22))advance(mob,now);
     }
+    BossNotices.update(mobs,now,true);
   }
   // 等級任務（data/level-quests.js）：目前地圖加入／移除任務怪
   function addQuestSpawns(list){ensurePopulation();for(const spawn of list)if(!mobs.some(m=>m.spawn===spawn))seedSpawn(spawn);}
