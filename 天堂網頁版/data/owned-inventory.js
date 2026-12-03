@@ -32,7 +32,7 @@ window.OwnedInventory=(()=>{
  const definition=e=>catalog.get(e.key),presented=e=>{
   let item=catalog.get(e.key);
   if(e.bless===1&&item?.cursed)item={...item,name:item.baseName||item.name,icon:item.baseIcon||item.icon,cursed:false};
-  else if(e.unid&&!visiblyTypedScroll(e.key)&&item?.baseName)item={...item,name:item.baseName,icon:item.baseIcon||item.icon,unidentified:true};
+  else if(e.unid&&!visiblyTypedScroll(e.key)&&item?.baseName&&!(item.blessed&&isEquipmentKey(e.key)))item={...item,name:item.baseName,icon:item.baseIcon||item.icon,unidentified:true};
   item=window.WeaponBlessing?.present(item,e)||item;
   const attribute=window.ItemEffects?.elementInfo(e);
   return attribute?{...item,attribute}:item;
