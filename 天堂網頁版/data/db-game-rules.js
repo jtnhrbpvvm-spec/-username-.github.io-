@@ -300,6 +300,37 @@ const DBGameRules = (() => {
     return true;
   }
   const lockedChestContents=new Map([[49095,49096],[49099,49100],[49274,49284],[49275,49285]]);
+  const usableBoxIds=new Set([...lockedChestContents.keys()]);
+  for(const row of [...rows('etcitem_box'),...rows('etcitem_boxs')]){
+    if(typeof REMOVED_ITEM_IDS==='undefined'||!REMOVED_ITEM_IDS.has(row.get_item_id))usableBoxIds.add(row.box_item_id);
+  }
+  const canUseAllBoxes=entry=>entry?.item?.kind==='etcitem'&&!entry.slot&&usableBoxIds.has(entry.item.id);
+  let usingAllBoxes=false;
+  async function useAllBoxes(uid){
+    const entry=OwnedInventory.items.find(row=>row.uid===uid);
+    const owner=OwnedInventory.owner;
+    const canContinue=()=>window.gameFlowState==='playing'&&!!owner&&owner===window.activeCharacterId&&owner===OwnedInventory.owner&&!CharacterActions.dead;
+    if(usingAllBoxes||!canUseAllBoxes(entry)||!canContinue())return;
+    const batch=OwnedInventory.snapshot.filter(row=>row.key===entry.key&&!row.slot);
+    const total=batch.reduce((sum,row)=>sum+row.count,0);
+    let used=0;
+    usingAllBoxes=true;
+    try{
+      batchLoop:
+      for(const row of batch){
+        for(let remaining=row.count;remaining>0;remaining--){
+          if(!canContinue()||!OwnedInventory.use(row.uid))break batchLoop;
+          used++;
+          if(used<total&&used%10===0)await new Promise(resolve=>setTimeout(resolve,0));
+        }
+      }
+      if(window.activeCharacterId===owner&&window.gameFlowState==='playing'){
+        toast(entry.item.name+' 已使用 '+used+'／'+total+(used<total?'，其餘留在背包。':'。'));
+      }
+    }finally{
+      usingAllBoxes=false;
+    }
+  }
   function unlockChest(entry,unlockedId){
     const next=OwnedInventory.snapshot;
     if(!take(next,keyFor(49092),1)){toast('需要龜裂之核 ×1 才能解鎖此寶箱。');return false;}
@@ -529,7 +560,7 @@ const DBGameRules = (() => {
       document.querySelector('#panelContent').append(craftButton);
     }
   };
-  return {rows,automaticSkills,extraDrops,unlockedChest:id=>lockedChestContents.get(id),isBossWeaponDrop,matchingWeaponBoss,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
+  return {rows,automaticSkills,extraDrops,unlockedChest:id=>lockedChestContents.get(id),isBossWeaponDrop,matchingWeaponBoss,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,canUseAllBoxes,useAllBoxes,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
     craft,craftRecipes,craftCategory,isElvenCraft,openCrafting,prepareOilParasolKit,blendClass:role=>BLEND_CLASS[role],addItem:add,takeItem:take,craftNpcs:()=>new Set(craftRecipes().map(r=>r.npcid))};
 })();
 window.DBGameRules=DBGameRules;
