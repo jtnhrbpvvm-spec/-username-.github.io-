@@ -525,6 +525,51 @@ window.TdjSystems = (() => {
   }
   const potionCount = () => (window.OwnedInventory?.items || []).filter(e => e.key === POTION_KEY && !e.slot).reduce((n, e) => n + e.count, 0);
   const freeDolls = id => (state.dolls.owned[id] || 0) - (String(state.dolls.active) === String(id) ? 1 : 0);
+  const DOLL_FUSION_RATES = [60, 40, 25, 12, 5, 1];
+  const DOLL_FUSION_COST = 4;
+  function dollFusionPool(tier) {
+    const ids = window.DOLL_GACHA?.tiers[tier]?.ids || [];
+    return [...new Set(ids.map(id => DOLL_ID_ALIASES[id] || id))].map(id => dollById.get(id)).filter(Boolean);
+  }
+  function dollFusionRecipe(tier) {
+    const rate = DOLL_FUSION_RATES[tier], tiers = window.DOLL_GACHA?.tiers;
+    if (!Number.isInteger(tier) || !rate || !tiers?.[tier+1] || !ensure()) return null;
+    const candidates = dollFusionPool(tier).map(doll => ({doll,count:freeDolls(doll.id)}))
+      .filter(row => row.count > 0).sort((a,b) => b.count-a.count);
+    const available = candidates.reduce((sum,row) => sum+row.count,0), materials = [];
+    let remaining = DOLL_FUSION_COST;
+    for (const {doll,count} of candidates) {
+      const used = Math.min(remaining,count);
+      materials.push({doll,count:used});
+      remaining -= used;
+      if (!remaining) break;
+    }
+    return {from:tiers[tier].tier,to:tiers[tier+1].tier,rate,available,materials};
+  }
+  function fuseDolls(tier) {
+    if (!playing() || window.CharacterActions?.dead) return false;
+    const recipe = dollFusionRecipe(tier);
+    if (!recipe || recipe.available < DOLL_FUSION_COST) return false;
+    const success = Math.random()*100 < recipe.rate;
+    const reward = pick(dollFusionPool(success ? tier+1 : tier));
+    if (!reward) return false;
+    const owned = {...state.dolls.owned};
+    for (const {doll,count} of recipe.materials) {
+      owned[doll.id] -= count;
+      if (!owned[doll.id]) delete owned[doll.id];
+    }
+    if ((owned[reward.id] || 0) >= 2147483647) {
+      toast('娃娃數量已達上限，材料未消耗。');
+      return false;
+    }
+    owned[reward.id] = (owned[reward.id] || 0)+1;
+    const next = {...state,dolls:{...state.dolls,owned}};
+    try { localStorage.setItem(key(owner),JSON.stringify(next)); }
+    catch { toast('儲存失敗，合成材料未消耗。'); return false; }
+    state = next;
+    toast('娃娃合成'+(success?'成功':'失敗')+'：獲得 '+reward.name+' ×1');
+    return {success,reward};
+  }
   function takePotions(n) {
     const next = OwnedInventory.snapshot; let left = n;
     for (const e of next) { if (left <= 0) break; if (e.key !== POTION_KEY || e.slot) continue; const t = Math.min(left, e.count); e.count -= t; left -= t; }
@@ -818,7 +863,8 @@ window.TdjSystems = (() => {
     restoreEnchant(id,value){restoredEnchant={owner:id,value};owner='';},
     get enchantSnapshot(){return ensure() ? state.enchant : undefined;},
     dolls: {draw: drawDoll, summon, dismiss, image: dollImage, owned: id => get().dolls.owned[id] || 0, get active() { return get().dolls.active; }, get activeImage() { return dollImage(dollById.get(+get().dolls.active)); }, consumeMagicBarrier:consumeDollBarrier, get magicBarrierReady(){return !get().dolls.magicBarrierSpent&&!!window.DollEffects?.hasBuff('魔法屏障');},
-      evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, potionDrop, potions: () => (ensure(), potionCount())},
+      evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, potionDrop, potions: () => (ensure(), potionCount()),
+      fuse: fuseDolls, fusionRecipe: dollFusionRecipe, fusionCost:DOLL_FUSION_COST, fusionRates:DOLL_FUSION_RATES},
     enchant: {enchant, current: currentEnchant, image: enchantImage, effectText: id => ENCHANT_FX[+id]?.text || '', soulOf: soulInfo, soulLabel: entry => { const s = soulInfo(entry); return s ? s.level.name + '（攻擊發動 ' + s.level.proc + '%）' : ''; }, stones: id => get().enchant.stones[id] || 0},
     wuhun: {fuseSoul,fusionRates:SOUL_FUSION_RATES,changeRings,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => get().wuhun.owned[id] || 0, get active() { return get().wuhun.active; }},
     rollEnchantProc, applyEnchantProc, render

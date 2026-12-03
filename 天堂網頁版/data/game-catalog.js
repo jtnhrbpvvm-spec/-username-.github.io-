@@ -1944,7 +1944,56 @@ function openGameCatalog(type) {
   if (type === 'dolls' || type === 'enchant' || type === 'wuhun') {
     const status = uiElement('span', 'game-catalog-status', '');
     const toolbar = uiElement('div', 'game-catalog-toolbar');
-    if (type === 'dolls') { toolbar.append(catalogButton('製作',()=>runGameMenuAction('craft')),catalogButton('扭蛋',()=>runGameMenuAction('gacha'))); toolbar.append(uiElement('small','doll-sort-note','依稀有度排列：一般→超越')); }
+    let refreshDollFusion;
+    if (type === 'dolls') {
+      toolbar.append(catalogButton('製作',()=>runGameMenuAction('craft')),catalogButton('扭蛋',()=>runGameMenuAction('gacha')));
+      const fusion = uiElement('section','wuhun-fuse-panel');
+      fusion.id = 'doll-fusion';
+      fusion.hidden = true;
+      const recipes = uiElement('div');
+      const outcome = uiElement('p');
+      outcome.setAttribute('role','status');
+      const dollApi = TdjSystems.dolls;
+      refreshDollFusion = ()=>{
+        if(fusion.hidden)return;
+        recipes.replaceChildren();
+        dollApi.fusionRates.forEach((_,tier)=>{
+          const recipe = dollApi.fusionRecipe(tier);
+          if(!recipe)return;
+          const row = uiElement('div','wuhun-fuse-row');
+          const action = catalogButton('合成',()=>{
+            const current = dollApi.fusionRecipe(tier);
+            if(!current||current.available<dollApi.fusionCost)return;
+            const materials = current.materials.map(({doll,count})=>doll.name+' ×'+count).join('、');
+            if(!window.confirm('消耗 '+materials+'？'))return;
+            const result = dollApi.fuse(tier);
+            if(!result)return;
+            outcome.textContent = (result.success?'合成成功':'合成失敗')+'，獲得 '+result.reward.name+' ×1。';
+            updateCounts();
+            refreshCards();
+          },'wuhun-fuse-go');
+          action.disabled = recipe.available<dollApi.fusionCost;
+          action.setAttribute('aria-label','合成'+recipe.to+'娃娃');
+          row.append(uiElement('span','',recipe.from+' ×'+dollApi.fusionCost+' → '+recipe.to+' ×1'),
+            uiElement('small','','可用 '+recipe.available+' 隻｜成功率 '+recipe.rate+'%'),action);
+          recipes.append(row);
+        });
+      };
+      const button = catalogButton('合成',()=>{
+        fusion.hidden = !fusion.hidden;
+        button.setAttribute('aria-expanded',String(!fusion.hidden));
+        refreshDollFusion();
+      });
+      button.setAttribute('aria-expanded','false');
+      button.setAttribute('aria-controls',fusion.id);
+      fusion.append(
+        uiElement('strong','','魔法娃娃合成'),
+        uiElement('p','','使用 4 隻同品階的初階娃娃，可混合不同種類。召喚中或已進化的娃娃不會列入材料。'),
+        uiElement('p','','成功隨機獲得 1 隻下一品階娃娃，失敗則隨機獲得 1 隻同品階娃娃。'),
+        recipes,outcome
+      );
+      toolbar.append(button,uiElement('small','doll-sort-note','依稀有度排列：一般→超越'),fusion);
+    }
     // 2026-11-17 使用者：武魂真身上方的測試按鈕（取得武魂／取得 5 個）取消，改成「武魂提煉」
     if (type === 'wuhun') { const panel=uiElement('div','wuhun-fuse-panel');panel.hidden=true;
       const fill=()=>{panel.replaceChildren(uiElement('strong','','武魂提煉：同品階武魂（不必同一種）合成魂環，裝備中的不會被用掉'));const rings=TdjSystems.wuhun.rings();
@@ -1960,7 +2009,7 @@ function openGameCatalog(type) {
     toolbar.append(status);
     results.prepend(toolbar);
     status.update = () => {
-      if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; }
+      if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; refreshDollFusion(); }
       if (type === 'enchant') { const c = TdjSystems.enchant.current(); status.textContent = c ? c.weapon.item.name + '：' + c.level.name : '武器未附魔'; }
       if (type === 'wuhun') { const w = entries.find(x => String(x.w.id) === String(TdjSystems.wuhun.active)); status.textContent = w ? '裝備中：' + w.name : '未裝備武魂'; }
     };
