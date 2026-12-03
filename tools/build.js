@@ -60,7 +60,7 @@ function copyDir(src, dst, skip) {
     for (const e of fs.readdirSync(src, { withFileTypes: true })) {
         if (skip && skip(e.name)) continue;
         const s = path.join(src, e.name), d = path.join(dst, e.name);
-        if (e.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d);
+        if (e.isDirectory()) copyDir(s, d, skip); else fs.copyFileSync(s, d);
     }
 }
 
@@ -124,14 +124,46 @@ async function build() {
 
     const lineageSrc = path.join(ROOT, '天堂網頁版');
     const lineageOut = path.join(OUT, '天堂網頁版');
-    copyStatic(lineageSrc, lineageOut, ['index.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css'], ['assets']);
-    // 保留動態載入的 worker、地圖索引與資料表。伺服器與核對報告放在原始碼目錄。
+    const lineageHtml = read('天堂網頁版/index.html');
+    const lineageAssets = path.join(lineageSrc, 'assets');
+    const lineageAssetOut = path.join(lineageOut, 'assets');
+    const runtimeAssets = [
+        'app', 'character-actions', 'characters', 'combat-sound', 'entry', 'interface',
+        'island-monsters', 'island-monsters-v2', 'maps', 'monster-actions', 'music',
+        'native-monsters', 'skill-effects', 'talking-island', 'transform-anim',
+        'transform-portraits', 'transform-walk'
+    ];
+    copyStatic(lineageSrc, lineageOut, ['index.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css'], []);
+    copyStatic(lineageAssets, lineageAssetOut, [], runtimeAssets);
+
+    // 分區地圖經 HTTP 讀取 JSON；.json.js 只供 file: 本機直接開啟。
+    const hasRegionRenderer = lineageHtml.includes('src="data/region-background.js') &&
+        lineageHtml.includes('src="data/region-background-index.js');
+    if (hasRegionRenderer) {
+        copyDir(path.join(lineageAssets, 'region-background'), path.join(lineageAssetOut, 'region-background'),
+            name => name.endsWith('.json.js'));
+        // 分區渲染讀自己的底圖，舊圖塊目錄只需保留小地圖。
+        const nativeAssets = path.join(lineageAssets, 'native-world');
+        for (const map of fs.readdirSync(nativeAssets, { withFileTypes: true })) {
+            const minimap = path.join(map.name, 'minimap.png');
+            if (map.isDirectory() && fs.existsSync(path.join(nativeAssets, minimap))) {
+                const target = path.join(lineageAssetOut, 'native-world', map.name);
+                fs.mkdirSync(target, { recursive: true });
+                fs.copyFileSync(path.join(nativeAssets, minimap), path.join(target, 'minimap.png'));
+            }
+        }
+    } else {
+        copyDir(path.join(lineageAssets, 'native-world'), path.join(lineageAssetOut, 'native-world'),
+            name => /\.(?:json|png)\.js$/.test(name));
+    }
+
+    // HTML 載入的程式、樣式，另加程式動態使用的背景 Worker 與資料表。
     const lineageData = path.join(lineageSrc, 'data');
     const lineageDataOut = path.join(lineageOut, 'data');
-    const lineageClientFiles = fs.readdirSync(lineageData, { withFileTypes: true })
-        .filter(entry => entry.isFile() && /\.(?:js|css)$/.test(entry.name))
-        .map(entry => entry.name);
-    copyStatic(lineageData, lineageDataOut, [...lineageClientFiles, 'entry-updates.json'], ['database']);
+    const lineageClientFiles = new Set([...lineageHtml.matchAll(/(?:src|href)="data\/([^"\/?]+\.(?:js|css))(?=[?" ])/g)]
+        .map(match => match[1]));
+    for (const file of ['background-clock.js', 'entry-updates.json']) lineageClientFiles.add(file);
+    copyStatic(lineageData, lineageDataOut, lineageClientFiles, ['database']);
 
     // 屠龍勇者由自己的建置器產生，無須先複製一次原始碼。
     await require(path.join(ROOT, '屠龍勇者', 'tools', 'build.js')).buildDragon(path.join(OUT, '屠龍勇者'));

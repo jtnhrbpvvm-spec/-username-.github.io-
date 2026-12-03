@@ -525,7 +525,7 @@ window.TdjSystems = (() => {
   }
   const potionCount = () => (window.OwnedInventory?.items || []).filter(e => e.key === POTION_KEY && !e.slot).reduce((n, e) => n + e.count, 0);
   const freeDolls = id => (state.dolls.owned[id] || 0) - (String(state.dolls.active) === String(id) ? 1 : 0);
-  const DOLL_FUSION_RATES = [60, 40, 12, 5, 1];
+  const DOLL_FUSION_RATES = [60, 40, 25, 12, 5, 1];
   const DOLL_FUSION_COST = 4;
   function dollFusionPool(tier) {
     const ids = window.DOLL_GACHA?.tiers[tier]?.ids || [];

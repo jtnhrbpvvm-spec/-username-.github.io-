@@ -1,7 +1,7 @@
 // 魔法娃娃扭蛋機（2026-11-17 使用者設定的娃娃分數；獎池＝各系列第一階共 89 隻，進化後的階段不放）。
 //  計分規則（使用者訂）：1 條能力 1 分（有加經驗 2 分）；2 條 3 分（有經驗 4 分）；3 條以上 5 分（有經驗 6 分、有技能效果 7 分）；
 //  可強化系列依階數：3 階 8 分、4 階 9 分、5 階 10 分、6 階 11 分；軍師娃娃 13 分；四龍娃娃 15 分；經驗BUFF娃娃：傳說魔法師帕歐 20 分（指定）。
-//  稀有度與機率：一般 1～2 分 45%、高級 3～4 分 42%、英雄 9～11 分 8%、傳說 5～8 分 4%、
+//  稀有度與機率：一般 45%、高級 27%、稀有（紅火、綠光、藍炙）15%、英雄 8%、傳說 4%、
 //   神話 13～15 分 0.9%、超越 20 分 0.1%；同一級每隻機率相同。十連保底至少 1 隻高級以上，沒有大保底。價格比照武魂（單抽 150、十連 1350），目前先免費。
 //  伺服器 /api/gacha/doll 與鑽石百貨公司「魔法娃娃扭蛋機」共用這個檔。
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.DOLL_GACHA=api;})(typeof window!=='undefined'?window:globalThis,()=>{
@@ -23,8 +23,9 @@
  };
  const scoreOf=id=>{for(const [s,ids] of Object.entries(scores))if(ids.includes(+id))return +s;return 0;};
  const band=(lo,hi)=>Object.entries(scores).filter(([s])=>+s>=lo&&+s<=hi).flatMap(([,ids])=>ids);
+ const lightDollIds=[55053,55065,55077];
  const tiers=[
-  {tier:'一般',rate:45,ids:band(1,2)},{tier:'高級',rate:42,ids:band(3,4)},{tier:'英雄',rate:8,ids:band(9,11)},
+  {tier:'一般',rate:45,ids:band(1,2)},{tier:'高級',rate:27,ids:band(3,4)},{tier:'稀有',rate:15,ids:lightDollIds},{tier:'英雄',rate:8,ids:band(9,11).filter(id=>!lightDollIds.includes(id))},
   {tier:'傳說',rate:4,ids:band(5,8)},{tier:'神話',rate:.9,ids:band(13,15)},{tier:'超越',rate:.1,ids:band(20,20)}
  ];
  const FREE=true,PAID={1:150,10:1350},prices=FREE?{1:0,10:0}:PAID; // 先免費抽；要收費把 FREE 改成 false
