@@ -244,12 +244,16 @@ window.TdjSystems = (() => {
   const wuhunBaseGfx = w => wuhunVisuals[w.id]?.gfx ?? null;
 
   // ---- 畫面：娃娃跟在旁邊、武魂虛影在背後、附魔發動時 BOSS 閃現 ----
+  const windDragonAtlas='assets/interface/catalog-portraits/wind-dragon-80513-sway.png';
   const style = document.createElement('style');
   style.textContent = '.tdj-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}' +
     '.tdj-phantom{position:absolute;opacity:.48;image-rendering:pixelated;animation:tdjFloat 3.2s ease-in-out infinite;transform-origin:50% 100%}' +
     '.tdj-phantom-animated{animation:none;background-repeat:no-repeat}.tdj-phantom-group{position:absolute;left:0;top:0;opacity:.48;transform-origin:0 0}.tdj-phantom-group.phoenix-phantom{opacity:.64}.tdj-phantom-group .tdj-phantom-animated{opacity:1}.tdj-phantom-fx{opacity:.85}' +
     '.tdj-phantom.tdj-aura{width:56px;height:14px;left:-28px;top:-7px;border-radius:50%;background:radial-gradient(closest-side,var(--tdj-aura,#ffd27a88),transparent);opacity:.38;animation:none}' +
     '.tdj-doll{position:absolute;transform:translate(-50%,-100%) rotate(var(--doll-lean,0deg));transform-origin:50% 100%;width:calc(27px * var(--character-size-factor,1));height:calc(30px * var(--character-size-factor,1));object-fit:contain;object-position:bottom center;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}' +
+    '.tdj-wind-dragon{position:absolute;left:0;top:0;width:calc(66px * var(--character-size-factor,1));aspect-ratio:11/7;background:url("'+windDragonAtlas+'") no-repeat;background-size:300% 200%;transform-origin:65% 72%;transform:translate(-65%,calc(-72% - var(--wind-lift,0px))) scaleX(var(--facing,1));filter:drop-shadow(0 1px 1px #0007)}' +
+    '.tdj-wind-shadow::before{content:"";position:absolute;left:0;top:0;width:calc(29px * var(--character-size-factor,1));height:calc(7px * var(--character-size-factor,1));transform:translate(-50%,-50%);background:radial-gradient(ellipse,#0008,transparent 72%)}' +
+    '.tdj-wind-dragon[data-tail-ready]{background-image:none}' +
     '.tdj-flash{position:absolute;opacity:0;animation:tdjFlash 1s ease-out forwards;filter:drop-shadow(0 0 14px #ff5a3a) brightness(1.4)}' +
     '@keyframes tdjFloat{0%,100%{transform:translateY(0) scale(1.35)}50%{transform:translateY(-4px) scale(1.35)}}' +
     '@keyframes tdjFlash{0%{opacity:0;transform:scale(1.2)}25%{opacity:.85;transform:scale(1.8)}100%{opacity:0;transform:scale(2.2)}}' +
@@ -334,20 +338,100 @@ window.TdjSystems = (() => {
     ringFrontLayer.style.setProperty('--s',scale);
   }
   let phantom = null, dollFollower = null;
+  const advancedWindDragonId = 80513;
+  const windFrameWidth=176,windFrameHeight=112;
+  const windStrideFrames=[0,4,5,4,3,1,2,1];
+  const windFeet=[{x:84,pair:0},{x:98,pair:1},{x:123,pair:1},{x:138,pair:0}];
+  let windFrames;
+  function loadWindFrames(){
+    if(windFrames)return;
+    windFrames=[];
+    const atlas=new Image();
+    atlas.onload=()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=atlas.naturalWidth;canvas.height=atlas.naturalHeight;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      if(!ctx)return;
+      ctx.drawImage(atlas,0,0);
+      for(let frame=0;frame<6;frame++){
+        windFrames.push(ctx.getImageData(frame%3*windFrameWidth,Math.floor(frame/3)*windFrameHeight,windFrameWidth,windFrameHeight).data);
+      }
+    };
+    atlas.src=windDragonAtlas;
+  }
+  const fade=(value,start,end)=>{
+    const t=Math.max(0,Math.min(1,(value-start)/(end-start)));
+    return t*t*(3-2*t);
+  };
+  const windFootColumns=Array.from({length:83},(_,i)=>{
+    const x=i+70;
+    const foot=windFeet.reduce((closest,candidate)=>Math.abs(candidate.x-x)<Math.abs(closest.x-x)?candidate:closest);
+    return {weight:1-fade(Math.abs(x-foot.x),3,9),sign:foot.pair?-1:1};
+  });
+  function drawWindDragon(d,frame,resting,elapsed,stepPhase){
+    const source=windFrames?.[frame],ctx=d.windContext;
+    if(!source||!ctx)return;
+    const dt=Math.min(elapsed,80);
+    d.breathClock=((d.breathClock||0)+dt/3600)%1;
+    const rest=d.windRest??0;
+    d.windRest=rest+((resting?1:0)-rest)*Math.min(dt/300,1);
+    const breath=Math.round(Math.sin(d.breathClock*2*Math.PI)*d.windRest*16)/16;
+    const signature=resting?frame+'/'+breath:frame+'/'+stepPhase;
+    if(d.windFrame===signature)return;
+    d.windFrame=signature;
+    const image=d.windImage,pixels=image.data;
+    pixels.set(source);
+    if(stepPhase>=0){
+      const angle=stepPhase*2*Math.PI/16;
+      // Diagonal paws move in pairs. The planted pair travels back; the swing
+      // pair clears the ground and reaches forward without moving the tail.
+      const reach=Math.sin(angle)*8,lift=Math.cos(angle);
+      for(let y=57;y<83;y++){
+        const height=fade(y,58,71)*(1-fade(y,76,83));
+        for(let x=70;x<153;x++){
+          const {weight,sign}=windFootColumns[x-70];
+          const influence=height*weight;
+          if(!influence)continue;
+          const sx=Math.round(x-reach*sign*influence);
+          const sy=Math.round(y+Math.max(0,lift*sign)*10*influence);
+          const out=(y*windFrameWidth+x)*4;
+          const input=(sy*windFrameWidth+sx)*4;
+          for(let channel=0;channel<4;channel++)pixels[out+channel]=source[input+channel];
+        }
+      }
+    }else if(resting&&breath)for(let y=41;y<windFrameHeight;y++)for(let x=43;x<149;x++){
+      const chest=fade(x,87,108)*(1-fade(x,132,149))*fade(y,41,55)*(1-fade(y,67,79))*breath;
+      const tip=fade(y,81,96)*(1-fade(x,82,108))*breath;
+      const sx=Math.round(x-(x-118)*0.16*chest-tip*3);
+      const sy=Math.round(y-(y-52)*0.22*chest);
+      if(sx===x&&sy===y)continue;
+      const out=(y*windFrameWidth+x)*4;
+      const input=(sy*windFrameWidth+sx)*4;
+      if(sx<0||sx>=windFrameWidth||sy<0||sy>=windFrameHeight)pixels.fill(0,out,out+4);
+      else for(let channel=0;channel<4;channel++)pixels[out+channel]=source[input+channel];
+    }
+    ctx.putImageData(image,0,0);
+    d.sprite.dataset.tailReady='';
+  }
   const headingOffsets={N:[-1,1],NE:[-1,0],E:[-1,-1],SE:[0,-1],S:[1,-1],SW:[1,0],W:[1,1],NW:[0,1]};
   function positionDoll(now) {
     if (!dollFollower || document.hidden || window.gameFlowState!=='playing') return;
     const d=dollFollower,map=window.activeMapId||0,player=visualWorldPosition(now);
-    const discontinuity=d.map!==map||Math.max(Math.abs(worldX-d.lastX),Math.abs(worldY-d.lastY))>1;
+    const tooFar=d.windDragon&&Math.hypot(d.x-player.x,d.y-player.y)>8;
+    const discontinuity=d.map!==map||Math.max(Math.abs(worldX-d.lastX),Math.abs(worldY-d.lastY))>1||tooFar;
     if(discontinuity){
-      const [dx,dy]=headingOffsets[characterHeading]||headingOffsets.S;
+      const offset=headingOffsets[characterHeading]||headingOffsets.S;
+      const [dx,dy]=d.windDragon
+        ?[offset,...Object.values(headingOffsets)].find(([x,y])=>canTraverse(worldX,worldY,x,y))||[0,0]
+        :offset;
       Object.assign(d,{map,lastX:worldX,lastY:worldY,x:worldX+dx,y:worldY+dy,steps:[],heading:characterHeading,phase:0,at:now});
     }else if(d.lastX!==worldX||d.lastY!==worldY){
       d.steps.push({x:d.lastX,y:d.lastY});
       d.lastX=worldX;d.lastY=worldY;
     }
     const speed=Math.max(1,MovementConfig.stepMs),elapsed=Math.max(0,now-d.at);
-    let budget=Math.min(elapsed,80)/(speed*.9);
+    const stepBudget=Math.min(elapsed,80)/(speed*.9);
+    let budget=stepBudget;
     d.at=now;
     while(d.steps.length&&budget>0){
       const next=d.steps[0],dx=next.x-d.x,dy=next.y-d.y,delta=Math.max(Math.abs(dx),Math.abs(dy));
@@ -363,6 +447,29 @@ window.TdjSystems = (() => {
     const layer=dy<py?back:front;
     if(d.root.parentNode!==layer)layer.append(d.root);
     const walking=d.steps.length>0,pose=walking?{clip:'walk',phase:d.phase}:{clip:'idle',time:now};
+    if(d.windDragon){
+      if(['W','NW','SW'].includes(d.heading))d.sprite.style.setProperty('--facing','-1');
+      else if(['E','NE','SE'].includes(d.heading))d.sprite.style.setProperty('--facing','1');
+      const cycle=d.windCycle||0;
+      const nearestRest=Math.round(cycle*2)/2;
+      const dt=Math.min(elapsed,80);
+      const moved=stepBudget-budget;
+      const stepping=walking||moved>0;
+      d.windGait=((d.windGait||0)+moved*.9)%1;
+      const stepPhase=stepping?Math.floor(d.windGait*16):-1;
+      const weightShift=stepping?Math.sin(d.windGait*2*Math.PI)**2*2.5:0;
+      d.sprite.style.setProperty('--wind-lift',weightShift.toFixed(2)+'px');
+      const remaining=nearestRest-cycle;
+      d.windCycle=stepping?(cycle+moved*.23)%1:
+        (cycle+Math.sign(remaining)*Math.min(Math.abs(remaining),dt/650))%1;
+      const resting=!stepping&&(d.windCycle===0||d.windCycle===.5);
+      const frame=resting?0:windStrideFrames[Math.round(d.windCycle*windStrideFrames.length)%windStrideFrames.length];
+      d.sprite.style.backgroundPosition=(frame%3)*50+'% '+Math.floor(frame/3)*100+'%';
+      d.sprite.dataset.pose=stepping?'walk':'idle';
+      drawWindDragon(d,frame,resting,elapsed,stepPhase);
+      if(walking)schedule();
+      return;
+    }
     const scale=characterRenderScale()*.8;
     const [anchorX,anchorY]=MonsterActions.groundAnchor(d.gfx,d.heading);
     d.anchor.style.transform='translate('+(-anchorX*scale)+'px,'+(-anchorY*scale)+'px)';
@@ -454,14 +561,23 @@ window.TdjSystems = (() => {
     const d = dollById.get(+state.dolls.active);
     const dollSrc = d && dollImage(d);
     if(d&&(dollSrc||MonsterActions.hasClip(d.gfx,'S','walk'))){
-      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement('div');
-      root.className=anchor.className='tdj-layer';sprite.className='transform-atlas';sprite.hidden=true;
+      const windDragon=d.id===advancedWindDragonId;
+      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement(windDragon?'canvas':'div');
+      root.className=anchor.className='tdj-layer';sprite.className=windDragon?'tdj-wind-dragon':'transform-atlas';sprite.hidden=!windDragon;
+      if(windDragon){
+        anchor.classList.add('tdj-wind-shadow');
+        sprite.width=windFrameWidth;sprite.height=windFrameHeight;
+        sprite.setAttribute('role','img');sprite.setAttribute('aria-label',d.name);
+        loadWindFrames();
+      }
       anchor.append(sprite);root.append(anchor);
-      const img=dollSrc?new Image():null;
+      const img=dollSrc&&!windDragon?new Image():null;
       if(img){img.className='tdj-doll';img.alt=d.name.replace(/^.*：/,'');img.draggable=false;img.src=dollSrc;root.append(img);}
       const previous=previousDoll?.owner===owner&&previousDoll.id===d.id?previousDoll:null;
-      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img};
-      MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
+      const windContext=windDragon?sprite.getContext('2d'):null;
+      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img,windDragon,windContext,
+        windImage:windContext?.createImageData(windFrameWidth,windFrameHeight),windFrame:null};
+      if(!windDragon)MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
       positionDoll(movementTime());
     }
   }
