@@ -17,7 +17,6 @@
   9:[80280],
   10:[80254],
   11:[55029,55035,55041,55047,55053,55059,55065,55071,55077,80268,80274],
-  13:[55084],
   15:[80383,80384,80385,80386],
   20:[39149,39150]
  };
@@ -26,7 +25,7 @@
  const lightDollIds=[55053,55065,55077];
  const tiers=[
   {tier:'一般',rate:45,ids:band(1,2)},{tier:'高級',rate:27,ids:band(3,4)},{tier:'稀有',rate:15,ids:lightDollIds},{tier:'英雄',rate:8,ids:band(9,11).filter(id=>!lightDollIds.includes(id))},
-  {tier:'傳說',rate:4,ids:band(5,8)},{tier:'神話',rate:.9,ids:band(13,15)},{tier:'超越',rate:.1,ids:band(20,20)}
+  {tier:'傳說',rate:4,ids:band(5,8)},{tier:'神話',rate:.9,ids:band(15,15)},{tier:'超越',rate:.1,ids:band(20,20)}
  ];
  const FREE=true,PAID={1:150,10:1350},prices=FREE?{1:0,10:0}:PAID; // 先免費抽；要收費把 FREE 改成 false
  function roll(random,minTier=0){const pool=tiers.slice(minTier),total=pool.reduce((n,t)=>n+t.rate,0);let r=random()*total;

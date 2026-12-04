@@ -10,7 +10,8 @@ window.DollEffects=(()=>{
  const STAT={力量:'str',敏捷:'dex',體質:'con',智力:'int',精神:'wis',魅力:'cha'};
  const BUFF={通暢氣脈術:{dex:5},體魄強健術:{str:5},祝福魔法武器:{melee:2},魔法武器:{melee:2},狂暴術:{melee:5,ac:10},大地防護:{ac:-6},鋼鐵防護:{ac:-10},魔法屏障:{},生命之泉:{hpRegen:[16,10]},靈魂昇華:{}};
  // 機率法術的傷害（娃娃版，固定範圍）；緩速術／岩牢／毒咒給較小的傷害代替控制效果
- const SPELL={'火焰衝擊':[15,25],'列炎術':[20,35],'爆擊火焰衝擊':[30,50],'地獄火':[40,60],'極道落雷':[30,50],'魔法箭矢':[10,20],'毒咒':[8,14],'緩速術':[5,10],'岩牢':[8,14]};
+ const SPELL={'火焰衝擊':[15,25],'列炎術':[20,35],'爆擊火焰衝擊':[30,50],'地獄火':[40,60],'極道落雷':[30,50],'魔法箭矢':[10,20],'毒咒':[8,14],'緩速術':[5,10],'岩牢':[8,14],'地龍震裂術':[40,60],'火龍流星雨':[40,60],'水龍高壓水柱':[40,60],'風龍爆裂颶風':[40,60]};
+ const SPELL_EFFECT={'地龍震裂術':1812,'火龍流星雨':762};
  const cache=new Map();
  function parse(d){
   if(!d)return null;if(cache.has(d.id))return cache.get(d.id);
@@ -34,7 +35,7 @@ window.DollEffects=(()=>{
    else if((m=e.match(/^(昏迷|石化|支撐|寒冰)耐性\+(\d+)$/)))o.status[{昏迷:'stun',石化:'stone',支撐:'sustain',寒冰:'freeze'}[m[1]]]=(o.status[{昏迷:'stun',石化:'stone',支撐:'sustain',寒冰:'freeze'}[m[1]]]||0)+ +m[2];
    else if((m=e.match(/^每(\d+)秒，?(體力|魔力)恢復(\d+)$/)))o.regen.push({hp:m[2]==='體力',sec:+m[1],n:+m[3]});
    else if((m=e.match(/^每(\d+)分鐘給予金幣(\d+)$/)))o.gold={sec:+m[1]*60,n:+m[2]};
-   else if((m=e.match(/^(\d+)%機率施展「(.+)」$/))&&SPELL[m[2]])o.procs.push({p:+m[1]/100,name:m[2],range:SPELL[m[2]]});
+   else if((m=e.match(/^(\d+)%機率(?:施展「(.+)」|施放(.+))$/))&&SPELL[m[2]||m[3]]){const name=m[2]||m[3];o.procs.push({p:+m[1]/100,name,range:SPELL[name]});}
    else if((m=e.match(/^(\d+)%機率攻擊傷害\+(\d+)$/)))o.procs.push({p:+m[1]/100,name:'',range:[+m[2],+m[2]]});
    else if((m=e.match(/^(\d+)%機率傷害減免\+(\d+)$/)))o.guard={p:+m[1]/100,n:+m[2]};
   }
@@ -42,7 +43,22 @@ window.DollEffects=(()=>{
  }
  function active(){if(window.gameFlowState!=='playing')return null;const id=window.TdjSystems?.dolls?.active;if(!id||typeof gameCatalogData==='undefined')return null;const real=(typeof DOLL_ID_ALIASES!=='undefined'&&DOLL_ID_ALIASES[id])||id;return parse(gameCatalogData.dolls.find(d=>String(d.id)===String(real)));}
  const bonuses=()=>active()?.bonus||null;
- function onHit(mob){const a=active();if(!a?.procs.length)return 0;let extra=0;for(const p of a.procs)if(Math.random()<p.p){const n=p.range[0]+Math.floor(Math.random()*(p.range[1]-p.range[0]+1));extra+=n;if(p.name&&typeof toast==='function'&&Math.random()<.3)window.GameChat?.say?.('【娃娃】施展「'+p.name+'」造成 '+n+' 點傷害','sys');}return extra;}
+ function onHit(mob){
+  const a=active();if(!a?.procs.length)return 0;
+  let extra=0;
+  for(const p of a.procs){
+   if(Math.random()>=p.p)continue;
+   const n=p.range[0]+Math.floor(Math.random()*(p.range[1]-p.range[0]+1));
+   extra+=n;
+   const gfx=SPELL_EFFECT[p.name];
+   if(gfx&&Number.isFinite(mob?.x)&&Number.isFinite(mob?.y)){
+    IslandMonsters.playEffect(gfx,mob.x,mob.y,movementTime());
+    schedule();
+   }
+   if(p.name&&typeof toast==='function'&&Math.random()<.3)window.GameChat?.say?.('【娃娃】施展「'+p.name+'」造成 '+n+' 點傷害','sys');
+  }
+  return extra;
+ }
  function chanceReduction(){const g=active()?.guard;return g&&Math.random()<g.p?g.n:0;}
  // 每秒檢查：恢復與天幣
  const last=new Map();let dollId=null;

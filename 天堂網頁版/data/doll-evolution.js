@@ -4,7 +4,7 @@ window.DollEvolution=(()=>{
  const range=(start,count)=>Array.from({length:count},(_,i)=>start+i);
  const definitions=[
   ...[55029,55035,55041,55047,55053,55059,55065,55071,55077,80268,80274].map(id=>({paths:[range(id,6)]})),
-  {paths:[range(55084,4)]},{paths:[range(80254,5)]},
+  {paths:[range(80254,5)]},
   // 2026-11-22 使用者：火焰之子 → 帕歐／帕克路線（含附魔 1～15）不開放，火焰之子當不能進化的娃娃（那 36 隻在 doll-dedup.js 移除）
   ...[80365,80368,80371,80374].map(id=>({paths:[range(id,3)]})),
   {paths:[[80385,80512]]},{paths:[[80384,80513]]},{paths:[[80386,80514]]},{paths:[[80383,80515]]}
