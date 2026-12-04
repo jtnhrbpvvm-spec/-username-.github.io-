@@ -247,9 +247,11 @@ window.TdjSystems = (() => {
   const windDragonAtlas='assets/interface/catalog-portraits/wind-dragon-80513-sway.png';
   const earthDragonAtlas='assets/interface/catalog-portraits/earth-dragon-80515-wingbeats.png';
   const fireDragonAtlas='assets/interface/catalog-portraits/fire-dragon-80512-original-rig.png';
+  const waterDragonAtlas='assets/interface/catalog-portraits/water-dragon-80514-swim.png';
   const dragonDollSprites={
     80512:{atlas:fireDragonAtlas,css:'tdj-fire-dragon',facesRight:true,wingbeats:true,fire:true,frames:1},
     80513:{atlas:windDragonAtlas,css:'tdj-wind-dragon',facesRight:true},
+    80514:{atlas:waterDragonAtlas,css:'tdj-water-dragon',facesRight:true,swims:true},
     80515:{atlas:earthDragonAtlas,css:'tdj-earth-dragon',facesRight:false,wingbeats:true}
   };
   const style = document.createElement('style');
@@ -265,6 +267,7 @@ window.TdjSystems = (() => {
     '.tdj-earth-dragon[data-tail-ready]{background-image:none}' +
     '.tdj-fire-dragon{position:absolute;left:0;top:0;width:calc(94px * var(--character-size-factor,1));aspect-ratio:11/7;background:url("'+fireDragonAtlas+'") no-repeat;background-size:100% 100%;image-rendering:auto;transform-origin:58% 90%;transform:translate(-58%,-90%) scaleX(var(--facing,1));filter:brightness(1.08) drop-shadow(0 1px 1px #000b)}' +
     '.tdj-fire-dragon[data-tail-ready]{background-image:none}' +
+    '.tdj-water-dragon{position:absolute;left:0;top:0;width:calc(94px * var(--character-size-factor,1));aspect-ratio:11/7;image-rendering:auto;transform-origin:64% 80%;transform:translate(-64%,-80%) scaleX(var(--facing,1));filter:drop-shadow(0 1px 1px #00364799)}' +
     '.tdj-flash{position:absolute;opacity:0;animation:tdjFlash 1s ease-out forwards;filter:drop-shadow(0 0 14px #ff5a3a) brightness(1.4)}' +
     '@keyframes tdjFloat{0%,100%{transform:translateY(0) scale(1.35)}50%{transform:translateY(-4px) scale(1.35)}}' +
     '@keyframes tdjFlash{0%{opacity:0;transform:scale(1.2)}25%{opacity:.85;transform:scale(1.8)}100%{opacity:0;transform:scale(2.2)}}' +
@@ -364,6 +367,7 @@ window.TdjSystems = (() => {
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
       if(!ctx)return;
       ctx.drawImage(atlas,0,0);
+      if(sprite.swims){frames.push(canvas);return;}
       for(let frame=0;frame<(sprite.frames||6);frame++){
         frames.push(ctx.getImageData(frame%3*windFrameWidth,Math.floor(frame/3)*windFrameHeight,windFrameWidth,windFrameHeight).data);
       }
@@ -520,7 +524,30 @@ window.TdjSystems = (() => {
     d.sprite.dataset.tailReady='';
   }
   const headingOffsets={N:[-1,1],NE:[-1,0],E:[-1,-1],SE:[0,-1],S:[1,-1],SW:[1,0],W:[1,1],NW:[0,1]};
-  function advanceFireTrail(d,now){
+  function drawSwimmingDragon(d,swimming,dt){
+    const source=dragonFrames.get(waterDragonAtlas)?.[0],ctx=d.windContext;
+    if(!source||!ctx)return;
+    const strength=d.swimStrength||0;
+    d.swimStrength=strength+((swimming?1:0)-strength)*Math.min(dt/160,1);
+    const pace=d.swimStrength;
+    d.swimPhase=((d.swimPhase||0)+dt*(.00032+pace*.00102))%1;
+    const frame=Math.floor(d.swimPhase*100);
+    const signature=frame+'/'+Math.round(pace*24);
+    if(d.windFrame===signature)return;
+    d.windFrame=signature;
+    const phase=frame/100*2*Math.PI;
+    const bob=Math.sin(phase)*2;
+    ctx.clearRect(0,0,windFrameWidth,windFrameHeight);
+    // Each section peaks later toward the fin, so the stroke travels down the body.
+    for(let x=0;x<windFrameWidth;x+=4){
+      const tail=1-fade(x,12,126);
+      const bend=Math.sin(phase-tail*4.2)*tail*(4+pace*19);
+      const foreshortening=Math.cos(phase-tail*4.2)*tail*pace;
+      ctx.drawImage(source,x,0,4,windFrameHeight,x,bob+bend,
+        4,windFrameHeight*(1-.045*foreshortening));
+    }
+  }
+  function advanceTimedDragonTrail(d,now){
     let moved=0;
     while(d.steps.length){
       const next=d.steps[0],x=d.x,y=d.y,dx=next.x-x,dy=next.y-y;
@@ -533,7 +560,7 @@ window.TdjSystems = (() => {
       moved+=Math.max(Math.abs(d.x-x),Math.abs(d.y-y));
       if(progress<1)break;
       d.steps.shift();
-      d.fireStepEnded=next.started+next.duration;
+      d.dragonStepEnded=next.started+next.duration;
     }
     return moved;
   }
@@ -541,6 +568,8 @@ window.TdjSystems = (() => {
     if (!dollFollower || document.hidden || window.gameFlowState!=='playing') return;
     const d=dollFollower,map=window.activeMapId||0,player=visualWorldPosition(now);
     const fire=d.dragonSprite?.fire;
+    const swims=d.dragonSprite?.swims;
+    const timedTrail=fire||swims;
     const tooFar=d.dragonSprite&&Math.hypot(d.x-player.x,d.y-player.y)>8;
     const discontinuity=d.map!==map||Math.max(Math.abs(worldX-d.lastX),Math.abs(worldY-d.lastY))>1||tooFar;
     if(discontinuity){
@@ -549,11 +578,11 @@ window.TdjSystems = (() => {
         ?[offset,...Object.values(headingOffsets)].find(([x,y])=>canTraverse(worldX,worldY,x,y))||[0,0]
         :offset;
       Object.assign(d,{map,lastX:worldX,lastY:worldY,x:worldX+dx,y:worldY+dy,steps:[],heading:characterHeading,phase:0,at:now});
-      if(fire)Object.assign(d,{fireStepEnded:-Infinity,fireMotion:0,windGait:0});
+      if(timedTrail)Object.assign(d,{dragonStepEnded:-Infinity,fireMotion:0,windGait:0,swimStrength:0});
     }else if(d.lastX!==worldX||d.lastY!==worldY){
       const next={x:d.lastX,y:d.lastY};
-      if(fire){
-        next.started=Math.max(d.fireStepEnded??-Infinity,movementTween?.started??now);
+      if(timedTrail){
+        next.started=Math.max(d.dragonStepEnded??-Infinity,movementTween?.started??now);
         next.duration=Math.max(1,movementTween?.duration||MovementConfig.stepMs);
       }
       d.steps.push(next);
@@ -562,9 +591,9 @@ window.TdjSystems = (() => {
     const speed=Math.max(1,MovementConfig.stepMs),elapsed=Math.max(0,now-d.at);
     const stepBudget=Math.min(elapsed,80)/(speed*.9);
     let budget=stepBudget;
-    d.at=fire?Math.max(d.at,now):now;
-    const fireMoved=fire?advanceFireTrail(d,d.at):0;
-    while(!fire&&d.steps.length&&budget>0){
+    d.at=timedTrail?Math.max(d.at,now):now;
+    const dragonMoved=timedTrail?advanceTimedDragonTrail(d,d.at):0;
+    while(!timedTrail&&d.steps.length&&budget>0){
       const next=d.steps[0],dx=next.x-d.x,dy=next.y-d.y,delta=Math.max(Math.abs(dx),Math.abs(dy));
       if(delta<.001){d.steps.shift();continue;}
       d.heading=characterHeadingForStep(Math.sign(dx),Math.sign(dy));
@@ -585,8 +614,14 @@ window.TdjSystems = (() => {
       const cycle=d.windCycle||0;
       const nearestRest=Math.round(cycle*2)/2;
       const dt=Math.min(elapsed,80);
-      const moved=fire?fireMoved:stepBudget-budget;
-      const stepping=walking||moved>0||(fire&&now-d.fireStepEnded<65);
+      const moved=timedTrail?dragonMoved:stepBudget-budget;
+      const stepping=walking||moved>0||(timedTrail&&now-d.dragonStepEnded<65);
+      if(swims){
+        d.sprite.dataset.pose=stepping?'swim':'idle';
+        drawSwimmingDragon(d,stepping,dt);
+        schedule();
+        return;
+      }
       const winged=d.dragonSprite.wingbeats;
       d.windGait=((d.windGait||0)+moved*(fire ? .39 : winged ? .5 : .9))%1;
       const stepPhase=stepping?Math.floor(d.windGait*16):-1;
@@ -704,7 +739,7 @@ window.TdjSystems = (() => {
       const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement(dragonSprite?'canvas':'div');
       root.className=anchor.className='tdj-layer';sprite.className=dragonSprite?.css||'transform-atlas';sprite.hidden=!dragonSprite;
       if(dragonSprite){
-        anchor.classList.add('tdj-wind-shadow');
+        if(!dragonSprite.swims)anchor.classList.add('tdj-wind-shadow');
         sprite.width=windFrameWidth;sprite.height=windFrameHeight;
         sprite.setAttribute('role','img');sprite.setAttribute('aria-label',d.name);
         loadDragonFrames(dragonSprite);
