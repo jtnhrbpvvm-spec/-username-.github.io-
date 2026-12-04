@@ -19,7 +19,7 @@
   11:[55029,55035,55041,55047,55053,55059,55065,55071,55077,80268,80274],
   13:[55084],
   15:[80383,80384,80385,80386],
-  20:[39149]
+  20:[39149,39150]
  };
  const scoreOf=id=>{for(const [s,ids] of Object.entries(scores))if(ids.includes(+id))return +s;return 0;};
  const band=(lo,hi)=>Object.entries(scores).filter(([s])=>+s>=lo&&+s<=hi).flatMap(([,ids])=>ids);
