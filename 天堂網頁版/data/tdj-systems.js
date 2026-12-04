@@ -248,6 +248,12 @@ window.TdjSystems = (() => {
   const earthDragonAtlas='assets/interface/catalog-portraits/earth-dragon-80515-wingbeats.png';
   const fireDragonAtlas='assets/interface/catalog-portraits/fire-dragon-80512-original-rig.png';
   const waterDragonAtlas='assets/interface/catalog-portraits/water-dragon-80514-swim.png';
+  const floatingDollImages={
+    39149:'assets/interface/catalog-portraits/chaos-empress-39149-float.png',
+    39150:'assets/interface/catalog-portraits/chaos-emperor-39150-float.png'
+  };
+  const emperorFrameSize=256;
+  const emperorFacing={S:[0,1],SE:[1,1],E:[2,1],NE:[3,1],N:[4,1],NW:[3,-1],W:[2,-1],SW:[1,-1]};
   const dragonDollSprites={
     80512:{atlas:fireDragonAtlas,css:'tdj-fire-dragon',facesRight:true,wingbeats:true,fire:true,frames:1},
     80513:{atlas:windDragonAtlas,css:'tdj-wind-dragon',facesRight:true},
@@ -256,6 +262,9 @@ window.TdjSystems = (() => {
   };
   const style = document.createElement('style');
   style.textContent = '.tdj-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}' +
+    '.tdj-emperor-doll{position:absolute;left:0;bottom:7px;width:calc(85px * var(--character-size-factor,1));height:auto;image-rendering:auto;animation:tdjEmperorHover 2.6s ease-in-out infinite;filter:drop-shadow(0 1px 1px #38220c88)}' +
+    '@keyframes tdjEmperorHover{0%,100%{transform:translate(-55%,0)}50%{transform:translate(-55%,-6px)}}' +
+    '@media(prefers-reduced-motion:reduce){.tdj-emperor-doll{animation:none;transform:translateX(-55%)}}' +
     '.tdj-phantom{position:absolute;opacity:.48;image-rendering:pixelated;animation:tdjFloat 3.2s ease-in-out infinite;transform-origin:50% 100%}' +
     '.tdj-phantom-animated{animation:none;background-repeat:no-repeat}.tdj-phantom-group{position:absolute;left:0;top:0;opacity:.48;transform-origin:0 0}.tdj-phantom-group.phoenix-phantom{opacity:.64}.tdj-phantom-group .tdj-phantom-animated{opacity:1}.tdj-phantom-fx{opacity:.85}' +
     '.tdj-phantom.tdj-aura{width:56px;height:14px;left:-28px;top:-7px;border-radius:50%;background:radial-gradient(closest-side,var(--tdj-aura,#ffd27a88),transparent);opacity:.38;animation:none}' +
@@ -286,6 +295,8 @@ window.TdjSystems = (() => {
   const back = document.createElement('div'), front = document.createElement('div');
   back.className = front.className = 'tdj-layer';
   const lightEffects=window.matchMedia('(pointer: coarse) and (max-width: 1024px), (max-width: 650px)');
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotion.addEventListener('change',()=>schedule());
   lightEffects.addEventListener('change',()=>render());
   back.style.zIndex = '0'; front.style.zIndex = '3';
   characterActor.prepend(back); characterActor.append(front);
@@ -564,17 +575,48 @@ window.TdjSystems = (() => {
     }
     return moved;
   }
+  function drawFloatingEmperor(d,gliding,elapsed){
+    const {fallback:source,floatContext:ctx,sprite}=d;
+    if(!source.complete||source.naturalWidth!==emperorFrameSize*5)return;
+    const reduced=reducedMotion.matches;
+    const dt=Math.min(elapsed,80);
+    const {width,height}=sprite;
+    const [view,mirror]=emperorFacing[characterHeading]||emperorFacing.S;
+    const direction=view===0||view===4?0:mirror;
+    const drift=d.floatDrift||0;
+    d.floatDrift=drift+((gliding?direction:0)-drift)*Math.min(dt/190,1);
+    d.floatPhase=((d.floatPhase||0)+dt*(gliding?.00072:.00042))%1;
+    const frame=Math.floor(d.floatPhase*96);
+    const signature=view+'/'+mirror+'/'+(reduced?'still':frame+'/'+Math.round(d.floatDrift*24));
+    if(d.floatFrame===signature)return;
+    d.floatFrame=signature;
+    ctx.clearRect(0,0,width,height);
+    const margin=(width-emperorFrameSize)/2;
+    const phase=frame/96*2*Math.PI;
+    sprite.dataset.heading=characterHeading;
+    ctx.save();
+    if(mirror<0){ctx.translate(width,0);ctx.scale(-1,1);}
+    for(let y=0;y<height;y+=3){
+      const h=Math.min(3,height-y),t=y/height;
+      const hem=fade(t,.46,.95),hair=1-fade(Math.abs(t-.33),.02,.16);
+      const ripple=Math.sin(phase-t*5.1)*hem*(gliding?15:10);
+      const lean=(.55-t)*d.floatDrift*34;
+      const sway=reduced?0:ripple+lean*mirror+Math.sin(phase-.8)*hair*3;
+      ctx.drawImage(source,view*emperorFrameSize,y,emperorFrameSize,h,margin+sway,y,emperorFrameSize,h);
+    }
+    ctx.restore();
+  }
   function positionDoll(now) {
     if (!dollFollower || document.hidden || window.gameFlowState!=='playing') return;
     const d=dollFollower,map=window.activeMapId||0,player=visualWorldPosition(now);
     const fire=d.dragonSprite?.fire;
     const swims=d.dragonSprite?.swims;
-    const timedTrail=fire||swims;
-    const tooFar=d.dragonSprite&&Math.hypot(d.x-player.x,d.y-player.y)>8;
+    const timedTrail=fire||swims||d.floats;
+    const tooFar=(d.dragonSprite||d.floats)&&Math.hypot(d.x-player.x,d.y-player.y)>8;
     const discontinuity=d.map!==map||Math.max(Math.abs(worldX-d.lastX),Math.abs(worldY-d.lastY))>1||tooFar;
     if(discontinuity){
       const offset=headingOffsets[characterHeading]||headingOffsets.S;
-      const [dx,dy]=d.dragonSprite
+      const [dx,dy]=d.dragonSprite||d.floats
         ?[offset,...Object.values(headingOffsets)].find(([x,y])=>canTraverse(worldX,worldY,x,y))||[0,0]
         :offset;
       Object.assign(d,{map,lastX:worldX,lastY:worldY,x:worldX+dx,y:worldY+dy,steps:[],heading:characterHeading,phase:0,at:now});
@@ -607,6 +649,11 @@ window.TdjSystems = (() => {
     const layer=dy<py?back:front;
     if(d.root.parentNode!==layer)layer.append(d.root);
     const walking=d.steps.length>0,pose=walking?{clip:'walk',phase:d.phase}:{clip:'idle',time:now};
+    if(d.floats){
+      drawFloatingEmperor(d,walking||dragonMoved>0||now-d.dragonStepEnded<65,elapsed);
+      if(walking||!reducedMotion.matches)schedule();
+      return;
+    }
     if(d.dragonSprite){
       const naturalFacing=d.dragonSprite.facesRight?1:-1;
       if(['W','NW','SW'].includes(d.heading))d.sprite.style.setProperty('--facing',String(-naturalFacing));
@@ -736,7 +783,8 @@ window.TdjSystems = (() => {
     const dollSrc = d && dollImage(d);
     if(d&&(dollSrc||MonsterActions.hasClip(d.gfx,'S','walk'))){
       const dragonSprite=dragonDollSprites[d.id];
-      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement(dragonSprite?'canvas':'div');
+      const floatImage=floatingDollImages[d.id],floats=Boolean(floatImage);
+      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement(dragonSprite||floats?'canvas':'div');
       root.className=anchor.className='tdj-layer';sprite.className=dragonSprite?.css||'transform-atlas';sprite.hidden=!dragonSprite;
       if(dragonSprite){
         if(!dragonSprite.swims)anchor.classList.add('tdj-wind-shadow');
@@ -746,12 +794,23 @@ window.TdjSystems = (() => {
       }
       anchor.append(sprite);root.append(anchor);
       const img=dollSrc&&!dragonSprite?new Image():null;
-      if(img){img.className='tdj-doll';img.alt=d.name.replace(/^.*：/,'');img.draggable=false;img.src=dollSrc;root.append(img);}
+      if(img&&!floats){img.className='tdj-doll';img.alt=d.name.replace(/^.*：/,'');img.draggable=false;img.src=dollSrc;root.append(img);}
+      if(floats){
+        anchor.classList.add('tdj-wind-shadow');
+        sprite.className='tdj-emperor-doll';
+        sprite.hidden=false;
+        sprite.setAttribute('role','img');sprite.setAttribute('aria-label',d.name);
+        sprite.width=emperorFrameSize+64;
+        sprite.height=emperorFrameSize;
+        img.onload=()=>schedule();
+        img.src=floatImage;
+      }
       const previous=previousDoll?.owner===owner&&previousDoll.id===d.id?previousDoll:null;
       const windContext=dragonSprite?sprite.getContext('2d'):null;
-      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img,dragonSprite,windContext,
-        windImage:windContext?.createImageData(windFrameWidth,windFrameHeight),windFrame:null};
-      if(!dragonSprite)MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
+      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img,dragonSprite,windContext,floats,
+        windImage:windContext?.createImageData(windFrameWidth,windFrameHeight),windFrame:null,
+        floatContext:floats?sprite.getContext('2d'):null,floatFrame:null};
+      if(!dragonSprite&&!floats)MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
       positionDoll(movementTime());
     }
   }

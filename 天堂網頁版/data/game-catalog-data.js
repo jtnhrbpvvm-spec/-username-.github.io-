@@ -20,7 +20,7 @@ const gameCatalogData = {
     },
     {
       "id": 39149,
-      "name": "經驗BUFF娃娃：傳說魔法師帕歐",
+      "name": "混沌大羅天后",
       "gfx": 13344,
       "effects": [
         "狩獵經驗值+60%",
@@ -45,7 +45,8 @@ const gameCatalogData = {
     },
     {
       "id": 39150,
-      "name": "經驗BUFF娃娃：神話騎士帕克",
+      "name": "混沌大羅天帝",
+      "note": "隔壁凡塵修仙穿越而來",
       "gfx": 13345,
       "effects": [
         "狩獵經驗值+120%",

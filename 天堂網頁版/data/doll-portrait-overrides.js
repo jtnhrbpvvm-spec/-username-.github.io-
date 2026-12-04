@@ -4,5 +4,14 @@ DOLL_NATIVE_PORTRAITS[80512]='fire-dragon-80512-original-portrait.png';
 DOLL_NATIVE_PORTRAITS[80513]='wind-dragon-80513-idle.png';
 DOLL_NATIVE_PORTRAITS[80514]='water-dragon-80514-portrait.png';
 DOLL_NATIVE_PORTRAITS[80515]='earth-dragon-80515-idle.png';
+DOLL_NATIVE_PORTRAITS[39149]='chaos-empress-39149-portrait.webp';
+DOLL_NATIVE_PORTRAITS[39150]='chaos-emperor-39150-portrait.webp';
+const chaosDollNames={39149:'混沌大羅天后',39150:'混沌大羅天帝'};
+for(const item of INTERFACE_CATALOG.items){
+  if(item.kind==='etcitem'&&chaosDollNames[item.id]){
+    item.name='魔法娃娃：'+chaosDollNames[item.id];
+    item.icon='assets/interface/catalog-portraits/'+DOLL_NATIVE_PORTRAITS[item.id];
+  }
+}
 for(const d of gameCatalogData.dolls){const file=DOLL_NATIVE_PORTRAITS[d.id];if(file){catalogPortraits["dolls-"+d.id]=[file,"sprite"];d.img=file;}}
 for(const item of INTERFACE_CATALOG.items){const id=DOLL_ID_ALIASES[item.id]||item.id,file=DOLL_NATIVE_PORTRAITS[id];if(item.kind==="etcitem"&&file&&(!item.icon||/\.gif(?:\?|$)/i.test(item.icon)))item.icon="assets/interface/catalog-portraits/"+file;}
