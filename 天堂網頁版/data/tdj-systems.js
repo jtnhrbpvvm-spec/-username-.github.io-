@@ -250,7 +250,7 @@ window.TdjSystems = (() => {
   const waterDragonAtlas='assets/interface/catalog-portraits/water-dragon-80514-swim.png';
   const floatingDollImages={
     39149:'assets/interface/catalog-portraits/chaos-empress-39149-float.png',
-    39150:'assets/interface/catalog-portraits/chaos-emperor-39150-float.png'
+    39150:'assets/interface/catalog-portraits/chaos-emperor-39150-float.png?v=20261205b'
   };
   const emperorFrameSize=256;
   const emperorFacing={S:[0,1],SE:[1,1],E:[2,1],NE:[3,1],N:[4,1],NW:[3,-1],W:[2,-1],SW:[1,-1]};
