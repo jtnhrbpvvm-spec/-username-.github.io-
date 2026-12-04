@@ -245,6 +245,11 @@ window.TdjSystems = (() => {
 
   // ---- 畫面：娃娃跟在旁邊、武魂虛影在背後、附魔發動時 BOSS 閃現 ----
   const windDragonAtlas='assets/interface/catalog-portraits/wind-dragon-80513-sway.png';
+  const earthDragonAtlas='assets/interface/catalog-portraits/earth-dragon-80515-wingbeats.png';
+  const dragonDollSprites={
+    80513:{atlas:windDragonAtlas,css:'tdj-wind-dragon',facesRight:true},
+    80515:{atlas:earthDragonAtlas,css:'tdj-earth-dragon',facesRight:false}
+  };
   const style = document.createElement('style');
   style.textContent = '.tdj-layer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}' +
     '.tdj-phantom{position:absolute;opacity:.48;image-rendering:pixelated;animation:tdjFloat 3.2s ease-in-out infinite;transform-origin:50% 100%}' +
@@ -254,6 +259,8 @@ window.TdjSystems = (() => {
     '.tdj-wind-dragon{position:absolute;left:0;top:0;width:calc(66px * var(--character-size-factor,1));aspect-ratio:11/7;background:url("'+windDragonAtlas+'") no-repeat;background-size:300% 200%;transform-origin:65% 72%;transform:translate(-65%,calc(-72% - var(--wind-lift,0px))) scaleX(var(--facing,1));filter:drop-shadow(0 1px 1px #0007)}' +
     '.tdj-wind-shadow::before{content:"";position:absolute;left:0;top:0;width:calc(29px * var(--character-size-factor,1));height:calc(7px * var(--character-size-factor,1));transform:translate(-50%,-50%);background:radial-gradient(ellipse,#0008,transparent 72%)}' +
     '.tdj-wind-dragon[data-tail-ready]{background-image:none}' +
+    '.tdj-earth-dragon{position:absolute;left:0;top:0;width:calc(82px * var(--character-size-factor,1));aspect-ratio:11/7;background:url("'+earthDragonAtlas+'") no-repeat;background-size:300% 200%;transform-origin:50% 93%;transform:translate(-50%,calc(-93% - var(--wind-lift,0px))) scaleX(var(--facing,1));filter:drop-shadow(0 1px 1px #0007)}' +
+    '.tdj-earth-dragon[data-tail-ready]{background-image:none}' +
     '.tdj-flash{position:absolute;opacity:0;animation:tdjFlash 1s ease-out forwards;filter:drop-shadow(0 0 14px #ff5a3a) brightness(1.4)}' +
     '@keyframes tdjFloat{0%,100%{transform:translateY(0) scale(1.35)}50%{transform:translateY(-4px) scale(1.35)}}' +
     '@keyframes tdjFlash{0%{opacity:0;transform:scale(1.2)}25%{opacity:.85;transform:scale(1.8)}100%{opacity:0;transform:scale(2.2)}}' +
@@ -338,14 +345,14 @@ window.TdjSystems = (() => {
     ringFrontLayer.style.setProperty('--s',scale);
   }
   let phantom = null, dollFollower = null;
-  const advancedWindDragonId = 80513;
   const windFrameWidth=176,windFrameHeight=112;
   const windStrideFrames=[0,4,5,4,3,1,2,1];
   const windFeet=[{x:84,pair:0},{x:98,pair:1},{x:123,pair:1},{x:138,pair:0}];
-  let windFrames;
-  function loadWindFrames(){
-    if(windFrames)return;
-    windFrames=[];
+  const dragonFrames=new Map();
+  function loadDragonFrames(sprite){
+    if(dragonFrames.has(sprite.atlas))return;
+    const frames=[];
+    dragonFrames.set(sprite.atlas,frames);
     const atlas=new Image();
     atlas.onload=()=>{
       const canvas=document.createElement('canvas');
@@ -354,10 +361,10 @@ window.TdjSystems = (() => {
       if(!ctx)return;
       ctx.drawImage(atlas,0,0);
       for(let frame=0;frame<6;frame++){
-        windFrames.push(ctx.getImageData(frame%3*windFrameWidth,Math.floor(frame/3)*windFrameHeight,windFrameWidth,windFrameHeight).data);
+        frames.push(ctx.getImageData(frame%3*windFrameWidth,Math.floor(frame/3)*windFrameHeight,windFrameWidth,windFrameHeight).data);
       }
     };
-    atlas.src=windDragonAtlas;
+    atlas.src=sprite.atlas;
   }
   const fade=(value,start,end)=>{
     const t=Math.max(0,Math.min(1,(value-start)/(end-start)));
@@ -369,7 +376,7 @@ window.TdjSystems = (() => {
     return {weight:1-fade(Math.abs(x-foot.x),3,9),sign:foot.pair?-1:1};
   });
   function drawWindDragon(d,frame,resting,elapsed,stepPhase){
-    const source=windFrames?.[frame],ctx=d.windContext;
+    const source=dragonFrames.get(windDragonAtlas)?.[frame],ctx=d.windContext;
     if(!source||!ctx)return;
     const dt=Math.min(elapsed,80);
     d.breathClock=((d.breathClock||0)+dt/3600)%1;
@@ -413,15 +420,51 @@ window.TdjSystems = (() => {
     ctx.putImageData(image,0,0);
     d.sprite.dataset.tailReady='';
   }
+  const earthIdleWings=[1,0,1,2],earthStrideWings=[4,3,4,5];
+  function drawEarthDragon(d,frame,stepping,elapsed){
+    const source=dragonFrames.get(earthDragonAtlas)?.[frame],ctx=d.windContext;
+    if(!source||!ctx)return;
+    const dt=Math.min(elapsed,80);
+    const strength=d.earthMotion||0;
+    d.earthMotion=strength+((stepping?1:0)-strength)*Math.min(dt/240,1);
+    const phase=Math.floor(d.breathClock*32),gait=Math.floor((d.windGait||0)*16);
+    const signature=frame+'/'+phase+'/'+gait+'/'+Math.round(d.earthMotion*12);
+    if(d.windFrame===signature)return;
+    d.windFrame=signature;
+    const breathing=phase/32*2*Math.PI,step=gait/16*2*Math.PI;
+    const motion=d.earthMotion;
+    const breath=Math.sin(breathing);
+    const wing=breath*(1-motion)*1.4+Math.sin(step)*motion*2;
+    const head=Math.sin(breathing-.40)*(1-motion)*2+Math.sin(step-.60)*motion*3.8;
+    const tail=Math.sin(breathing-1.10)*(1-motion)*3.5+Math.sin(step-1.35)*motion*8;
+    const image=d.windImage,pixels=image.data;
+    pixels.set(source);
+    for(let y=4;y<101;y++)for(let x=10;x<168;x++){
+      const upper=fade(y,4,17)*(1-fade(y,51,69));
+      const wingLeft=(1-fade(x,39,65))*upper;
+      const wingRight=fade(x,108,145)*(1-fade(x,155,168))*upper;
+      const neck=fade(x,42,66)*(1-fade(x,101,120))*(1-fade(y,34,64));
+      const tip=fade(x,108,145)*(1-fade(x,156,168))*fade(y,54,75)*(1-fade(y,92,101));
+      const chest=fade(x,67,77)*(1-fade(x,101,111))*fade(y,45,60)*(1-fade(y,77,87));
+      const sx=Math.round(x-tail*tip-head*.55*neck);
+      const sy=Math.round(y+wing*(wingLeft+wingRight)+head*neck+tail*.4*tip+breath*chest);
+      if(sx===x&&sy===y)continue;
+      const out=(y*windFrameWidth+x)*4,input=(sy*windFrameWidth+sx)*4;
+      if(sx<0||sx>=windFrameWidth||sy<0||sy>=windFrameHeight)pixels.fill(0,out,out+4);
+      else for(let channel=0;channel<4;channel++)pixels[out+channel]=source[input+channel];
+    }
+    ctx.putImageData(image,0,0);
+    d.sprite.dataset.tailReady='';
+  }
   const headingOffsets={N:[-1,1],NE:[-1,0],E:[-1,-1],SE:[0,-1],S:[1,-1],SW:[1,0],W:[1,1],NW:[0,1]};
   function positionDoll(now) {
     if (!dollFollower || document.hidden || window.gameFlowState!=='playing') return;
     const d=dollFollower,map=window.activeMapId||0,player=visualWorldPosition(now);
-    const tooFar=d.windDragon&&Math.hypot(d.x-player.x,d.y-player.y)>8;
+    const tooFar=d.dragonSprite&&Math.hypot(d.x-player.x,d.y-player.y)>8;
     const discontinuity=d.map!==map||Math.max(Math.abs(worldX-d.lastX),Math.abs(worldY-d.lastY))>1||tooFar;
     if(discontinuity){
       const offset=headingOffsets[characterHeading]||headingOffsets.S;
-      const [dx,dy]=d.windDragon
+      const [dx,dy]=d.dragonSprite
         ?[offset,...Object.values(headingOffsets)].find(([x,y])=>canTraverse(worldX,worldY,x,y))||[0,0]
         :offset;
       Object.assign(d,{map,lastX:worldX,lastY:worldY,x:worldX+dx,y:worldY+dy,steps:[],heading:characterHeading,phase:0,at:now});
@@ -447,15 +490,17 @@ window.TdjSystems = (() => {
     const layer=dy<py?back:front;
     if(d.root.parentNode!==layer)layer.append(d.root);
     const walking=d.steps.length>0,pose=walking?{clip:'walk',phase:d.phase}:{clip:'idle',time:now};
-    if(d.windDragon){
-      if(['W','NW','SW'].includes(d.heading))d.sprite.style.setProperty('--facing','-1');
-      else if(['E','NE','SE'].includes(d.heading))d.sprite.style.setProperty('--facing','1');
+    if(d.dragonSprite){
+      const naturalFacing=d.dragonSprite.facesRight?1:-1;
+      if(['W','NW','SW'].includes(d.heading))d.sprite.style.setProperty('--facing',String(-naturalFacing));
+      else if(['E','NE','SE'].includes(d.heading))d.sprite.style.setProperty('--facing',String(naturalFacing));
       const cycle=d.windCycle||0;
       const nearestRest=Math.round(cycle*2)/2;
       const dt=Math.min(elapsed,80);
       const moved=stepBudget-budget;
       const stepping=walking||moved>0;
-      d.windGait=((d.windGait||0)+moved*.9)%1;
+      const earth=d.dragonSprite.atlas===earthDragonAtlas;
+      d.windGait=((d.windGait||0)+moved*(earth ? .5 : .9))%1;
       const stepPhase=stepping?Math.floor(d.windGait*16):-1;
       const weightShift=stepping?Math.sin(d.windGait*2*Math.PI)**2*2.5:0;
       d.sprite.style.setProperty('--wind-lift',weightShift.toFixed(2)+'px');
@@ -463,10 +508,14 @@ window.TdjSystems = (() => {
       d.windCycle=stepping?(cycle+moved*.23)%1:
         (cycle+Math.sign(remaining)*Math.min(Math.abs(remaining),dt/650))%1;
       const resting=!stepping&&(d.windCycle===0||d.windCycle===.5);
-      const frame=resting?0:windStrideFrames[Math.round(d.windCycle*windStrideFrames.length)%windStrideFrames.length];
+      if(earth)d.breathClock=((d.breathClock||0)+dt/3500)%1;
+      const frame=earth?(stepping?earthStrideWings[Math.floor(d.windGait*earthStrideWings.length)]:
+        earthIdleWings[Math.floor(d.breathClock*earthIdleWings.length)]):
+        resting?0:windStrideFrames[Math.round(d.windCycle*windStrideFrames.length)%windStrideFrames.length];
       d.sprite.style.backgroundPosition=(frame%3)*50+'% '+Math.floor(frame/3)*100+'%';
       d.sprite.dataset.pose=stepping?'walk':'idle';
-      drawWindDragon(d,frame,resting,elapsed,stepPhase);
+      if(earth)drawEarthDragon(d,frame,stepping,elapsed);
+      else drawWindDragon(d,frame,resting,elapsed,stepPhase);
       if(walking)schedule();
       return;
     }
@@ -561,23 +610,23 @@ window.TdjSystems = (() => {
     const d = dollById.get(+state.dolls.active);
     const dollSrc = d && dollImage(d);
     if(d&&(dollSrc||MonsterActions.hasClip(d.gfx,'S','walk'))){
-      const windDragon=d.id===advancedWindDragonId;
-      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement(windDragon?'canvas':'div');
-      root.className=anchor.className='tdj-layer';sprite.className=windDragon?'tdj-wind-dragon':'transform-atlas';sprite.hidden=!windDragon;
-      if(windDragon){
+      const dragonSprite=dragonDollSprites[d.id];
+      const root=document.createElement('div'),anchor=document.createElement('div'),sprite=document.createElement(dragonSprite?'canvas':'div');
+      root.className=anchor.className='tdj-layer';sprite.className=dragonSprite?.css||'transform-atlas';sprite.hidden=!dragonSprite;
+      if(dragonSprite){
         anchor.classList.add('tdj-wind-shadow');
         sprite.width=windFrameWidth;sprite.height=windFrameHeight;
         sprite.setAttribute('role','img');sprite.setAttribute('aria-label',d.name);
-        loadWindFrames();
+        loadDragonFrames(dragonSprite);
       }
       anchor.append(sprite);root.append(anchor);
-      const img=dollSrc&&!windDragon?new Image():null;
+      const img=dollSrc&&!dragonSprite?new Image():null;
       if(img){img.className='tdj-doll';img.alt=d.name.replace(/^.*：/,'');img.draggable=false;img.src=dollSrc;root.append(img);}
       const previous=previousDoll?.owner===owner&&previousDoll.id===d.id?previousDoll:null;
-      const windContext=windDragon?sprite.getContext('2d'):null;
-      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img,windDragon,windContext,
+      const windContext=dragonSprite?sprite.getContext('2d'):null;
+      dollFollower={...previous,owner,id:d.id,gfx:d.gfx,root,anchor,sprite,fallback:img,dragonSprite,windContext,
         windImage:windContext?.createImageData(windFrameWidth,windFrameHeight),windFrame:null};
-      if(!windDragon)MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
+      if(!dragonSprite)MonsterActions.preload(d.gfx,characterHeading,['idle','walk']);
       positionDoll(movementTime());
     }
   }
