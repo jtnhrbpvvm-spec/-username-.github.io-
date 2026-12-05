@@ -52,6 +52,11 @@ const ClassBuffs=(()=>{
  const AREA={205:1,210:1,215:1,220:1,225:1};
  const PASSIVE={233:1,234:1,235:1,236:1,237:1,238:1,239:1,[oil.lightfoot]:1,[oil.shieldMastery]:1};
  const oilArea={[oil.sweep]:{limit:3,scale:.7},[oil.riposte]:{limit:3,scale:.7},[oil.twinSweep]:{limit:5,scale:.85}};
+ function attackArea(id){
+  if(oilArea[id])return {radius:1,self:true,parasol:true};
+  if(AREA_TARGET[id]||illusionCubes.has(id)||id===225)return {radius:sk(id)?.area||3,self:true};
+  return null;
+ }
  // Utility skills (skillmode BODY_TO_MIND mp+2, BLOODY_SOUL mp+15, TELEPORT／MASS_TELEPORT, TELEPORT_TO_MATHER, CURE_POISON,
  // REMOVE_CURSE; L1J 魔力奪取 5–14 MP, 起死回生術 kills undead at 50%). Summon kinds go to data/summons.js.
  // `need` = needs another system and only explains why.
@@ -523,5 +528,5 @@ const ClassBuffs=(()=>{
   if(owner!==window.activeCharacterId||CharacterActions.dead)return [];
   return cubes.filter(c=>illusionCubes.has(c.id)&&c.mapId===(window.activeMapId||0)&&t<c.until);
  }
- return {visibleIllusionCubes,supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ return {visibleIllusionCubes,supportTarget,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;

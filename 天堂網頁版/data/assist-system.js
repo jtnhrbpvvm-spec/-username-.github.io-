@@ -137,21 +137,17 @@ const AssistSystem=(()=>{
  const pctOf=(v,m)=>m?v*100/m:0;
  const attackSkills=ids=>ids.filter(id=>PlayerSkills.supports(id)&&!/治癒|恢復/.test(playerSkillData.skills[id].name)&&!ClassBuffs.handles(id)||[132,187,207,218,229].includes(id));
  const oil=OilParasolRules.skillIds;
- const oilAttack=[oil.slash,oil.counter],oilArea=[oil.sweep,oil.riposte,oil.twinSweep];
+ const oilAttack=[oil.slash,oil.counter];
  const oilSkill=id=>Object.hasOwn(OilParasolRules.skills,id);
  function skillChoices(ids,field){
+  if(field==='aoeSkill')return ids.filter(id=>PlayerSkills.attackArea(id));
   if(job!=='油傘女')return attackSkills(ids);
-  const choices=field==='aoeSkill'?oilArea:field==='openSkill'?[...oilAttack,oil.decoy]:oilAttack;
+  const choices=field==='openSkill'?[...oilAttack,oil.decoy]:oilAttack;
   return [...choices.filter(id=>ids.includes(id)),...attackSkills(ids.filter(id=>!oilSkill(id)))];
  }
- function castAssistSkill(id){
-  if(!oilSkill(id))return PlayerSkills.cast(id);
+ function castAssistSkill(id,automatic=false){
+  if(!oilSkill(id))return PlayerSkills.cast(id,{automatic});
   return IslandCombat.mode==='auto'&&ClassBuffs.parasolAutoReady(id)&&PlayerSkills.cast(id,{automatic:true});
- }
- function areaCount(id){
-  if(!oilSkill(id))return IslandMonsters.around(worldX,worldY,state.aoeRange).length;
-  const targets=ClassBuffs.parasolAreaTargets(id);
-  return targets?.filter(m=>Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=state.aoeRange).length||0;
  }
  const summonSkill=()=>[51,162,154].find(id=>learned().includes(id))||null;
  function lowHp(){const ap=AutoPotion.snapshot;return ap.homeEnabled&&maxHp&&hp*100<=maxHp*ap.homeThreshold&&(tile(worldX,worldY)&48)!==16;}
@@ -308,7 +304,7 @@ const AssistSystem=(()=>{
    }else if(!oilSkill(opener))lastOpen=t;
   }
   // 範圍技能：周圍 N 格有 M 隻以上
-  if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&areaCount(state.aoeSkill)>=state.aoeCount){retry.set('aoe',now+1000);if(castAssistSkill(state.aoeSkill))return;}
+  if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&PlayerSkills.areaTargets(state.aoeSkill,t,state.aoeRange).length>=state.aoeCount){retry.set('aoe',now+1000);if(castAssistSkill(state.aoeSkill,true))return;}
   if(state.attackOn&&id&&learned().includes(id)&&IslandCombat.mode&&t?.hp&&maxMp&&mp*100>=maxMp*state.attackMp&&(retry.get('a')||0)<=now){if(!oilSkill(id)||castAssistSkill(id)){retry.set('a',now+800);if(!oilSkill(id))PlayerSkills.cast(id);}}
  }
  let lastRender=0;setInterval(()=>{track();tick();snap();if(dialog&&tab==='stats'&&Date.now()-lastRender>2000){lastRender=Date.now();render();}},300);
@@ -502,7 +498,9 @@ const AssistSystem=(()=>{
   const pickSkill=(field,label)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option('（選擇'+label+'）',''));for(const id of skillChoices(ids,field))s.append(new Option(sk(id).name+' · MP '+sk(id).mp,String(id),false,state[field]===id));s.onchange=()=>{save({[field]:s.value?Number(s.value):null});render();};return s;};
   const atk=pickSkill('attackSkill','攻擊技能');
   p.append(head('開怪技能'),group(row(sico(state.openSkill,4),'開怪技能','換到新目標（滿血）先放一次',pickSkill('openSkill','開怪技能')),row('💧','魔力 '+state.openMp+'% 以上',null,slider(state.openMp,0,99,v=>save({openMp:v})&&void render(),'%','開怪技能魔力門檻'),switcher(state.openOn,on=>save({openOn:on}),'自動開怪技能'))));
-  p.append(head('範圍技能'),group(row(sico(state.aoeSkill,53),'範圍技能','周圍 '+state.aoeRange+' 格有 '+state.aoeCount+' 隻以上時施放',pickSkill('aoeSkill','範圍技能')),
+  const area=PlayerSkills.attackArea(state.aoeSkill);
+  const areaHint=area?(area.self?'以角色為中心':'以目標為中心')+'，在 '+Math.min(area.radius,state.aoeRange)+' 格內有 '+state.aoeCount+' 隻以上時施放':'可設定已學會的範圍攻擊或控場技能';
+  p.append(head('範圍技能'),group(row(sico(state.aoeSkill,53),'範圍技能',areaHint,pickSkill('aoeSkill','範圍技能')),
    row('📏','範圍 '+state.aoeRange+' 格',null,slider(state.aoeRange,1,8,v=>save({aoeRange:v})&&void render(),' 格','範圍格數')),
    row('👥',state.aoeCount+' 隻以上',null,slider(state.aoeCount,2,10,v=>save({aoeCount:v})&&void render(),' 隻','怪物數量')),
    row('💧','魔力 '+state.aoeMp+'% 以上',null,slider(state.aoeMp,0,99,v=>save({aoeMp:v})&&void render(),'%','範圍技能魔力門檻'),switcher(state.aoeOn,on=>save({aoeOn:on}),'自動範圍技能'))));

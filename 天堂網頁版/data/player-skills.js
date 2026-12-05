@@ -69,6 +69,27 @@ const PlayerSkills = (() => {
     if(id>=181)return !!skill&&skill.target==='attack'&&skill.damage.some(Boolean);
     return !!skill&&(skill.damage.some(Boolean)||id===87);
   }
+  const isHealing=skill=>/治癒|恢復|體力回復|生命的祝福/.test(skill.name);
+  function attackArea(id){
+    const skill=skills[id];
+    if(!skill||!supports(id)||isHealing(skill))return null;
+    if(window.ClassBuffs?.handles(id))return ClassBuffs.attackArea(id);
+    const meta=window.PLAYER_ABILITY_DATA?.skills[id];
+    const radius=Number(skill.area??meta?.area)||0;
+    return radius>0?{radius,self:skill.target==='none'||meta?.range===-1}:null;
+  }
+  function areaTargets(id,mob=IslandMonsters.target,maxRadius=Infinity){
+    const area=attackArea(id);
+    if(!area)return [];
+    if(area.parasol){
+      return (ClassBuffs.parasolAreaTargets(id)||[]).filter(m=>Math.max(Math.abs(m.x-worldX),Math.abs(m.y-worldY))<=maxRadius);
+    }
+    if(!area.self&&(!mob?.hp||Math.max(Math.abs(mob.x-worldX),Math.abs(mob.y-worldY))>(skills[id].range>0?skills[id].range:10)||
+      !IslandCombat.clearShot(worldX,worldY,mob.x,mob.y)))return [];
+    const x=area.self?worldX:mob.x,y=area.self?worldY:mob.y;
+    return IslandMonsters.around(x,y,Math.min(area.radius,maxRadius))
+      .filter(target=>IslandCombat.clearShot(worldX,worldY,target.x,target.y));
+  }
   function cast(id,options={}){
     const skill=skills[id];
     if(skill&&knows(id)&&!supports(id))return errors('「'+skill.name+'」的效果尚未實作。');
@@ -78,13 +99,15 @@ const PlayerSkills = (() => {
     const now=movementTime();
     if(owner!==window.activeCharacterId){owner=window.activeCharacterId;cooldowns.clear();}
     if(now<(cooldowns.get(id)||0))return false;
-    const healing=/治癒|恢復|體力回復|生命的祝福/.test(skill.name);
+    const healing=isHealing(skill);
     if(healing&&window.GroupHealing?.isGroup(skill)&&window.LocalServerClient?.online)return GroupHealing.castOnline(skill);
     // 2026-11-20 手動施放單體治癒：有輔助目標（點隊友／召喚物／其他玩家）就補對方；範圍治癒、自動補血照舊補自己
     const ally=healing&&options.support&&!window.GroupHealing?.isGroup(skill)?window.ClassBuffs?.supportTarget?.(skill):null;
     if(ally===false)return false;
     if(ally)return healAlly(id,skill,ally,options,now);
-    const mob=IslandMonsters.target;
+    const area=attackArea(id);
+    const areaVictims=area?areaTargets(id):null;
+    const mob=area?.self?areaVictims[0]:IslandMonsters.target;
     if(!healing&&mob?.spawn.bot&&!window.FakePlayers?.canAttack(mob))return false;
     const range=skill.range>0?skill.range:10;
     if(!healing&&(!mob?.hp||Math.max(Math.abs(mob.x-worldX),Math.abs(mob.y-worldY))>range||
@@ -95,11 +118,10 @@ const PlayerSkills = (() => {
     if(!CharacterActions.play('skill'))return false;
     window.ClassBuffs?.reveal();
     cooldowns.set(id,now+skill.reuse);
-    IslandMonsters.playEffect(skill.gfx,healing?worldX:mob.x,healing?worldY:mob.y,now);
+    IslandMonsters.playEffect(skill.gfx,healing||area?.self?worldX:mob.x,healing||area?.self?worldY:mob.y,now);
     if(healing)window.GroupHealing?.applyAllies(skill,amount);
     if(!healing){
-      const area=Number(skill.area??(typeof PLAYER_ABILITY_DATA!=='undefined'?PLAYER_ABILITY_DATA.skills[id]?.area:0))||0,rangeMeta=typeof PLAYER_ABILITY_DATA!=='undefined'?PLAYER_ABILITY_DATA.skills[id]?.range:null;
-      const targets=area>0&&IslandMonsters.around?[...new Set([mob,...IslandMonsters.around(rangeMeta===-1?worldX:mob.x,rangeMeta===-1?worldY:mob.y,area)])]:[mob];
+      const targets=area?[...new Set([mob,...areaVictims])]:[mob];
       for(const victim of targets){if(!victim?.hp||victim.spawn.ally||victim!==mob&&victim.spawn.resident||victim.spawn.bot&&!window.FakePlayers?.canAttack(victim)||!IslandCombat.clearShot(worldX,worldY,victim.x,victim.y))continue;
        const hitResult=victim===mob?result:PlayerAbilityRules.magicAmount(skill,victim);
        window.ClassBuffs?.consumeErase?.(victim);
@@ -178,6 +200,6 @@ const PlayerSkills = (() => {
     return pane;
   };
   syncQuickSlots();
-  return {validate,knows,availableIds,isBook,learn,description,supports,cast,syncQuickSlots};
+  return {validate,knows,availableIds,isBook,learn,description,supports,attackArea,areaTargets,cast,syncQuickSlots};
 })();
 window.PlayerSkills=PlayerSkills;
