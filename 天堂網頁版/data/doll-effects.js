@@ -10,14 +10,14 @@ window.DollEffects=(()=>{
  const STAT={力量:'str',敏捷:'dex',體質:'con',智力:'int',精神:'wis',魅力:'cha'};
  const BUFF={通暢氣脈術:{dex:5},體魄強健術:{str:5},祝福魔法武器:{melee:2},魔法武器:{melee:2},狂暴術:{melee:5,ac:10},大地防護:{ac:-6},鋼鐵防護:{ac:-10},魔法屏障:{},生命之泉:{hpRegen:[16,10]},靈魂昇華:{}};
  // 機率法術的傷害（娃娃版，固定範圍）；緩速術／岩牢／毒咒給較小的傷害代替控制效果
- const SPELL={'火焰衝擊':[15,25],'列炎術':[20,35],'爆擊火焰衝擊':[30,50],'地獄火':[40,60],'極道落雷':[30,50],'魔法箭矢':[10,20],'毒咒':[8,14],'緩速術':[5,10],'岩牢':[8,14],'地龍震裂術':[40,60],'火龍流星雨':[40,60],'水龍高壓水柱':[40,60],'風龍爆裂颶風':[40,60]};
- const SPELL_EFFECT={'地龍震裂術':1812,'火龍流星雨':762};
+ const SPELL={'火焰衝擊':[15,25],'列炎術':[20,35],'爆擊火焰衝擊':[30,50],'地獄火':[40,60],'極道落雷':[30,50],'魔法箭矢':[10,20],'毒咒':[8,14],'緩速術':[5,10],'岩牢':[8,14],'地龍震裂術':[40,60],'火龍流星雨':[40,60],'水龍高壓水柱':[40,60],'風龍爆裂颶風':[40,60],'寂滅劍訣':[1,500]};
+ const SPELL_EFFECT={'地龍震裂術':1812,'火龍流星雨':762,'寂滅劍訣':20232};
  const cache=new Map();
  function parse(d){
   if(!d)return null;if(cache.has(d.id))return cache.get(d.id);
   const o={bonus:{},buffs:[],ac:0,mr:0,status:{},regen:[],gold:null,procs:[],guard:null,oilShieldBonus:0};const add=(k,n)=>{o.bonus[k]=(o.bonus[k]||0)+n};
   for(const raw of d.effects||[]){const e=String(raw).trim();let m;
-   if(e==='油傘女護盾值+200'){o.oilShieldBonus=200;continue;}
+   if((m=e.match(/^油傘女護盾值\+(\d+)$/))){o.oilShieldBonus=+m[1];continue;}
    if(BUFF[e]){o.buffs.push(e);for(const [k,v]of Object.entries(BUFF[e])){if(k==='ac')o.ac+=v;else if(k==='mr')o.mr+=v;else if(k==='hpRegen')o.regen.push({hp:true,sec:v[0],n:v[1]});else add(k,v);}continue;}
    if((m=e.match(/^(力量|敏捷|體質|智力|精神|魅力)\+(\d+)$/)))add(STAT[m[1]],+m[2]);
    else if((m=e.match(/^(體力上限|HP)\+(\d+)$/)))add('hp',+m[2]);
