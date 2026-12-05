@@ -15,8 +15,9 @@ window.DollEffects=(()=>{
  const cache=new Map();
  function parse(d){
   if(!d)return null;if(cache.has(d.id))return cache.get(d.id);
-  const o={bonus:{},buffs:[],ac:0,mr:0,status:{},regen:[],gold:null,procs:[],guard:null};const add=(k,n)=>{o.bonus[k]=(o.bonus[k]||0)+n};
+  const o={bonus:{},buffs:[],ac:0,mr:0,status:{},regen:[],gold:null,procs:[],guard:null,oilShieldBonus:0};const add=(k,n)=>{o.bonus[k]=(o.bonus[k]||0)+n};
   for(const raw of d.effects||[]){const e=String(raw).trim();let m;
+   if(e==='油傘女護盾值+200'){o.oilShieldBonus=200;continue;}
    if(BUFF[e]){o.buffs.push(e);for(const [k,v]of Object.entries(BUFF[e])){if(k==='ac')o.ac+=v;else if(k==='mr')o.mr+=v;else if(k==='hpRegen')o.regen.push({hp:true,sec:v[0],n:v[1]});else add(k,v);}continue;}
    if((m=e.match(/^(力量|敏捷|體質|智力|精神|魅力)\+(\d+)$/)))add(STAT[m[1]],+m[2]);
    else if((m=e.match(/^(體力上限|HP)\+(\d+)$/)))add('hp',+m[2]);
@@ -43,6 +44,7 @@ window.DollEffects=(()=>{
  }
  function active(){if(window.gameFlowState!=='playing')return null;const id=window.TdjSystems?.dolls?.active;if(!id||typeof gameCatalogData==='undefined')return null;const real=(typeof DOLL_ID_ALIASES!=='undefined'&&DOLL_ID_ALIASES[id])||id;return parse(gameCatalogData.dolls.find(d=>String(d.id)===String(real)));}
  const bonuses=()=>active()?.bonus||null;
+ const oilShieldBonus=()=>job==='油傘女'?(active()?.oilShieldBonus||0):0;
  function onHit(mob){
   const a=active();if(!a?.procs.length)return 0;
   let extra=0;
@@ -76,5 +78,5 @@ window.DollEffects=(()=>{
    key==='hpRegen'?'每 '+n[0]+' 秒回復 '+n[1]+' HP':labels[key]+(n>=0?' +':' ')+n).join('、');
   });
  }
- return {hasBuff:name=>active()?.buffs.includes(name)||false,buffDetails,bonuses,buffs:()=>active()?.buffs||[],ac:()=>active()?.ac||0,mr:()=>active()?.mr||0,status:()=>active()?.status||{},onHit,chanceReduction,parse};
+ return {hasBuff:name=>active()?.buffs.includes(name)||false,buffDetails,bonuses,oilShieldBonus,buffs:()=>active()?.buffs||[],ac:()=>active()?.ac||0,mr:()=>active()?.mr||0,status:()=>active()?.status||{},onHit,chanceReduction,parse};
 })();

@@ -14,7 +14,9 @@ const advancedDragonBonuses=[
  '近距離攻擊+20','近距離命中+20','遠距離攻擊+20','遠距離命中+20',
  '傷害減免+20','狩獵經驗值+25%','每18秒魔力恢復15'
 ];
+const chaosDollEffects=[...advancedDragonBonuses,'8%機率施放火龍流星雨','靈魂昇華','油傘女護盾值+200','油傘女攻擊傷害的三分之一轉為護盾'];
 (()=>{const fix={39039:{name:'小祭司',effects:['魔法武器']},80382:{effects:['遠距離攻擊+1','遠距離命中+2']},
+  39149:{effects:chaosDollEffects},39150:{effects:chaosDollEffects},
   // 2026-11-17 使用者：原版 DB 進擊巴拉卡斯／進擊林德拜爾的能力與召喚造型對調（頭像正確）→ 照一般巴拉卡斯（近距離、造型 12624）／林德拜爾（遠距離、12620）換回來
   80512:{effects:[...advancedDragonBonuses,'8%機率施放火龍流星雨'],gfx:12624},
   80513:{effects:[...advancedDragonBonuses,'8%機率施放風龍爆裂颶風'],gfx:12620},

@@ -17,7 +17,7 @@
 const ClassBuffs=(()=>{
  const sk=id=>playerSkillData.skills[id];
  const oil=OilParasolRules.skillIds;
- let oilShield=0,oilShieldMax=0,oilShieldBroken=false,oilShieldRechargeAt=0;
+ let oilShield=0,oilShieldMax=0,oilShieldBroken=false,oilShieldRechargeAt=0,oilShieldDollBonus=0;
  const buffs=new Map(),cooldowns=new Map();let debuffs=new WeakMap();let owner=null,cubes=[],dots=[],barrierSet=false;
  const now=()=>movementTime();
  const knows=id=>window.PlayerSkills?.knows(id)??(OwnedInventory.owner===window.activeCharacterId&&OwnedInventory.skills.ids.includes(id));
@@ -87,24 +87,52 @@ const ClassBuffs=(()=>{
  const oilLightfoot=()=>job==='油傘女'&&OwnedInventory.equippedWeaponType==='parasol'&&knows(oil.lightfoot)?2:0;
  const oilDodgeBonus=()=>oilLightfoot()+(on(oil.step)?SELF[oil.step].dodge:0);
  function dodge(){return sum('dodge')+oilLightfoot();}
- const shieldLeft=()=>on(oil.shield)?oilShield:0;
+ const dollShieldBonus=()=>window.DollEffects?.oilShieldBonus?.()||0;
+ function shieldLeft(){
+  if(!on(oil.shield))return 0;
+  const bonus=dollShieldBonus(),change=bonus-oilShieldDollBonus;
+  if(change){
+   oilShieldMax+=change;
+   if(change<0)oilShield=Math.max(0,oilShield+change);
+   oilShieldDollBonus=bonus;
+  }
+  return oilShield;
+ }
  const hasShieldMastery=()=>level()>=32&&knows(oil.shieldMastery);
+ function oilShieldCapacity(profile,bonus){
+  return OilParasolRules.shieldCapacity(profile.level,profile.attributes.wis,profile.weapon,hasShieldMastery())+bonus;
+ }
  function oilShieldStatus(){
-  if(window.gameFlowState!=='playing'||CharacterActions.dead||job!=='油傘女'||!knows(oil.shield))return null;
+  const bonus=dollShieldBonus();
+  if(window.gameFlowState!=='playing'||CharacterActions.dead||job!=='油傘女'||(!knows(oil.shield)&&!bonus))return null;
   const current=shieldLeft();
   if(current>0)return {current,max:oilShieldMax};
   if(OwnedInventory.equippedWeaponType!=='parasol')return null;
-  const {level,attributes,weapon}=PlayerClassStats.read();
-  return {current:0,max:OilParasolRules.shieldCapacity(level,attributes.wis,weapon,hasShieldMastery())};
+  return {current:0,max:oilShieldCapacity(PlayerClassStats.read(),bonus)};
  }
  function rechargeOilShield(weapon,damage){
-  if(!oilShieldBroken||now()<oilShieldRechargeAt||!hasShieldMastery()||!OilParasolRules.isWeapon(weapon))return;
+  if(!OilParasolRules.isWeapon(weapon))return;
+  const bonus=dollShieldBonus();
+  if(bonus){
+   const restored=Math.floor(damage/3);
+   if(restored<=0)return;
+   const current=shieldLeft(),t=now();
+   oilShieldDollBonus=bonus;
+   oilShieldMax=oilShieldCapacity(PlayerClassStats.read(),bonus);
+   oilShield=Math.min(oilShieldMax,current+restored);
+   oilShieldBroken=false;
+   buffs.set(oil.shield,Math.max(buffs.get(oil.shield)||0,t+10000));
+   if(!current)IslandMonsters.playParasol('recharge',worldX,worldY,t,{follow:'player'});
+   return;
+  }
+  if(!oilShieldBroken||now()<oilShieldRechargeAt||!hasShieldMastery())return;
   const shield=oilShieldStatus();
   if(!shield?.max||shield.current)return;
   const restored=Math.min(shield.max,Math.floor(damage/3));
   if(!(restored>0))return;
   const t=now();
   oilShieldMax=shield.max;
+  oilShieldDollBonus=0;
   oilShield=restored;
   oilShieldBroken=false;
   oilShieldRechargeAt=t+4000;
@@ -240,7 +268,9 @@ const ClassBuffs=(()=>{
   if(!PlayerRangedRules.meleeHits(profile,mob)){mob.rangedMissUntil=t+650;window.IslandNpcAi?.provoke(mob,[]);return;}
   IslandMonsters.playParasol('hit',mob.x,mob.y,t,{follow:mob});
   const base=OilParasolRules.baseDamage(profile.weapon,mob)+4+profile.meleeBonus;
+  const before=mob.hp;
   IslandMonsters.damage(mob,Math.max(1,Math.floor(base*scale)+extra));
+  if(dollShieldBonus()&&mob.hp<before)rechargeOilShield(profile.weapon,before-mob.hp);
  }
  function applyTarget(mob,id,dur,t){
   if(mob.spawn.bot&&!window.FakePlayers?.canAttack(mob))return;
@@ -375,7 +405,8 @@ const ClassBuffs=(()=>{
   }
   if(id===oil.shield){
    const mastery=hasShieldMastery();
-   oilShield=oilShieldMax=OilParasolRules.shieldCapacity(parasolProfile.level,parasolProfile.attributes.wis,parasolProfile.weapon,mastery);
+   oilShieldDollBonus=dollShieldBonus();
+   oilShield=oilShieldMax=oilShieldCapacity(parasolProfile,oilShieldDollBonus);
    oilShieldBroken=false;
    if(mastery)buffs.set(id,t+10000);
    IslandMonsters.playParasol('shield',worldX,worldY,t,{follow:'player'});
