@@ -40,11 +40,11 @@ const IslandMonsters = (() => {
     image.onload=()=>{if(image.decode)image.decode().then(ready,ready);else ready();};
     sheets.set(file,image);
     const src=(typeof nativeMonsterFiles!=='undefined'&&nativeMonsterFiles.has(file)?'assets/native-monsters/':'assets/island-monsters-v2/')+file+(/^monster-(layer|death)-1820-/.test(file)?'?v=screen-body2':/^dungeon-mob-(?:1321|1571)-\d+\.png$/.test(file)?'?v=ivory-alpha1':/^dungeon-mob-2975-\d+\.png$/.test(file)?'?v=dream-ghost-body1':/^dungeon-mob-(?:2727|2752|297[2-5])-\d+\.png$/.test(file)?'?v=dream-glow1':'');
-    if(!/^dungeon-mob-(?:1791|2738|2741|2747|2749|4017|4024|4025|4028|4029|4030)-\d+\.png$/.test(file)){
+    if(file!=='island-mob-1820-0.webp'&&!/^dungeon-mob-(?:1791|2738|2741|2747|2749|4017|4024|4025|4028|4029|4030)-\d+\.png$/.test(file)){
       image.src=src;
       return image;
     }
-    // 不死鳥與精靈的發光圖集以黑底加色，轉成透明圖層後再繪入怪物畫布。
+    // 不死鳥、精靈與火炎蛋的黑底發光圖集，先轉成透明圖層再繪入怪物畫布。
     const source=new Image();
     source.onload=()=>{
       const canvas=document.createElement('canvas');

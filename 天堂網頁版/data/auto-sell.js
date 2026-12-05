@@ -1,6 +1,6 @@
 // Per-character allowlist. Inventory conversion participates in the same save transaction.
 const AutoSell=(()=>{
- const money='etcitem:40308',protectedItems=new Set(AUTO_SELL_DATA.protectedItems),catalog=new Map(INTERFACE_CATALOG.items.map(i=>[i.kind+':'+i.id,i]));let state={enabled:false,keys:[]},host=null,owner='',message='',query='',drawerOpen=false;
+ const money='etcitem:40308',protectedItems=new Set(AUTO_SELL_DATA.protectedItems),catalog=new Map(INTERFACE_CATALOG.items.map(i=>[i.kind+':'+i.id,i]));let state={enabled:false,keys:[]},host=null,owner='',message='',query='',drawerOpen=false,saleKey=null;
  function validate(value){return {enabled:value?.enabled===true,keys:Array.isArray(value?.keys)?[...new Set(value.keys.filter(k=>typeof k==='string'&&k!==money&&catalog.has(k)))].slice(0,2000):[]};}
  function activate(value){state=validate(value);owner=window.activeCharacterId||'';close();}
  function action(key){const price=AUTO_SELL_DATA.prices[key]??(key.startsWith('etcitem:')?DOLL_RESALE_PRICES.get(Number(key.slice(8))):undefined);if(Number.isSafeInteger(price)&&price>=0)return {kind:'sell',price};return protectedItems.has(key)?{kind:'keep',price:0}:{kind:'delete',price:0};}
@@ -16,7 +16,8 @@ const a=action(row.key);if(a.kind==='keep'){kept.push(row);continue;}total+=a.pr
  function commit(next){if(window.gameFlowState!=='playing'||OwnedInventory.owner!==window.activeCharacterId)return false;const old=state;state=validate(next);if(!GameEntry.saveActive()){state=old;message='設定儲存失敗，已保留原設定。';return false;}message='設定已儲存。';if(state.enabled&&!OwnedInventory.applyChange(OwnedInventory.snapshot)){message='設定已儲存，物品處理失敗；背包內容未變更。';return false;}return true;}
  function add(key){if(key===money||!catalog.has(key)||action(key).kind==='keep')return false;if(state.keys.includes(key))return true;return commit({...state,keys:[...state.keys,key]});}
  function remove(key){return commit({...state,keys:state.keys.filter(k=>k!==key)});}
- function close(){host?.remove();host=null;}
+ const sellingCount=key=>OwnedInventory.items.reduce((count,e)=>e.key===key&&!e.slot&&!e.enchant&&!e.soul&&!e.weaponBlessing?count+e.count:count,0);
+ function close(){host?.remove();host=null;saleKey=null;}
  const style=document.createElement('style');style.textContent=`
 .auto-sell-window{position:absolute;top:1%;right:8px;z-index:50;width:min(480px,calc(100% - 16px));height:78%;max-height:620px;box-sizing:border-box;display:flex;flex-direction:column;background:#102635f5;border:2px solid #9a9474;color:#edddb4;box-shadow:0 8px 28px #0009;padding:10px 12px;pointer-events:auto;container:autosell / inline-size}
 .auto-sell-heading{display:flex;align-items:center;gap:8px;cursor:move;touch-action:none}
@@ -36,6 +37,10 @@ const a=action(row.key);if(a.kind==='keep'){kept.push(row);continue;}total+=a.pr
 .auto-sell-row small{font-size:11px;color:#c6d4cb;margin-top:2px}
 .auto-sell-status{font-size:12px;color:#f4c76f;margin:4px 0 0}
 .auto-sell-status:empty{display:none}
+.auto-sell-actions{display:flex;flex-direction:column;gap:4px}
+.auto-sell-sale{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px;padding:8px;background:#1d3443;border:1px solid #8b9c98}
+.auto-sell-sale label,.auto-sell-sale output{grid-column:1/-1;overflow-wrap:anywhere}
+.auto-sell-sale input{width:100%;min-width:0;height:34px;box-sizing:border-box;background:#122331;border:1px solid #778d99;color:#fff;padding:3px 6px}
 .auto-sell-drawer{margin-top:6px;border:1px solid #778d9977;border-radius:4px;padding:0 4px}
 .auto-sell-drawer>summary{cursor:pointer;min-height:32px;display:list-item;align-content:center;font-weight:600;font-size:13px;color:#edddb4}
 .auto-sell-drawer[open]>summary{border-bottom:1px solid #778d9966;margin-bottom:4px}
@@ -46,12 +51,35 @@ const a=action(row.key);if(a.kind==='keep'){kept.push(row);continue;}total+=a.pr
  .auto-sell-row:nth-child(even){border-left:1px solid #7290a066}
 }
 `;document.head.append(style);
+ function saleForm(key){
+  const form=uiElement('form','auto-sell-sale'),item=catalog.get(key),rule=action(key),max=sellingCount(key);
+  const title=uiElement('label','',item.name+'（可售 '+max+' 個）');
+  const quantity=uiElement('input');quantity.type='number';quantity.min='1';quantity.max=String(max);quantity.step='1';quantity.value='1';
+  quantity.setAttribute('aria-label','販售數量');
+  const total=uiElement('output'),confirm=uiElement('button','','確認販售'),cancel=uiElement('button','','取消');
+  confirm.type='submit';cancel.type='button';cancel.onclick=()=>{saleKey=null;render();};
+  const valid=count=>Number.isSafeInteger(count)&&count>0&&count<=sellingCount(key)&&count*rule.price<=2147483647;
+  const update=()=>{const count=quantity.valueAsNumber;confirm.disabled=!valid(count);total.textContent=valid(count)?'可得 '+(count*rule.price).toLocaleString()+' 天幣':'請輸入有效的販售數量。';};
+  quantity.oninput=update;
+  form.onsubmit=event=>{
+   event.preventDefault();
+   const count=quantity.valueAsNumber;
+   if(window.gameFlowState!=='playing'||OwnedInventory.owner!==window.activeCharacterId||!valid(count))return update();
+   message=OwnedInventory.trade(key,count,count*rule.price,true);
+   if(!message){message='已販售 '+item.name+' ×'+count+'，獲得 '+(count*rule.price).toLocaleString()+' 天幣。';saleKey=null;}
+   render();
+  };
+  form.append(title,quantity,confirm,cancel,total);update();return form;
+ }
  function render(){if(!host)return;const body=host.querySelector('.auto-sell-scroll'),toggle=host.querySelector('input[type=checkbox]');toggle.checked=state.enabled;host.querySelector('.auto-sell-status').textContent=message;body.replaceChildren();
-  const row=(target,key,chosen)=>{const item=catalog.get(key);if(!item)return;const r=uiElement('div','auto-sell-row'),info=uiElement('div'),name=uiElement('strong','',item.name),detail=uiElement('small','',label(key)),b=uiElement('button','',chosen?'移除':'加入');b.type='button';b.dataset.itemKey=key;b.dataset.command=chosen?'remove':'add';b.disabled=!chosen&&action(key).kind==='keep';b.onclick=()=>{chosen?remove(key):add(key);render();};info.append(name,detail);const picture=itemIcon(item);picture.loading="eager";r.append(picture,info,b);target.append(r);};
-  const grid=(target,keys,chosen)=>{if(!keys.length)return;const list=uiElement('div','auto-sell-grid');for(const key of keys)row(list,key,chosen(key));target.append(list);};
+  if(saleKey)body.append(saleForm(saleKey));
+  const row=(target,key,chosen,held)=>{const item=catalog.get(key);if(!item)return;const r=uiElement('div','auto-sell-row'),info=uiElement('div'),name=uiElement('strong','',item.name),detail=uiElement('small','',label(key)),b=uiElement('button','',chosen?'移除':'加入'),actions=uiElement('div','auto-sell-actions');b.type='button';b.dataset.itemKey=key;b.dataset.command=chosen?'remove':'add';b.disabled=!chosen&&action(key).kind==='keep';b.onclick=()=>{chosen?remove(key):add(key);render();};actions.append(b);
+   if(held&&action(key).kind==='sell'&&sellingCount(key)>0){const sell=uiElement('button','','販售');sell.type='button';sell.onclick=()=>{saleKey=key;message='';render();body.scrollTop=0;body.querySelector('.auto-sell-sale input').focus();};actions.append(sell);}
+   info.append(name,detail);const picture=itemIcon(item);picture.loading="eager";r.append(picture,info,actions);target.append(r);};
+  const grid=(target,keys,chosen,held=false)=>{if(!keys.length)return;const list=uiElement('div','auto-sell-grid');for(const key of keys)row(list,key,chosen(key),held);target.append(list);};
   const held=[...new Set(OwnedInventory.items.map(e=>e.key))].filter(k=>k!==money&&catalog.has(k)),matching=k=>!query||catalog.get(k).name.includes(query);
   body.append(uiElement('h3','','身上道具（'+held.length+'）'));
-  const heldVisible=held.filter(matching);grid(body,heldVisible,key=>state.keys.includes(key));
+  const heldVisible=held.filter(matching);grid(body,heldVisible,key=>state.keys.includes(key),true);
   if(!heldVisible.length)body.append(uiElement('p','auto-sell-help auto-sell-empty',query?'身上沒有符合搜尋的道具。':'身上沒有可加入的道具。'));
   const drawer=uiElement('details','auto-sell-drawer'),summary=uiElement('summary','','自動販賣清單（'+state.keys.length+'）');drawer.open=drawerOpen;drawer.addEventListener('toggle',()=>{if(drawer.isConnected)drawerOpen=drawer.open;});drawer.append(summary);
   grid(drawer,state.keys.filter(matching),()=>true);
