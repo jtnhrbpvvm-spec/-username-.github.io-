@@ -30,6 +30,7 @@ const OfflineIdle=(()=>{
  function onKill(mob){
   if(!streak||!auto()||mapId()!==streak.mapId)return;
   const id=mob.spawn.npcId;streak.kills++;const n=streak.npcs[id]??={count:0,exp:mob.spawn.npc.exp||0};n.count++;
+  if(streak.mapId===303){const level=mob.spawn.npc.level;if(Number.isInteger(level)&&level>=6&&level<=70){n.levels??={};n.levels[level]=(n.levels[level]||0)+1;}}
  }
  async function beat(force=false){
   if(pending||beating||!streak||!streak.qualified)return;
@@ -54,13 +55,30 @@ const OfflineIdle=(()=>{
   }
   else beat();
  }
+ function offlineMonster(record,npcId,entry){
+  if(record.mapId!==303)return ()=>({spawn:{npcId,npc:{exp:entry.exp},mapId:record.mapId}});
+  const source=typeof islandMonsterSpawns!=='undefined'?islandMonsterSpawns.find(s=>s.mapId===303&&s.npcId===npcId&&!s.resident&&!s.ally&&!s.bot):null;
+  const npc=source?.npc||(typeof islandMonsterTemplates!=='undefined'?islandMonsterTemplates[npcId]:null)||{};
+  const boss=!!source?.boss||/BOSS/i.test(npc.name||'');
+  const [min,max]=IslandMonsters.dreamIslandLevelRange(303,boss);
+  const levels=Object.entries(entry.levels||{}).map(([level,count])=>[Number(level),count])
+   .filter(([level,count])=>Number.isInteger(level)&&level>=min&&level<=max&&Number.isSafeInteger(count)&&count>0);
+  const total=levels.reduce((sum,[,count])=>sum+count,0);
+  return ()=>{
+   // 新紀錄依實際擊殺等級比例；舊紀錄沒有等級時，沿用夢幻之島的隨機生成範圍。
+   let level=min;
+   if(total){let roll=Math.random()*total;for(const [value,count]of levels){roll-=count;if(roll<0){level=value;break;}}}
+   else if(max>min)level=min+Math.floor(Math.random()*(max-min+1));
+   return {spawn:{...source,npcId,mapId:303,npc:{...npc,exp:entry.exp,level}}};
+  };
+ }
  function simulate(record,ms){
   const perMs=record.ms>0?record.kills/record.ms:0,kills=Math.floor(perMs*ms);
-  const pool=Object.entries(record.npcs||{}).filter(([,n])=>n.count>0),total=pool.reduce((s,[,n])=>s+n.count,0);
+  const pool=Object.entries(record.npcs||{}).filter(([,n])=>n.count>0).map(([id,n])=>({count:n.count,mob:offlineMonster(record,+id,n)})),total=pool.reduce((s,n)=>s+n.count,0);
   let experience=0;const loot=new Map();
   for(let i=0;i<kills&&total;i++){
-   let r=Math.random()*total,pick=pool[0];for(const p of pool){r-=p[1].count;if(r<0){pick=p;break}}
-   const res=PlayerProgression.roll({spawn:{npcId:+pick[0],npc:{exp:pick[1].exp},mapId:record.mapId}});
+   let r=Math.random()*total,pick=pool[0];for(const p of pool){r-=p.count;if(r<0){pick=p;break}}
+   const res=PlayerProgression.roll(pick.mob());
    experience+=res.experience;for(const d of res.loot){const o=loot.get(d.key)||{key:d.key,count:0,name:d.name};o.count+=d.count;loot.set(d.key,o)}
   }
   return {kills,experience,loot:[...loot.values()]};
