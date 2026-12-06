@@ -615,3 +615,12 @@ NPC 穿衣服（2026-11-13）：
 - tools/check-weapon-blessing.cjs 支援 BLESSING_TEST_ROLE／BLESSING_TEST_WEAPON／BLESSING_TEST_ENCHANT；實測 +6 赤燄油傘及 +6 武士刀，原本普通／祝福武器強化卷軸與新卷軸均能選取。原卷軸對 +6 油傘仍維持 +6 上限、不扣卷軸；新卷軸可繼續獨立祝福。
 - 視窗、道具說明及更新公告統一寫「已經精煉過的武器也能使用，精煉值不變」，不以 +6 作為使用條件。
 - 「背包裡沒有可用這張卷軸強化的裝備」來自 item-effects.js openEnchant，不是賦予祝福卷軸。盔甲強化卷軸在背包沒有可強化盔甲時會出現；武器強化卷軸則在沒有可強化武器（含 safenchant 小於 0 的武器、已毀損武器）時出現。
+
+【2026-12-06 掛機掉落統計完整顯示】
+- data/assist-system.js 的 statsPage 取消只列數量最多 30 種道具的限制；stats.items 仍依本次 AUTO 掛機累計，所有已記錄的道具種類完整顯示，依數量由多至少排序。
+- 統計歸零、重新整理及切換角色的重置規則維持原樣。index.html 更新 assist-system.js 快取版本，玩家更新說明見 data/entry-updates.json v20261206a。
+
+【2026-12-06 夢幻之島離線掛機等級修正】
+- data/offline-idle.js onKill 在夢幻之島（Map 303）的本機離線紀錄增加每種怪物的 levels 等級擊殺次數；不變更角色或背包存檔。
+- offlineMonster 在結算前還原該島怪物來源及首領旗標，新紀錄按實際擊殺等級比例取樣。舊紀錄缺少等級時，小怪按既有 6～70 等範圍重新取樣，首領固定 70 等。無法還原舊紀錄實際擊殺的等級比例。
+- simulate 仍共用 PlayerProgression.roll；賦予祝福卷軸維持怪物 60 等以上、一般怪 0.3%、首領 1%，其他地圖保留原結算流程。index.html 更新離線功能快取版本，更新說明併入 v20261206a。

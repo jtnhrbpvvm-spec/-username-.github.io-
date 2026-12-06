@@ -539,7 +539,7 @@ const AssistSystem=(()=>{
   const fmt=tm>=3600?Math.floor(tm/3600)+' 小時 '+Math.floor(tm%3600/60)+' 分':Math.floor(tm/60)+' 分 '+tm%60+' 秒';
   p.append(head('本次掛機（AUTO 中才計算）'),group(row('⏱️','掛機時間',fmt),row('⚔️','擊殺 '+stats.kills.toLocaleString()+' 隻',per(stats.kills)),row('✨','經驗 +'+stats.exp.toLocaleString(),per(stats.exp)),
    row(ico('etcitem:40308','💰'),'天幣 +'+stats.coins.toLocaleString(),per(stats.coins)+'（含自動出售；自動購買花掉的不扣）'),row('💀','死亡 '+stats.deaths+' 次',null)));
-  const items=Object.entries(stats.items).sort((a,b)=>b[1]-a[1]).slice(0,30);
+  const items=Object.entries(stats.items).sort((a,b)=>b[1]-a[1]);
   p.append(head('獲得道具'),items.length?group(...items.map(([k,n])=>row(ico(k,'📦'),(catalog.get(k)?.name||k)+' ×'+n.toLocaleString(),null))):el('p','assist-note','（還沒有）'));
   const reset=el('button','act','統計歸零');reset.type='button';reset.onclick=()=>{resetStats();render();};p.append(group(row('🔄','重新開始計算','重新整理或換角色也會歸零',reset)));return p;}
  // 方案分頁：3 組設定一鍵切換；把目前設定複製給同帳號其他角色
