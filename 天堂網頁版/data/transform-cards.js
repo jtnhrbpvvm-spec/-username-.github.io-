@@ -50,6 +50,49 @@ window.TransformCards = (() => {
     save();
     return got;
   }
+  const fusionPool = grade => book.filter(card => card.g === grade && !card.unavailable);
+  function fusionRecipe(tier) {
+    const {fusionRates, fusionCost} = TdjSystems.dolls;
+    const rate = fusionRates[tier], grade = tier + 1;
+    if (!Number.isInteger(tier) || !rate || !ensure() || !fusionPool(grade + 1).length) return null;
+    const candidates = fusionPool(grade).map(card => ({
+      card, count: (state.owned[card.n] || 0) - (card.n === state.active ? 1 : 0)
+    })).filter(row => row.count > 0).sort((a, b) => b.count - a.count);
+    const available = candidates.reduce((sum, row) => sum + row.count, 0);
+    const materials = [];
+    let remaining = fusionCost;
+    for (const {card, count} of candidates) {
+      const used = Math.min(count, remaining);
+      materials.push({card, count: used});
+      remaining -= used;
+      if (!remaining) break;
+    }
+    return {rate, available, materials};
+  }
+  function fuse(tier) {
+    if (window.gameFlowState !== 'playing' || window.CharacterActions?.dead) return false;
+    const recipe = fusionRecipe(tier);
+    if (!recipe || recipe.available < TdjSystems.dolls.fusionCost) return false;
+    const success = Math.random() * 100 < recipe.rate;
+    const pool = fusionPool(tier + (success ? 2 : 1));
+    const reward = pool[Math.floor(Math.random() * pool.length)];
+    const owned = {...state.owned};
+    for (const {card, count} of recipe.materials) {
+      owned[card.n] -= count;
+      if (!owned[card.n]) delete owned[card.n];
+    }
+    if ((owned[reward.n] || 0) >= Number.MAX_SAFE_INTEGER) {
+      toast('變身卡數量已達上限，材料未消耗。');
+      return false;
+    }
+    owned[reward.n] = (owned[reward.n] || 0) + 1;
+    const next = {...state, owned};
+    try { localStorage.setItem(storageKey(owner), JSON.stringify(next)); }
+    catch { toast('儲存失敗，合成材料未消耗。'); return false; }
+    state = next;
+    toast('變身卡合成' + (success ? '成功' : '失敗') + '：獲得 ' + label(reward.n) + ' ×1');
+    return {success, reward};
+  }
   function speedPct(card, label) {
     for (const effect of card?.fx || []) { const m = new RegExp('^' + label + ' \\+(\\d+)%').exec(effect); if (m) return Number(m[1]); }
     return 0;
@@ -302,7 +345,7 @@ window.TransformCards = (() => {
   };
 
   return {
-    book, draw, activate, deactivate, canAttack, reconcileEquipment, onDeath, gradeWeights, canEquip, rules,
+    book, draw, fuse, fusionRecipe, activate, deactivate, canAttack, reconcileEquipment, onDeath, gradeWeights, canEquip, rules,
     get deathAppearance() { return deathAppearance; },
     get canCast() { ensure(); return window.activeTransformCard?.p?.m !== 0; },
     label,

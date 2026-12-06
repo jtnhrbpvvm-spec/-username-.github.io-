@@ -1933,66 +1933,87 @@ function openGameCatalog(type) {
     }
   }
 
-  if (type === 'transforms') {
-    const status = uiElement('span', 'game-catalog-status', '');
-    const toolbar = uiElement('div', 'game-catalog-toolbar');
-    toolbar.append(status);
-    results.prepend(toolbar);
-    status.update = () => { status.textContent = '已收集 ' + TransformCards.collected + ' / ' + entries.length + (TransformCards.active ? ' · 變身中：' + TransformCards.active : ''); };
-    var transformStatus = status;
-  }
-  if (type === 'dolls' || type === 'enchant' || type === 'wuhun') {
-    const status = uiElement('span', 'game-catalog-status', '');
-    const toolbar = uiElement('div', 'game-catalog-toolbar');
-    let refreshDollFusion;
-    if (type === 'dolls') {
-      toolbar.append(catalogButton('製作',()=>runGameMenuAction('craft')),catalogButton('扭蛋',()=>runGameMenuAction('gacha')));
+  let refreshFusion;
+  function addFusion(toolbar) {
+      const isCard = type === 'transforms';
+      const name = isCard ? '變身卡' : '魔法娃娃';
+      const unit = isCard ? '張' : '隻';
+      const dollApi = TdjSystems.dolls;
+      const api = isCard ? TransformCards : dollApi;
+      const recipeFor = tier => {
+        const recipe = api.fusionRecipe(tier);
+        if (!recipe || !isCard) return recipe;
+        return {...recipe, from:lineageWGrades[tier+1][0], to:lineageWGrades[tier+2][0]};
+      };
+      const itemName = item => isCard ? TransformCards.label(item.n) : item.name;
       const fusion = uiElement('section','wuhun-fuse-panel');
-      fusion.id = 'doll-fusion';
+      fusion.id = isCard ? 'transform-fusion' : 'doll-fusion';
       fusion.hidden = true;
       const recipes = uiElement('div');
       const outcome = uiElement('p');
       outcome.setAttribute('role','status');
-      const dollApi = TdjSystems.dolls;
-      refreshDollFusion = ()=>{
+      refreshFusion = ()=>{
         if(fusion.hidden)return;
         recipes.replaceChildren();
         dollApi.fusionRates.forEach((_,tier)=>{
-          const recipe = dollApi.fusionRecipe(tier);
+          const recipe = recipeFor(tier);
           if(!recipe)return;
           const row = uiElement('div','wuhun-fuse-row');
           const action = catalogButton('合成',()=>{
-            const current = dollApi.fusionRecipe(tier);
+            const current = recipeFor(tier);
             if(!current||current.available<dollApi.fusionCost)return;
-            const materials = current.materials.map(({doll,count})=>doll.name+' ×'+count).join('、');
+            const materials = current.materials.map(({card,doll,count})=>itemName(card||doll)+' ×'+count).join('、');
             if(!window.confirm('消耗 '+materials+'？'))return;
-            const result = dollApi.fuse(tier);
+            const result = api.fuse(tier);
             if(!result)return;
-            outcome.textContent = (result.success?'合成成功':'合成失敗')+'，獲得 '+result.reward.name+' ×1。';
+            outcome.textContent = (result.success?'合成成功':'合成失敗')+'，獲得 '+itemName(result.reward)+' ×1。';
             updateCounts();
             refreshCards();
           },'wuhun-fuse-go');
           action.disabled = recipe.available<dollApi.fusionCost;
-          action.setAttribute('aria-label','合成'+recipe.to+'娃娃');
+          action.setAttribute('aria-label','合成'+recipe.to+(isCard?'變身卡':'娃娃'));
           row.append(uiElement('span','',recipe.from+' ×'+dollApi.fusionCost+' → '+recipe.to+' ×1'),
-            uiElement('small','','可用 '+recipe.available+' 隻｜成功率 '+recipe.rate+'%'),action);
+            uiElement('small','','可用 '+recipe.available+' '+unit+'｜成功率 '+recipe.rate+'%'),action);
           recipes.append(row);
         });
       };
       const button = catalogButton('合成',()=>{
         fusion.hidden = !fusion.hidden;
         button.setAttribute('aria-expanded',String(!fusion.hidden));
-        refreshDollFusion();
+        refreshFusion();
       });
       button.setAttribute('aria-expanded','false');
       button.setAttribute('aria-controls',fusion.id);
       fusion.append(
-        uiElement('strong','','魔法娃娃合成'),
-        uiElement('p','','使用 4 隻同品階的初階娃娃，可混合不同種類。召喚中或已進化的娃娃不會列入材料。'),
-        uiElement('p','','成功隨機獲得 1 隻下一品階娃娃，失敗則隨機獲得 1 隻同品階娃娃。'),
+        uiElement('strong','',name+'合成'),
+        uiElement('p','',isCard
+          ? '使用 4 張同品階變身卡，可混合不同種類。變身中保留 1 張。'
+          : '使用 4 隻同品階的初階娃娃，可混合不同種類。召喚中或已進化的娃娃不會列入材料。'),
+        uiElement('p','','成功隨機獲得 1 '+unit+'下一品階'+name+'，失敗則隨機獲得 1 '+unit+'同品階'+name+'。'),
         recipes,outcome
       );
-      toolbar.append(button,uiElement('small','doll-sort-note','依稀有度排列：一般→超越'),fusion);
+      toolbar.append(button);
+      if (!isCard) toolbar.append(uiElement('small','doll-sort-note','依稀有度排列：一般→超越'));
+      toolbar.append(fusion);
+  }
+  if (type === 'transforms') {
+    const status = uiElement('span', 'game-catalog-status', '');
+    const toolbar = uiElement('div', 'game-catalog-toolbar');
+    addFusion(toolbar);
+    toolbar.append(status);
+    results.prepend(toolbar);
+    status.update = () => {
+      status.textContent = '已收集 ' + TransformCards.collected + ' / ' + entries.length + (TransformCards.active ? ' · 變身中：' + TransformCards.active : '');
+      refreshFusion();
+    };
+    var transformStatus = status;
+  }
+  if (type === 'dolls' || type === 'enchant' || type === 'wuhun') {
+    const status = uiElement('span', 'game-catalog-status', '');
+    const toolbar = uiElement('div', 'game-catalog-toolbar');
+    if (type === 'dolls') {
+      toolbar.append(catalogButton('製作',()=>runGameMenuAction('craft')),catalogButton('扭蛋',()=>runGameMenuAction('gacha')));
+      addFusion(toolbar);
     }
     // 2026-11-17 使用者：武魂真身上方的測試按鈕（取得武魂／取得 5 個）取消，改成「武魂提煉」
     if (type === 'wuhun') { const panel=uiElement('div','wuhun-fuse-panel');panel.hidden=true;
@@ -2009,7 +2030,7 @@ function openGameCatalog(type) {
     toolbar.append(status);
     results.prepend(toolbar);
     status.update = () => {
-      if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; refreshDollFusion(); }
+      if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; refreshFusion(); }
       if (type === 'enchant') { const c = TdjSystems.enchant.current(); status.textContent = c ? c.weapon.item.name + '：' + c.level.name : '武器未附魔'; }
       if (type === 'wuhun') { const w = entries.find(x => String(x.w.id) === String(TdjSystems.wuhun.active)); status.textContent = w ? '裝備中：' + w.name : '未裝備武魂'; }
     };
