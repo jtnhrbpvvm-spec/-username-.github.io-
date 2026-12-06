@@ -25,4 +25,13 @@
   let pick=pool.filter(([,l])=>l>=lv&&l<=lv+20).sort((a,c)=>a[1]-c[1]).slice(0,6);if(!pick.length)pick=pool.slice(-6);
   for(const [mob] of pick)(drops[mob]??=[]).push({id:item,min:1,max:1,chance});
  }
+ // 輕足秘笈改由說話之島與亞丁大陸的低等狩獵怪掉落。
+ const lightfootBook=980044;
+ for(const npcId of [70984,81159]){
+  if(drops[npcId])drops[npcId]=drops[npcId].filter(drop=>drop.id!==lightfootBook);
+ }
+ for(const npcId of [45019,45033,45041,45060,45065,45064,45082,45079]){
+  const list=drops[npcId]??=[];
+  if(!list.some(drop=>drop.id===lightfootBook))list.push({id:lightfootBook,min:1,max:1,chance:10000});
+ }
 })();

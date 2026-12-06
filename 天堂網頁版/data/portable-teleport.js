@@ -41,6 +41,41 @@ window.PortableTeleport=(()=>{
  }
  function routeDrops(route){return [...new Set([...(window.DBGameRules?.supplementalDropNames(route.mapId,route.x,route.y)||[]),...route.drops])];}
  function matches(route,text){const q=text.trim().toLowerCase();return !q||[route.name,...route.monsters,...routeDrops(route)].some(s=>s.toLowerCase().includes(q));}
+ let oilBookLocations;
+ function showOilBookResults(text){
+  const q=text.trim().normalize('NFKC').toLowerCase().replace(/[()\s]/g,'');
+  if(!q||typeof OilParasolRules==='undefined')return false;
+  const books=OilParasolRules.bookItems.filter(book=>book.name.normalize('NFKC').toLowerCase().replace(/[()\s]/g,'').includes(q));
+  if(!books.length)return false;
+  if(!oilBookLocations){
+   oilBookLocations=new Map(OilParasolRules.bookItems.map(book=>[book.id,new Map()]));
+   for(const spawn of islandMonsterSpawns){
+    const mapId=spawn.mapId||0;
+    if(spawn.resident||spawn.ally||spawn.bot||!WorldMaps.has(mapId))continue;
+    const npc=spawn.npc||islandMonsterTemplates[spawn.npcId];
+    if(npc?.kind!=='L1Monster')continue;
+    for(const drop of killRewardData.drops[spawn.npcId]||[]){
+     const locations=oilBookLocations.get(drop.id);
+     if(!locations||drop.chance<=0||drop.max<=0)continue;
+     const key=mapId+':'+spawn.npcId;
+     if(!locations.has(key))locations.set(key,{mapId,name:npc.name,point:spawn.point});
+    }
+   }
+  }
+  body.append(el('h3','pt-group-title','油傘秘笈掉落地點'));
+  for(const book of books){
+   const locations=[...oilBookLocations.get(book.id).values()].sort((a,b)=>a.mapId-b.mapId);
+   const result=el('details','pt-book-result');
+   result.open=books.length===1;
+   result.append(el('summary','',book.name+' · '+locations.length+' 處'));
+   for(const {mapId,name,point} of locations){
+    result.append(el('p','pt-monster',WorldMaps.name(mapId)+' · '+name+(point?'（'+point.join(', ')+'）':'')));
+   }
+   if(!locations.length)result.append(el('p','pt-muted','目前沒有已登錄的怪物掉落。'));
+   body.append(result);
+  }
+  return true;
+ }
  async function travel(id){
   if(busy)return {ok:false,message:'正在準備傳送，請稍候。'};const route=byId.get(Number(id));if(!route)return {ok:false,message:'找不到傳送地點。'};
   let error=blocked();if(error)return {ok:false,message:error};const level=Number(window.activeCharacterLevel)||1;
@@ -87,6 +122,7 @@ window.PortableTeleport=(()=>{
    if(route.category==='island'&&route.monsterDetails?.length){body.append(el('h4','',dreamLevels?'怪物配置':'原始怪物配置'));for(const m of route.monsterDetails){const levels=IslandMonsters.dreamIslandLevelRange(route.mapId,m.name.startsWith('[BOSS]'));const randomLevel=levels&&levels[0]!==levels[1];const level=randomLevel?levels.join('～'):levels?.[0]??m.level;const hp=randomLevel?levels.map(value=>IslandMonsters.dreamIslandHpAtLevel(m.hp,value).toLocaleString()).join('～'):m.hp.toLocaleString();body.append(el('p','pt-monster',m.name+' · Lv.'+level+' · HP '+hp+' · '+m.count+' 隻 · 重生 '+m.respawn.join('～')+' 秒'));}}else body.append(el('p','pt-muted',route.monsters.length?'怪物：'+route.monsters.slice(0,12).join('、'):'村莊／傳送據點'));
    body.append(el('h4','','掉落物'));const drops=el('div','pt-drops'),q=query.trim().toLowerCase(),available=routeDrops(route),filtered=available.filter(n=>n.toLowerCase().includes(q)),shown=(q&&filtered.length?filtered:available).slice(0,40);for(const name of shown)drops.append(el('span','',name));if(!shown.length)drops.append(el('p','pt-muted','此據點附近沒有已登錄的怪物掉落。'));body.append(drops);return;
   }
+  const foundBooks=showOilBookResults(query);
   const visible=routes.filter(r=>r.category===tab&&matches(r,query)&&(!group||r.group===group));
   if(group&&!query.trim()){body.append(button('‹ 返回'+(categories.find(c=>c[0]===tab)?.[1]||'')+'列表',()=>{group=null;render();}));body.append(el('h3','pt-group-title',group));}
   else if(!query.trim()){
@@ -102,7 +138,7 @@ window.PortableTeleport=(()=>{
    }
   }
   for(const route of visible){const row=button('',()=>{selected=route;render();},'pt-route'),left=el('span','pt-destination');left.append(el('strong','',route.name),el('small','',route.levels?'Lv.'+route.levels.join('～'):route.category==='village'?'村莊／據點':'傳送據點'));row.append(left,el('span','pt-cost','◆ '+route.price.toLocaleString()),el('span','pt-arrow','›'));row.disabled=busy;body.append(row);}
-  if(!visible.length)body.append(el('p','pt-empty','此分類沒有符合條件的地點。'));
+  if(!visible.length&&!foundBooks)body.append(el('p','pt-empty','此分類沒有符合條件的地點。'));
  }
  function close(){session++;win?.remove();win=body=notice=null;}
  function open(){
