@@ -1,5 +1,5 @@
 // 每日任務（使用者 2026-11-17 定）：每天 10 個任務、清晨 5 點重置、不能重抽；每完成 1 個給 10 鑽（每日最多 100 鑽）；
-//  10 個全部完成給「每日獎勵箱」（巧克力蛋糕×5、[1階] 200% 經驗藥水×5、傭兵任務令牌×5）。
+//  10 個全部完成給「每日獎勵箱」（巧克力蛋糕×5、[1階] 200% 經驗藥水×5、傭兵任務令牌×5、鑽石抽獎卷×1）。
 //  傭兵任務令牌：每日免費接取用完後，可額外接取傭兵任務。
 //  任務依角色等級、日期、角色編號固定抽出（同一天同一角色永遠是同一組）。進度存在角色存檔 character.daily。
 //  鑽石：本機離線版加在角色存檔（entry-flow.js saveActiveCharacter 收 takeDiamonds）；連線版走伺服器 /api/daily/claim（伺服器限每日 10 次）。
@@ -9,7 +9,7 @@ const DailyQuests=(()=>{
  const CHEST=990101,TOKEN=990102,DIAMOND_PER=10,RESET_HOUR=5;
  const FISH_TARGETS=new Set([46048,46049,46050,46051,46052]);
  const SHARK_TARGET=45160,SHARK_MAP=63,SHARK_LABEL='擊殺 伊娃王國海底的鯊魚';
- const CHEST_ITEMS=[['etcitem:49138',5],['etcitem:44104',5],['etcitem:'+TOKEN,5]];
+ const CHEST_ITEMS=[['etcitem:49138',5],['etcitem:44104',5],['etcitem:'+TOKEN,5],['etcitem:990105',1]];
  const dayKey=()=>{const d=new Date(Date.now()-RESET_HOUR*3600e3);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();};
  const lv=()=>Number(window.activeCharacterLevel)||1;
  const playing=()=>window.gameFlowState==='playing'&&!!window.activeCharacterId&&window.OwnedInventory?.owner===window.activeCharacterId;
@@ -78,7 +78,7 @@ const DailyQuests=(()=>{
  const use=OwnedInventory.use.bind(OwnedInventory);
  OwnedInventory.use=function(uid){
   const e=OwnedInventory.items.find(x=>x.uid===uid);
-  if(e?.item?.kind==='etcitem'&&e.item.id===CHEST){if(!playing())return false;const next=OwnedInventory.snapshot;if(!DBGameRules.takeItem(next,'etcitem:'+CHEST,1))return false;for(const [k,n] of CHEST_ITEMS)if(!DBGameRules.addItem(next,k,n)){toast('背包空間不足，請整理後再開。');return false;}if(!OwnedInventory.applyChange(next))return false;toast('打開每日獎勵箱：巧克力蛋糕×5、200% 經驗藥水×5、傭兵任務令牌×5');return true;}
+  if(e?.item?.kind==='etcitem'&&e.item.id===CHEST){if(!playing())return false;const next=OwnedInventory.snapshot;if(!DBGameRules.takeItem(next,'etcitem:'+CHEST,1))return false;for(const [k,n] of CHEST_ITEMS)if(!DBGameRules.addItem(next,k,n)){toast('背包空間不足，請整理後再開。');return false;}if(!OwnedInventory.applyChange(next))return false;toast('打開每日獎勵箱：巧克力蛋糕×5、200% 經驗藥水×5、傭兵任務令牌×5、鑽石抽獎卷×1');return true;}
   const healing=!!e&&window.NativePotions?.isHealing(e.key),food=e?.item?.type==='food',r=use(uid);
   if(r===true){if(healing)bump('potion');if(food)bump('food');}return r;
  };

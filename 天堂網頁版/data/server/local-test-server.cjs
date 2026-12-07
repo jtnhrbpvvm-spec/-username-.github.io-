@@ -392,7 +392,21 @@ function createGameServer(options={}){
      // ---- 武魂扭蛋機（2026-11-17）：伺服器擲骰、扣鑽石、發武魂 ----
      if(route==='/api/gacha/wuhun'||route==='/api/gacha/doll'||route==='/api/gacha/style'){
       const GACHA=route==='/api/gacha/doll'?DOLL_GACHA:WUHUN_GACHA;
-      const count=input.count===10?10:input.count===1?1:fail(400,'召喚次數不正確。'),cost=GACHA.prices[count],balance=int(c.diamonds||0,0);if(balance<cost)fail(400,'鑽石不足，需要 '+cost+' 鑽石。');
+      const count=input.count===10?10:input.count===1?1:fail(400,'召喚次數不正確。');
+      const raffle=(c.inventory||[]).filter(item=>item.key==='etcitem:990105'&&!item.slot&&item.count>0);
+      const {tickets,diamonds:cost}=WUHUN_GACHA.quote(count,raffle.reduce((sum,item)=>sum+item.count,0),GACHA.prices[count]);
+      if(input.expectedTickets!==undefined&&input.expectedTickets!==tickets)fail(409,'抽獎卷數量已變更，請重新確認費用。');
+      const balance=int(c.diamonds||0,0);if(balance<cost)fail(400,'鑽石不足，需要 '+cost+' 鑽石。');
+      if(tickets){
+       let remaining=tickets;
+       for(const item of raffle){
+        const used=Math.min(item.count,remaining);
+        item.count-=used;
+        remaining-=used;
+        if(!remaining)break;
+       }
+       c.inventory=c.inventory.filter(item=>item.key!=='etcitem:990105'||item.count>0);
+      }
       if(route==='/api/gacha/style'){
        c.styleDraws=int((c.styleDraws||0)+count,0);
        c.diamonds=balance-cost;

@@ -3,7 +3,11 @@
 //  必須在 owned-inventory.js 之前載入。
 (()=>{
  const tpl=INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===40737),rule=ITEM_USE_RULES.definitions['etcitem:40737'];if(!tpl||!rule)return;
- for(const [id,name,icon] of [[990101,'每日獎勵箱','assets/interface/client-icons/998.png'],[990102,'傭兵任務令牌','assets/interface/client-icons/1342.png']]){
+ for(const [id,name,icon] of [
+  [990101,'每日獎勵箱','assets/interface/client-icons/998.png'],
+  [990102,'傭兵任務令牌','assets/interface/client-icons/1342.png'],
+  [990105,'鑽石抽獎卷','assets/interface/items/diamond-raffle.webp']
+ ]){
   if(!INTERFACE_CATALOG.items.some(i=>i.kind==='etcitem'&&i.id===id))INTERFACE_CATALOG.items.push({...tpl,id,name,icon,type:'other',allowed:[...tpl.allowed],bonuses:{...tpl.bonuses},damage:[...tpl.damage],sourceRules:{}});
   ITEM_USE_RULES.definitions['etcitem:'+id]??={...rule,stackable:true};
  }

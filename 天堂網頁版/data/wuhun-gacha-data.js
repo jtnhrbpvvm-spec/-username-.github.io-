@@ -1,5 +1,5 @@
 // 武魂扭蛋機（2026-11-17 使用者審核）：鑽石百貨公司「扭蛋機」改名「武魂扭蛋機」，伺服器（/api/gacha/wuhun）與遊戲共用。
-//  獎池：上品～四神獸共 42 種武魂。單抽 150 鑽、十連 1350 鑽（九折）；十連保底至少 1 個極品以上；沒有大保底。
+//  獎池：上品～四神獸共 42 種武魂。十連保底至少 1 個極品以上。
 //  機率（該等級合計，等級內平均分配）：上品 55%、極品 25%、千年 12%、萬年 5.6%、上古 2%、四神獸 0.4%。
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.WUHUN_GACHA=api;})(typeof window!=='undefined'?window:globalThis,()=>{
  const tiers=[
@@ -11,6 +11,10 @@
   {tier:'四神獸',rate:.4,ids:[39271,39272,39273,39274]}
  ];
  const prices={1:300,10:2800};
+ function quote(count,available,price){
+  const tickets=Math.min(count,available);
+  return {tickets,diamonds:Math.ceil((count-tickets)*price/count)};
+ }
  // 依機率抽一次；random 回傳 [0,1)。minTier＝保底最低等級（十連保底用），從該等級以上依原比例重抽。
  function roll(random,minTier=0){const pool=tiers.slice(minTier),total=pool.reduce((n,t)=>n+t.rate,0);let r=random()*total;
   for(const t of pool){if(r<t.rate){const id=t.ids[Math.min(t.ids.length-1,Math.floor(random()*t.ids.length))];return {id,key:'etcitem:'+id,tier:t.tier,rank:tiers.indexOf(t)};}r-=t.rate;}
@@ -18,5 +22,5 @@
  // 一次召喚：十連若沒有極品以上，最後一抽改從極品以上重抽。
  function draw(count,random){const out=[];for(let i=0;i<count;i++)out.push(roll(random));
   if(count===10&&!out.some(x=>x.rank>=1))out[9]=roll(random,1);return out;}
- return {tiers,prices,roll,draw};
+ return {tiers,prices,quote,roll,draw};
 });

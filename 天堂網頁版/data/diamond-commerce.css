@@ -50,3 +50,6 @@
 .dc-framed-result .dc-summon-ok{min-width:60px;min-height:44px;padding:1cqw 6cqw;font-size:3.5cqw;line-height:1.2;flex:none}
 
 @media(max-width:700px) and (orientation:portrait){.dc-style-summon{overflow:hidden}.dc-style-summon video{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(256vw,calc(76dvh * 16 / 9));max-width:none;height:auto;max-height:none}}
+
+.dc-raffle-count{color:#f3d894;white-space:nowrap}
+@media(max-width:700px){.dc-heading{position:relative;flex-wrap:wrap;padding-right:48px}.dc-heading .dc-close{position:absolute;right:0;top:0}}

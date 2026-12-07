@@ -16,6 +16,8 @@ test('十連一定有極品以上；固定亂數時落在正確等級',()=>{
 test('伺服器依新價格發武魂與造型抽取次數，鑽石不足不扣',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lineage-gacha-')),file=path.join(dir,'t.sqlite');
  const items={};for(const t of G.tiers)for(const id of t.ids)items['etcitem:'+id]={kind:'etcitem',stackable:true,trade:true};
+ for(const t of D.tiers)for(const id of t.ids)items['etcitem:'+id]={kind:'etcitem',stackable:false,trade:true};
+ items['etcitem:990105']={kind:'etcitem',stackable:true,trade:false};
  const settings={items,classes:{騎士:{base:{str:20,dex:15,con:10,wis:10,cha:10,int:10},points:0}}};
  const server=createGameServer({database:file,settings});await new Promise(r=>server.listen(0,'127.0.0.1',r));const db=new DatabaseSync(file),base='http://127.0.0.1:'+server.address().port;
  async function api(route,data,cookie){const response=await fetch(base+route,{method:'POST',headers:{'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(data)});return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0]};}
@@ -31,6 +33,30 @@ test('伺服器依新價格發武魂與造型抽取次數，鑽石不足不扣',
   r=await api('/api/gacha/style',{characterId:'g',count:1},auth.cookie);assert.equal(r.status,400);assert.equal(char().styleDraws,11);
   r=await api('/api/gacha/wuhun',{characterId:'g',count:1},auth.cookie);assert.equal(r.status,400);assert.equal(char().diamonds,100);
   r=await api('/api/gacha/wuhun',{characterId:'g',count:5},auth.cookie);assert.equal(r.status,400);
+  const state=JSON.parse(db.prepare('SELECT payload FROM states WHERE user_id=?').get(auth.data.user.id).payload);
+  state.characters[0].diamonds=0;
+  state.characters[0].inventory.push({uid:'raffle',key:'etcitem:990105',count:3,slot:null});
+  db.prepare('UPDATE states SET payload=? WHERE user_id=?').run(JSON.stringify(state),auth.data.user.id);
+  r=await api('/api/gacha/doll',{characterId:'g',count:10,expectedTickets:3},auth.cookie);
+  assert.equal(r.status,400);assert.equal(char().inventory.find(item=>item.uid==='raffle').count,3);
+  for(const [kind,left] of [['doll',2],['wuhun',1],['style',0]]){
+   r=await api('/api/gacha/'+kind,{characterId:'g',count:1,expectedTickets:1},auth.cookie);
+   assert.equal(r.status,200);
+   assert.equal(char().diamonds,0);
+   assert.equal(char().inventory.find(item=>item.uid==='raffle')?.count||0,left);
+   if(kind==='style')assert.equal(r.data.styleDraws,12);
+   else assert.equal(r.data.results.length,1);
+  }
+  r=await api('/api/gacha/style',{characterId:'g',count:1,expectedTickets:1},auth.cookie);
+  assert.equal(r.status,409);assert.equal(char().styleDraws,12);
+  const mixed=JSON.parse(db.prepare('SELECT payload FROM states WHERE user_id=?').get(auth.data.user.id).payload);
+  mixed.characters[0].diamonds=2000;
+  mixed.characters[0].inventory.push({uid:'raffle-a',key:'etcitem:990105',count:1},{uid:'raffle-b',key:'etcitem:990105',count:2});
+  db.prepare('UPDATE states SET payload=? WHERE user_id=?').run(JSON.stringify(mixed),auth.data.user.id);
+  r=await api('/api/gacha/doll',{characterId:'g',count:10,expectedTickets:3},auth.cookie);
+  assert.equal(r.status,200);assert.equal(r.data.results.length,10);
+  assert.equal(char().diamonds,40);
+  assert(!char().inventory.some(item=>item.key==='etcitem:990105'));
  }finally{server.close();db.close();}
 });
 // 魔法娃娃扭蛋機（2026-11-17）：89 隻、機率合計 100%、十連保底高級以上、伺服器路由會發娃娃道具

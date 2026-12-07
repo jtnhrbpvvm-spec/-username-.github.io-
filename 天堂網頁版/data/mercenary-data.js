@@ -35,7 +35,8 @@
    {id:'identify5',key:'etcitem:40126',count:5,cost:20},
    {id:'armor1',key:'etcitem:40074',count:1,cost:80},
    {id:'weapon1',key:'etcitem:40087',count:1,cost:150},
-   {id:'repair-scroll',key:'etcitem:990202',count:1,cost:500}
+   {id:'repair-scroll',key:'etcitem:990202',count:1,cost:500},
+   {id:'diamond-raffle',key:'etcitem:990105',count:1,cost:300}
   ]
  };
  return rules;

@@ -80,13 +80,18 @@ window.OwnedInventory=(()=>{
   }else refresh();
   return true;
  }
- function reward(gain,loot,consumeUid=null){
+ function reward(gain,loot,consume=null){
   const tdj=window.TdjSystems;
   const enchantLoot=tdj ? loot.filter(tdj.isEnchantLoot) : [];
   if(enchantLoot.length)loot=loot.filter(drop=>!tdj.isEnchantLoot(drop));
   const autoLoot=window.AutoSell?.prepareLoot(loot);if(autoLoot?.error)return false;if(autoLoot)loot=autoLoot.rows;
   let next=clone(entries);
-  if(consumeUid!==null){const row=next.find(e=>e.uid===consumeUid&&!e.slot);if(!row||row.count<1)return false;deduct(next,row.uid,1);}
+  const materials=Array.isArray(consume)?consume:consume===null?[]:[{uid:consume,count:1}];
+  for(const {uid,count} of materials){
+   const row=next.find(e=>e.uid===uid&&!e.slot);
+   if(!row||!Number.isSafeInteger(count)||count<1||row.count<count)return false;
+   deduct(next,uid,count);
+  }
   for(const drop of loot){
    const candidate=clone(next);
    if(!addItems(candidate,drop.key,drop.count,true))return false;
