@@ -123,11 +123,7 @@ const TmCloud=(()=>{
   try{
    const {data,error}=await (await sdk()).auth.signInWithPassword({email,password});
    if(error)throw error;
-   if(!data.user?.email_confirmed_at)throw Error('請先到信箱完成驗證。');
-   user=data.user;
-   install(await rpc('tm_load_roster'));
-   if(document.querySelector('#login-remember')?.checked){try{localStorage.setItem(rememberedLoginAccountKey,email);}catch{}}
-   if(!enterLoginAccount(accountKey()))throw Error('無法開啟角色名冊。');
+   await openAccount(data.user,email);
    return true;
   }catch(error){
    user=null;
@@ -135,6 +131,18 @@ const TmCloud=(()=>{
    say(/not confirmed/i.test(error.message)?'請先到信箱完成驗證。':/invalid.*(credentials|login)/i.test(error.message)?'電子郵件或密碼錯誤。':'無法登入，請確認信箱已驗證、網路可用後重試。');
    return false;
   }finally{authBusy=false;}
+ }
+ async function openAccount(account,email){
+  if(!account?.email_confirmed_at)throw Error('請先到信箱完成驗證。');
+  user=account;
+  try{
+   install(await rpc('tm_load_roster'));
+   if(document.querySelector('#login-remember')?.checked){try{localStorage.setItem(rememberedLoginAccountKey,email);}catch{}}
+   if(!enterLoginAccount(accountKey()))throw Error('無法開啟角色名冊。');
+  }catch(error){
+   user=null;
+   throw error;
+  }
  }
  async function logout(){
   if(!user)return prevLogout();
@@ -222,21 +230,41 @@ const TmCloud=(()=>{
    return password.value;
   };
  }
- const landing=purpose=>location.origin+location.pathname+'?tm_email='+purpose;
+ const landing=purpose=>(config.siteUrl||location.origin+location.pathname)+'?tm_email='+purpose;
+ function signupError(error){
+  const messages={
+   user_already_exists:'這個電子郵件已經註冊，請直接登入或使用忘記密碼。',
+   email_exists:'這個電子郵件已經註冊，請直接登入或使用忘記密碼。',
+   email_address_invalid:'電子郵件格式不符，請輸入可收信的信箱。',
+   email_address_not_authorized:'目前的寄信服務無法寄信到這個地址。',
+   weak_password:'密碼不符合安全要求，請換一組較長的密碼。',
+   over_email_send_rate_limit:'寄信太頻繁，請稍後再試。',
+   over_request_rate_limit:'註冊操作太頻繁，請稍後再試。',
+   signup_disabled:'伺服器目前暫停註冊。'
+  };
+  if(messages[error.code])return messages[error.code];
+  const code=/^[a-z0-9_]{1,60}$/.test(error.code||'')?error.code:null;
+  return code?'註冊未完成（'+code+'）。':'連線或註冊未完成，請確認網路後再試。';
+ }
  function openRegister(){
   if(authBusy||document.querySelector('.tm-cloud-mask'))return false;
   const {form,close}=dialog('註冊帳號'),email=emailField(form),password=passwordFields(form),msg=el('p','tm-cloud-msg');
-  form.append(msg);buttons(form,[['關閉',close],['寄出驗證信',null,true]]);
+  form.append(msg);buttons(form,[['關閉',close],['建立帳號',null,true]]);
   authForm(form,msg,async()=>{
    const address=emailOf(email.value);
    if(!validEmail(address))throw Error('請輸入可收信的電子郵件。');
    const client=await sdk();
    const {data,error}=await client.auth.signUp({email:address,password:password(),options:{emailRedirectTo:landing('signup')}});
-   if(error)throw Error(/too many|rate limit/i.test(error.message)?'寄信太頻繁，請稍後再試。':'註冊未完成，請確認信箱和密碼後重試。');
+   if(error)throw Error(signupError(error));
    document.querySelector('#login-account').value=address;
    if(data.session){
-    await client.auth.signOut({scope:'local'});
-    return '帳號已建立，請關閉視窗後登入。';
+    try{await openAccount(data.user,address);}
+    catch{
+     await client.auth.signOut({scope:'local'}).catch(()=>{});
+     throw Error('帳號已建立，但角色名冊未能開啟。請關閉視窗後重新登入。');
+    }
+    setTimeout(close,0);
+    return;
    }
    return '若可註冊，驗證信會寄到這個信箱。點信中連結完成驗證後即可登入。';
   });
@@ -296,7 +324,7 @@ const TmCloud=(()=>{
  document.querySelector('label[for="login-account"]').textContent='電子郵件';
  Object.assign(loginInput,{type:'email',maxLength:254,placeholder:'輸入已驗證的電子郵件'});
  Object.assign(passwordInput,{autocomplete:'current-password',placeholder:'輸入密碼'});
- message('.entry-note','以已驗證的電子郵件登入。雲端目前同步角色名冊。');
+ message('.entry-note','以電子郵件和密碼登入。雲端目前同步角色名冊。');
  message('.selection-bottom small','角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
  const form=document.querySelector('#login-form'),links=el('div','tm-cloud-links');
  css();
