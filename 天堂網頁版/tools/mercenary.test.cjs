@@ -42,12 +42,46 @@ test('傭兵登記、雇用付費、公會抽成、點數發放、合約與點�
   patch(boss,c=>{c.mercContract.until=Date.now()-1;});
   r=await api('/api/merc/claim',{characterId:'boss'},boss.cookie);assert.equal(r.status,200);const reward=MERC.missionReward(40,1,'hunt');assert.deepEqual(r.data.reward,reward);
   assert.equal(char(boss).inventory.find(e=>e.key==='etcitem:40308').count,reward.gold);assert.equal(char(boss).mercContract,null);
+  assert.equal(char(boss).mercMissionDaily.used,1);
   // 點數商店
   const item=MERC.shop.find(x=>x.key==='etcitem:40100');
   r=await api('/api/merc/shop',{characterId:'merc',itemId:item.id},merc.cookie);assert.equal(r.status,200);
   assert.equal(char(merc).mercPoints,MERC.points(4)+MERC.points(1)-item.cost);assert.equal(char(merc).inventory.find(e=>e.key==='etcitem:40100').count,item.count);
   patch(merc,c=>{c.mercPoints=1;});r=await api('/api/merc/shop',{characterId:'merc',itemId:item.id},merc.cookie);assert.equal(r.status,400,'點數不足');
+  const start=(useToken=false)=>api('/api/merc/hire',{characterId:'boss',mercId:'merc',hours:1,mode:'mission',missionId:'patrol',useToken},boss.cookie);
+  const dismiss=()=>api('/api/merc/dismiss',{characterId:'boss'},boss.cookie);
+  patch(boss,c=>{c.mercMissionDaily.used=9;});
+  assert.match((await start(true)).data.error,/仍有免令牌接取額度/);
+  assert.equal((await start()).status,200);
+  assert.equal(char(boss).mercMissionDaily.used,10);
+  assert.equal((await dismiss()).status,200);
+  const before=char(boss).diamonds;
+  assert.equal((await start()).status,400);
+  assert.match((await start(true)).data.error,/需要 1 枚/);
+  assert.equal(char(boss).diamonds,before);
+  patch(boss,c=>{c.diamonds=0;c.inventory.push({uid:'token',key:MERC.missionTokenKey,count:2,slot:null});});
+  const ownerBefore=char(merc);
+  const tokenHire=await start(true);
+  assert.equal(tokenHire.status,200);
+  assert.equal(tokenHire.data.contract.cost,0);
+  assert.equal(char(boss).diamonds,0);
+  assert.equal(char(merc).diamonds,ownerBefore.diamonds);
+  assert.equal(char(merc).mercPoints,ownerBefore.mercPoints+MERC.points(1));
+  assert.equal(char(boss).inventory.find(e=>e.uid==='token').count,1);
+  assert.equal((await start()).status,409);
+  assert.equal(char(boss).inventory.find(e=>e.uid==='token').count,1);
+  assert.equal((await dismiss()).status,200);
+  patch(boss,c=>{c.diamonds=before;c.mercMissionDaily.day='2000-01-01';});
+  assert.equal((await start()).status,200);
+  assert.equal(char(boss).mercMissionDaily.used,1);
+  assert.equal(char(boss).inventory.find(e=>e.uid==='token').count,1);
+  assert.equal((await dismiss()).status,200);
   // 撤下
   r=await api('/api/merc/withdraw',{characterId:'merc'},merc.cookie);assert.equal(r.status,200);r=await api('/api/merc/board',{characterId:'boss'},boss.cookie);assert.equal(r.data.board.length,0);
  }finally{server.close();db.close();}
+});
+test('免費接取以臺灣時間清晨五點分日',()=>{
+ const date=offset=>Date.parse('2026-12-07T'+offset+'+08:00');
+ assert.equal(MERC.missionDay(date('04:59:59')),'2026-12-06');
+ assert.equal(MERC.missionDay(date('05:00:00')),'2026-12-07');
 });

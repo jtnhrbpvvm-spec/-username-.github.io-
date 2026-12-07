@@ -5,6 +5,13 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MERCENARY_RULES=api;})(typeof window!=='undefined'?window:globalThis,()=>{
  const rules={
   feeRate:.2,
+  freeMissions:10,
+  missionTokenKey:'etcitem:990102',
+  // 臺灣時間每天 05:00 重置，與伺服器的時區設定無關。
+  missionDay:(now=Date.now())=>new Date(now+3*3600000).toISOString().slice(0,10),
+  freeMissionsUsed(record,now=Date.now()){
+   return record?.day===this.missionDay(now)?record.used:0;
+  },
   hours:[1,2,4,8],
   priceMin:1,priceMax:500,            // 每小時鑽石
   suggestPrice:level=>Math.max(1,Math.round(level/5)),

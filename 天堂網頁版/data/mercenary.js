@@ -61,7 +61,7 @@ const Mercenary=(()=>{
   const k=contract(),now=Date.now();
   if(!k){body.append(el('div','dc-empty','目前沒有雇用傭兵，到「傭兵公告板」挑一位吧。'));return;}
   const box=el('div','merc-register'),mission=R.missions.find(m=>m.id===k.missionId);
-  box.append(el('h3','',k.name+'｜'+k.role+'｜Lv.'+k.level),el('p','merc-meta',k.mode==='follow'?'跟隨打怪':'任務：'+(mission?.name||'')+(mission?'（'+mission.note+'）':'')),el('p','merc-meta','雇用 '+k.hours+' 小時，支付 💎 '+k.cost));
+  box.append(el('h3','',k.name+'｜'+k.role+'｜Lv.'+k.level),el('p','merc-meta',k.mode==='follow'?'跟隨打怪':'任務：'+(mission?.name||'')+(mission?'（'+mission.note+'）':'')),el('p','merc-meta','雇用 '+k.hours+' 小時，支付 '+(k.mode==='mission'&&k.cost===0?'傭兵任務令牌 ×1':'💎 '+k.cost)));
   if(k.mode==='follow'){box.append(el('p','merc-meta',k.until>now?'剩餘 '+fmtTime(k.until-now):'合約已到期'));const end=button('解約',()=>run('/api/merc/dismiss',{},'已解約，傭兵離開了。'));end.disabled=busy;box.append(end);}
   else{
    const reward=R.missionReward(k.level,k.hours,k.missionId),done=k.until<=now,bar=el('div','merc-bar'),fill=el('span');fill.style.width=Math.min(100,Math.round((now-k.start)/(k.until-k.start)*100))+'%';bar.append(fill);
@@ -72,8 +72,11 @@ const Mercenary=(()=>{
   body.append(box);
  }
  function missionView(body){
-  const k=contract(),active=!!(k&&(k.mode==='follow'?k.until>Date.now():!k.claimed)),tokens=()=> (window.OwnedInventory?.items||[]).filter(e=>e.key==='etcitem:990102'&&!e.slot).reduce((n,e)=>n+e.count,0);
-  body.append(el('h2','','可接傭兵任務'),el('p','dc-muted','選擇任務、雇用傭兵與派遣時數。每次需 1 個傭兵任務令牌及雇用鑽石；任務完成後在「我的傭兵」領取經驗與金幣。'));
+  const k=contract(),active=!!(k&&(k.mode==='follow'?k.until>Date.now():!k.claimed)),tokens=()=> (window.OwnedInventory?.items||[]).filter(e=>e.key===R.missionTokenKey&&!e.slot).reduce((n,e)=>n+e.count,0);
+  const freeLeft=()=>R.freeMissions-R.freeMissionsUsed(me()?.mercMissionDaily);
+  const needsToken=()=>freeLeft()<=0;
+  const payment=(merc,hours)=>needsToken()?'傭兵任務令牌 ×1':merc?'💎 '+merc.price*hours:'依傭兵與派遣時數計算';
+  body.append(el('h2','','可接傭兵任務'),el('p','dc-muted','每天前 '+R.freeMissions+' 次接取免令牌，臺灣時間 05:00 重置。額外接取每次只消耗 1 枚傭兵任務令牌。完成後可在「我的傭兵」領獎。'));
   if(!online())body.append(el('p','dc-muted','登入本機多人伺服器後即可選擇傭兵並接取任務。'));
   if(active){body.append(el('p','merc-meta','目前已有傭兵合約，完成或解約後才能接取下一個任務。'));if(k.mode==='mission')contractView(body);}
   const grid=el('div','dc-products merc-grid merc-missions');
@@ -83,11 +86,28 @@ const Mercenary=(()=>{
    if(!merc.options.length){const opt=el('option','',online()?(board?'目前沒有可雇用傭兵':'載入傭兵中…'):'登入後選擇傭兵');opt.value='';merc.append(opt);}
    for(const h of R.hours){const opt=el('option','',h+' 小時');opt.value=h;hours.append(opt);}
    const reward=el('p','merc-meta'),cost=el('p','merc-cost'),reason=el('p','merc-meta');
-   const selected=()=>board?.find(m=>String(m.id)===merc.value),canTake=()=>online()&&!busy&&!active&&!!selected()&&tokens()>0&&(me()?.diamonds||0)>=selected().price*Number(hours.value);
-   const take=button('接取任務',()=>{if(!canTake())return;const m=selected(),h=Number(hours.value),key='mission:'+mission.id+':'+m.id+':'+h;if(armed!==key){armed=key;take.textContent='確認支付 💎'+m.price*h+' ＋令牌 ×1';return;}armed=null;run('/api/merc/hire',{mercId:m.id,hours:h,mode:'mission',missionId:mission.id},'已接取「'+mission.name+'」，由 '+m.name+' 執行。',true);});
-   const sync=()=>{armed=null;take.textContent='接取任務';const m=selected(),h=Number(hours.value);if(m){const r=R.missionReward(m.level,h,mission.id);reward.textContent='獎勵：經驗 +'+r.experience.toLocaleString()+'、金幣 +'+r.gold.toLocaleString();cost.textContent='費用：💎 '+m.price*h+' ＋令牌 ×1';}else{reward.textContent='獎勵依傭兵等級與派遣時數計算';cost.textContent='每次消耗傭兵任務令牌 ×1，另付傭兵雇用費';}
-    reason.textContent=!online()?'需登入多人伺服器':active?'已有進行中的傭兵合約':!m?(board?'目前沒有可雇用傭兵':'正在載入傭兵'):tokens()<1?'缺少傭兵任務令牌（每日任務全部完成可得）':(me()?.diamonds||0)<m.price*h?'鑽石不足':'可接取｜持有令牌 '+tokens()+' 個';take.disabled=!canTake();merc.disabled=hours.disabled=!online()||busy||active;};
-   merc.onchange=hours.onchange=sync;sync();card.append(el('h3','',mission.name),el('p','merc-meta',mission.note),merc,hours,reward,cost,reason,take);grid.append(card);
+   const selected=()=>board?.find(m=>String(m.id)===merc.value);
+   const enoughDiamonds=(m,h)=>(me()?.diamonds||0)>=m.price*h;
+   const canTake=useToken=>online()&&!busy&&!active&&!!selected()&&needsToken()===useToken&&(useToken?tokens()>0:enoughDiamonds(selected(),Number(hours.value)));
+   function accept(useToken){
+    if(!canTake(useToken)){sync();return;}
+    const m=selected(),h=Number(hours.value),key='mission:'+mission.id+':'+m.id+':'+h+':'+useToken;
+    if(armed!==key){
+     sync();
+     armed=key;
+     (useToken?useTokenButton:take).textContent='確認支付 '+payment(m,h);
+     return;
+    }
+    armed=null;
+    run('/api/merc/hire',{mercId:m.id,hours:h,mode:'mission',missionId:mission.id,useToken},'已接取「'+mission.name+'」，由 '+m.name+' 執行。',true);
+   }
+   const take=button('接取任務',()=>accept(false));
+   const useTokenButton=button('使用傭兵令牌',()=>accept(true));
+   const actions=el('div','merc-mission-actions');actions.append(take,useTokenButton);
+   const sync=()=>{armed=null;take.textContent='接取任務';useTokenButton.textContent='使用傭兵令牌';const m=selected(),h=Number(hours.value);if(m){const r=R.missionReward(m.level,h,mission.id);reward.textContent='獎勵：經驗 +'+r.experience.toLocaleString()+'、金幣 +'+r.gold.toLocaleString();}else reward.textContent='獎勵依傭兵等級與派遣時數計算';
+    cost.textContent='費用：'+payment(m,h);
+    reason.textContent=!online()?'需登入多人伺服器':active?'已有進行中的傭兵合約':!m?(board?'目前沒有可雇用傭兵':'正在載入傭兵'):needsToken()?(tokens()>0?'可額外接取｜持有令牌 '+tokens()+' 枚':'免費接取已用完，缺少傭兵任務令牌'):!enoughDiamonds(m,h)?'鑽石不足':'今日免費接取剩餘 '+freeLeft()+'／'+R.freeMissions+' 次';take.disabled=!canTake(false);useTokenButton.disabled=!canTake(true);merc.disabled=hours.disabled=!online()||busy||active;};
+   merc.onchange=hours.onchange=sync;sync();card.append(el('h3','',mission.name),el('p','merc-meta',mission.note),merc,hours,reward,cost,reason,actions);grid.append(card);
   }
   body.append(grid);
  }
@@ -126,7 +146,7 @@ const Mercenary=(()=>{
   if(bot.fp.hidden||bot.fp.vanish)return;
   if(!NpcSocial.party.includes(bot))NpcSocial.adopt(bot);
  }
- const style=document.createElement('style');style.textContent='.dc-merc-points{color:#f0c674;margin-left:14px}.merc-body{overflow:auto}.merc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.merc-card{min-height:0;gap:8px}.merc-card h3{margin:0;color:#f3dfa6}.merc-meta{margin:0;color:#cbb88a;font-size:14px}.merc-select,.merc-input{width:100%;min-height:36px;background:#122431;color:#eee1b8;border:1px solid #8a8c6c;box-sizing:border-box}.merc-cost{margin:0;color:#99dffc;font-size:13px}.merc-register{display:flex;flex-direction:column;gap:10px;max-width:520px}.merc-price-row{display:flex;align-items:center;gap:8px;white-space:nowrap}.merc-bar{height:12px;background:#0b1116;border:1px solid #68522e;border-radius:6px;overflow:hidden}.merc-bar span{display:block;height:100%;background:linear-gradient(90deg,#b8862f,#f0c674)}.merc-item-icon{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}@media (max-width:700px){.merc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-merc-points{margin-left:8px}}';document.head.append(style);
+ const style=document.createElement('style');style.textContent='.dc-merc-points{color:#f0c674;margin-left:14px}.merc-body{overflow:auto}.merc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.merc-card{min-height:0;gap:8px}.merc-mission-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}.merc-mission-actions button{max-width:100%;white-space:normal}.merc-card h3{margin:0;color:#f3dfa6}.merc-meta{margin:0;color:#cbb88a;font-size:14px}.merc-select,.merc-input{width:100%;min-height:36px;background:#122431;color:#eee1b8;border:1px solid #8a8c6c;box-sizing:border-box}.merc-cost{margin:0;color:#99dffc;font-size:13px}.merc-register{display:flex;flex-direction:column;gap:10px;max-width:520px}.merc-price-row{display:flex;align-items:center;gap:8px;white-space:nowrap}.merc-bar{height:12px;background:#0b1116;border:1px solid #68522e;border-radius:6px;overflow:hidden}.merc-bar span{display:block;height:100%;background:linear-gradient(90deg,#b8862f,#f0c674)}.merc-item-icon{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}@media (max-width:700px){.merc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-merc-points{margin-left:8px}}';document.head.append(style);
  setInterval(tick,1500);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
  return {open,close,tick,get contract(){return contract();}};

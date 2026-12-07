@@ -46,16 +46,17 @@ const DiamondCommerce=(()=>{
  }
  // 扭蛋機（2026-11-17）：武魂扭蛋機（wuhun-gacha-data.js）與魔法娃娃扭蛋機（doll-gacha-data.js）共用同一套畫面與流程。
  //  有連本機多人伺服器 → 伺服器擲骰扣鑽（/api/gacha/wuhun、/api/gacha/doll）；
- //  沒連伺服器但目前是免費抽（資料檔 FREE）→ 直接在本機抽、道具放進背包（使用者回報 GitHub Pages 上按鈕是灰的、抽不了）。收費後一定要伺服器。
+ //  單機模式由本機角色存檔扣鑽。
  const TIER_COLOR={上品:'#8fd18b',極品:'#6fb6ff',千年:'#c18cff',萬年:'#ffb347',上古:'#ff6b6b',四神獸:'#ffe066'};
  const DOLL_COLOR={一般:'#cfc8b8',高級:'#8fd18b',稀有:'#6fb6ff',英雄:'#c18cff',傳說:'#ffb347',神話:'#ff6b6b',超越:'#ffe066'};
  function wuhunInfo(id){const w=typeof wuhunData!=='undefined'?wuhunData.find(x=>x.id===id):null,item=INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===id);return {name:w?.name||item?.name||('武魂 '+id),icon:item?.icon||w?.img||''};}
  function dollInfo(id){const d=typeof gameCatalogData!=='undefined'?gameCatalogData.dolls.find(x=>x.id===id):null,item=INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===id);return {name:d?.name||item?.name||('魔法娃娃 '+id),icon:(d&&window.TdjSystems?.dolls?.image(d))||item?.icon||''};}
  const STYLE_GRADES=['','一般','高級','稀有','英雄','傳說','神話','超越','唯一'];
  function styleInfo(name){const card=window.TransformCards?.book.find(c=>c.n===name);return {name:card?.dn||card?.n||name,icon:card?.p?TransformCards.portrait(card):''};}
- function styleData(){const cards=window.TransformCards?.book||[],weights=window.TransformCards?.gradeWeights||{};return {free:true,prices:{1:0,10:0},tiers:Object.entries(weights).map(([g,rate])=>({tier:STYLE_GRADES[+g],rate,ids:cards.filter(c=>c.g===+g&&!c.unavailable).map(c=>c.n)})).filter(t=>t.ids.length)};}
+ function styleData(){const cards=window.TransformCards?.book||[],weights=window.TransformCards?.gradeWeights||{};return {prices:window.WUHUN_GACHA.prices,tiers:Object.entries(weights).map(([g,rate])=>({tier:STYLE_GRADES[+g],rate,ids:cards.filter(c=>c.g===+g&&!c.unavailable).map(c=>c.n)})).filter(t=>t.ids.length)};}
+ const paidStyleDraws=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.styleDraws||0;
  const GACHA={
-  style:{data:styleData,hold:true,video:'assets/interface/style-gacha-summon.mp4?v=1',frame:[445,198,392,335],title:'造型一番賞',noun:'變身卡',desc:'抽取變身卡，沿用變身卡冊獎池與機率。單抽、十抽目前免費；十抽無額外保底。',art:'assets/interface/style-gacha-art.png?v=1',colors:{...DOLL_COLOR,唯一:'#fff2bf'},info:styleInfo,short:n=>n,rateName:n=>n,announce:['神話','超越','唯一']},
+  style:{data:styleData,route:'/api/gacha/style',hold:true,video:'assets/interface/style-gacha-summon.mp4?v=1',frame:[445,198,392,335],title:'造型一番賞',noun:'變身卡',desc:'抽取變身卡，沿用變身卡冊獎池與機率。十連無額外保底。',art:'assets/interface/style-gacha-art.png?v=1',colors:{...DOLL_COLOR,唯一:'#fff2bf'},info:styleInfo,short:n=>n,rateName:n=>n,announce:['神話','超越','唯一']},
   wuhun:{data:()=>window.WUHUN_GACHA,route:'/api/gacha/wuhun',hold:true,title:'武魂扭蛋機',noun:'武魂',desc:'召喚上品到四神獸共 42 種武魂。十連保底至少 1 個極品以上。',art:'assets/interface/wuhun/gacha-art.jpg?v=1',colors:TIER_COLOR,info:wuhunInfo,short:n=>n.replace(/^[^-]*-/,''),rateName:n=>n.replace(/^[^-]*-/,'').replace(/武魂$/,''),announce:['上古','四神獸']},
   doll:{data:()=>window.DOLL_GACHA,route:'/api/gacha/doll',video:'assets/interface/dolls/gacha-summon.mp4?v=1',hold:true,title:'魔法娃娃扭蛋機',noun:'魔法娃娃',desc:'召喚 89 種魔法娃娃（一般～超越）。十連保底至少 1 隻高級以上。',art:'assets/interface/dolls/gacha-art.webp?v=1',colors:DOLL_COLOR,info:dollInfo,short:n=>n,rateName:n=>n.replace(/^.*：/,''),announce:['神話','超越']}
  };
@@ -66,11 +67,13 @@ const DiamondCommerce=(()=>{
   if(kind==='style'){art.classList.add('dc-style-art');art.classList.remove('dc-wuhun-art');}
   if(cfg.art){const pic=el('img');pic.src=cfg.art;pic.alt='';art.append(pic);}
   detail.append(el('h2','',cfg.title),el('p','',cfg.desc));
-  if(!online&&!G.free)detail.append(el('p','dc-muted',cfg.title+'使用伺服器保管的鑽石，請登入本機多人伺服器後召喚。'));
-  if(G.free)detail.append(el('p','dc-muted',kind==='style'?'目前免費召喚；抽到的變身卡直接加入變身卡冊。':'目前免費召喚；抽到的'+cfg.noun+'放進背包，雙擊即可收進圖鑑。'));
   detail.append(button(st.rates?'收起獎池與機率':'查看獎池與機率',()=>{st.rates=!st.rates;render();}));
   const actions=el('div','dc-draw-actions');
-  for(const count of [1,10]){const b=button((count===1?'單抽':'十連')+(G.free?' 免費':' 💎'+G.prices[count].toLocaleString()+(count===10?'（九折）':'')),()=>drawGacha(kind,count));b.disabled=busy||(!online&&!G.free)||balance()<G.prices[count];actions.append(b);}
+  const pendingStyle=kind==='style'&&online&&paidStyleDraws()>TransformCards.serverDraws;
+  if(pendingStyle){
+   const claim=button('領取已付款的變身卡',()=>drawGacha(kind,0));claim.disabled=busy;actions.append(claim);
+  }
+  for(const count of [1,10]){const b=button((count===1?'單抽':'十連')+' 💎'+G.prices[count].toLocaleString(),()=>drawGacha(kind,count));b.disabled=busy||pendingStyle||balance()<G.prices[count];actions.append(b);}
   detail.append(actions);box.append(art,detail);body.append(box);
   if(st.results){const grid=el('div','dc-wuhun-results');for(const r of st.results){const info=cfg.info(r.id),card=el('div','dc-wuhun-card'),img=el('img');img.alt='';if(info.icon)img.src=info.icon;const tier=el('span','dc-wuhun-tier',r.tier);tier.style.color=cfg.colors[r.tier]||'';card.style.borderColor=cfg.colors[r.tier]||'';card.append(img,tier,el('span','dc-wuhun-name',cfg.short(info.name)));grid.append(card);}body.append(grid);}
   if(st.rates){const table=el('table','dc-wuhun-rates');const head=el('tr');for(const h of ['等級','合計機率','每種機率',cfg.noun])head.append(el('th','',h));table.append(head);
@@ -95,13 +98,28 @@ const DiamondCommerce=(()=>{
   pane.append(el('div','dc-summon-title','召喚結果'),grid,ok);box.append(pane);
   if(cfg.frame){box.classList.add('dc-style-summon');pane.classList.add('dc-framed-result');const video=box.querySelector('video');const layout=()=>{const b=box.getBoundingClientRect(),v=video.getBoundingClientRect(),scale=Math.min(v.width/1280,v.height/720),ox=v.left-b.left+(v.width-1280*scale)/2,oy=v.top-b.top+(v.height-720*scale)/2;const [x,y,w,h]=cfg.frame;Object.assign(pane.style,{left:(ox+x*scale)+'px',top:(oy+y*scale)+'px',width:w*scale+'px',height:h*scale+'px'});};const observer=new ResizeObserver(layout);observer.observe(video);const originalClose=close;close=()=>{observer.disconnect();originalClose();};layout();}
  }
- async function drawGacha(kind,count){if(busy||![1,10].includes(count)||window.gameFlowState!=='playing')return;const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data();busy=true;notice='';st.results=null;render();const film=summonVideo(cfg.video,cfg.hold); // 2026-11-17 娃娃扭蛋機用使用者給的另一支召喚影片
+ async function drawGacha(kind,count){if(busy||window.gameFlowState!=='playing'||(![1,10].includes(count)&&!(kind==='style'&&count===0&&window.LocalServerClient?.online)))return;const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data();busy=true;notice='';st.results=null;render();const film=summonVideo(cfg.video,cfg.hold); // 2026-11-17 娃娃扭蛋機用使用者給的另一支召喚影片
   try{let results;
-   if(kind==='style'){const drawn=TransformCards.draw(count);if(drawn.length!==count)throw new Error('變身卡抽取失敗。');results=drawn.map(card=>({id:card.n,tier:STYLE_GRADES[card.g]}));}
+   if(kind==='style'){
+    let drawn;
+    if(window.LocalServerClient?.online){
+     const owner=window.activeCharacterId;
+     const total=count?(await LocalServerClient.act(cfg.route,{count})).styleDraws:paidStyleDraws();
+     if(owner!==window.activeCharacterId)throw Error('請切回付款的角色領取變身卡。');
+     const pending=total-TransformCards.serverDraws;
+     if(pending>0)drawn=TransformCards.draw(pending,{serverDraws:total});
+    }else{
+     GameEntry.spendDiamonds(G.prices[count],()=>{drawn=TransformCards.draw(count,{commit:()=>GameEntry.saveActive()});return drawn.length===count;});
+    }
+    if(!drawn?.length)throw Error('變身卡抽取失敗。');
+    results=drawn.map(card=>({id:card.n,tier:STYLE_GRADES[card.g]}));
+   }
    else if(window.LocalServerClient?.online){results=(await LocalServerClient.act(cfg.route,{count})).results||[];}
-   else if(G.free){if(window.gameFlowState!=='playing'||!window.OwnedInventory)throw new Error('請先進入遊戲角色。');
-    const rolled=G.draw(count,Math.random);if(!OwnedInventory.reward(0,rolled.map(r=>({key:r.key,count:1}))))throw new Error('背包空間不足或無法放入，請先整理背包。');results=rolled.map(r=>({id:r.id,tier:r.tier}));}
-   else throw new Error(cfg.title+'需要登入本機多人伺服器。');
+   else{
+    const rolled=G.draw(count,Math.random);
+    if(!GameEntry.spendDiamonds(G.prices[count],()=>OwnedInventory.reward(0,rolled.map(r=>({key:r.key,count:1})))))throw Error('背包空間不足或無法存檔，未扣鑽石。');
+    results=rolled.map(r=>({id:r.id,tier:r.tier}));
+   }
    const shown=await film;st.results=results;if(shown)resultOverlay(shown,cfg,results);const rank=r=>G.tiers.findIndex(t=>t.tier===r.tier),best=results.reduce((a,b)=>rank(b)>rank(a)?b:a,results[0]);
    notice='召喚完成！最高：'+best.tier+'－'+cfg.short(cfg.info(best.id).name)+(kind==='style'?'，變身卡已加入卡冊。':'，'+cfg.noun+'已放進背包（雙擊收進圖鑑）。');
    if(cfg.announce.includes(best.tier))window.GameChat?.say('【全服】'+(window.activeCharacterName||'')+' 從'+cfg.title+'召喚出【'+cfg.info(best.id).name+'】！','drop');

@@ -1,6 +1,6 @@
 // 每日任務（使用者 2026-11-17 定）：每天 10 個任務、清晨 5 點重置、不能重抽；每完成 1 個給 10 鑽（每日最多 100 鑽）；
 //  10 個全部完成給「每日獎勵箱」（巧克力蛋糕×5、[1階] 200% 經驗藥水×5、傭兵任務令牌×5）。
-//  傭兵任務令牌：派傭兵出任務（傭兵團 → 雇用 → 任務）每次消耗 1 個，沒有就不能派。
+//  傭兵任務令牌：每日免費接取用完後，可額外接取傭兵任務。
 //  任務依角色等級、日期、角色編號固定抽出（同一天同一角色永遠是同一組）。進度存在角色存檔 character.daily。
 //  鑽石：本機離線版加在角色存檔（entry-flow.js saveActiveCharacter 收 takeDiamonds）；連線版走伺服器 /api/daily/claim（伺服器限每日 10 次）。
 //  進度來源：擊殺＝PlayerProgression.award、製作＝DBGameRules.craft、治癒藥水／食物／獎勵箱＝OwnedInventory.use、娃娃＝TdjSystems.dolls.active 計時、
@@ -83,13 +83,11 @@ const DailyQuests=(()=>{
   if(r===true){if(healing)bump('potion');if(food)bump('food');}return r;
  };
  const usePotion=OwnedInventory.usePotion.bind(OwnedInventory);OwnedInventory.usePotion=function(...a){const r=usePotion(...a);if(r===true)bump('potion');return r;}; // 快捷回復藥水／自動喝水
- // 傭兵：派任務要令牌
+ // 傭兵雇用成功後才計入每日任務進度。
  if(window.LocalServerClient?.act){const act=LocalServerClient.act.bind(LocalServerClient);
   LocalServerClient.act=async function(route,data){
-   const mission=route==='/api/merc/hire'&&data?.mode==='mission';
-   if(mission&&!OwnedInventory.items.some(e=>e.key==='etcitem:'+TOKEN&&!e.slot))throw Error('派傭兵出任務需要「傭兵任務令牌」（每日任務全部完成可得）。');
    const r=await act(route,data);
-   if(route==='/api/merc/hire'){if(mission){const next=OwnedInventory.snapshot;if(DBGameRules.takeItem(next,'etcitem:'+TOKEN,1))OwnedInventory.applyChange(next);}bump('merc');}
+   if(route==='/api/merc/hire')bump('merc');
    return r;};}
  // 娃娃召喚計時（每分鐘 +1）
  let dollSec=0;setInterval(()=>{if(!ensure())return;if(window.TdjSystems?.dolls?.active){dollSec++;if(dollSec>=60){dollSec=0;bump('doll');}}},1000);
