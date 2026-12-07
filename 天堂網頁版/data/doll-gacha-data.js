@@ -27,11 +27,11 @@
   {tier:'一般',rate:45,ids:band(1,2)},{tier:'高級',rate:27,ids:band(3,4)},{tier:'稀有',rate:15,ids:lightDollIds},{tier:'英雄',rate:8,ids:band(9,11).filter(id=>!lightDollIds.includes(id))},
   {tier:'傳說',rate:4,ids:band(5,8)},{tier:'神話',rate:.9,ids:band(15,15)},{tier:'超越',rate:.1,ids:band(20,20)}
  ];
- const FREE=true,PAID={1:150,10:1350},prices=FREE?{1:0,10:0}:PAID; // 先免費抽；要收費把 FREE 改成 false
+ const prices={1:300,10:2800};
  function roll(random,minTier=0){const pool=tiers.slice(minTier),total=pool.reduce((n,t)=>n+t.rate,0);let r=random()*total;
   for(const t of pool){if(r<t.rate){const id=t.ids[Math.min(t.ids.length-1,Math.floor(random()*t.ids.length))];return {id,key:'etcitem:'+id,tier:t.tier,rank:tiers.indexOf(t)};}r-=t.rate;}
   const t=pool[pool.length-1];return {id:t.ids[0],key:'etcitem:'+t.ids[0],tier:t.tier,rank:tiers.indexOf(t)};}
  // 十連若沒有高級以上，最後一抽改從高級以上重抽
  function draw(count,random){const out=[];for(let i=0;i<count;i++)out.push(roll(random));if(count===10&&!out.some(x=>x.rank>=1))out[9]=roll(random,1);return out;}
- return {scores,scoreOf,tiers,prices,free:FREE,roll,draw};
+ return {scores,scoreOf,tiers,prices,roll,draw};
 });

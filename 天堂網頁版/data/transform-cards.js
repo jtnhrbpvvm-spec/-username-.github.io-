@@ -25,6 +25,7 @@ window.TransformCards = (() => {
       if (saved && typeof saved.owned === 'object') {
         for (const [name, count] of Object.entries(saved.owned)) if (byName.has(name) && Number.isSafeInteger(count) && count > 0) state.owned[name] = count;
         if (saved.active && state.owned[saved.active] && !byName.get(saved.active)?.unavailable) state.active = saved.active;
+        if (Number.isSafeInteger(saved.serverDraws) && saved.serverDraws > 0) state.serverDraws = saved.serverDraws;
       }
     } catch (error) { /* 讀不到就從空卡冊開始 */ }
     if(characterDead&&state.active){state.active=null;save();}
@@ -43,11 +44,17 @@ window.TransformCards = (() => {
     if (!pool.length) pool = book.filter(card => card.g === 1&&!card.unavailable);
     return pool[Math.floor(Math.random() * pool.length)];
   }
-  function draw(times = 1) {
+  function draw(times = 1, {commit, serverDraws} = {}) {
     if (window.gameFlowState !== 'playing' || !ensure()) { toast('請先進入遊戲角色再抽卡。'); return []; }
-    const got = [];
-    for (let i = 0; i < times; i++) { const card = pickCard(); state.owned[card.n] = (state.owned[card.n] || 0) + 1; got.push(card); }
-    save();
+    const got = [], next = {...state, owned:{...state.owned}};
+    for (let i = 0; i < times; i++) { const card = pickCard(); next.owned[card.n] = (next.owned[card.n] || 0) + 1; got.push(card); }
+    if(serverDraws!==undefined)next.serverDraws=serverDraws;
+    localStorage.setItem(storageKey(owner),JSON.stringify(next));
+    if(commit&&!commit()){
+      localStorage.setItem(storageKey(owner),JSON.stringify(state));
+      return [];
+    }
+    state=next;
     return got;
   }
   const fusionPool = grade => book.filter(card => card.g === grade && !card.unavailable);
@@ -352,6 +359,7 @@ window.TransformCards = (() => {
     owned: name => (ensure(), state.owned[name] || 0),
     get collected() { ensure(); return Object.keys(state.owned).length; },
     get active() { ensure(); return state.active; },
+    get serverDraws() { ensure(); return state.serverDraws||0; },
     // 重做過的頭像加版本號，避免瀏覽器用舊快取（14491 屠龍者(翅膀) 2026-11-13 拿掉白霧重畫）
     portrait: card => portraitUrl(card.p.gfx)
   };

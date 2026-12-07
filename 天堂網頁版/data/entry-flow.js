@@ -80,23 +80,28 @@ document.querySelector('#login-form').addEventListener('submit',event=>{event.pr
 function returnToSelection(){if(!entryLoggedIn||window.gameFlowState!=='playing')return false;window.DiamondCommerce?.close();saveActiveCharacter();entrySelectedSlot=entryCharacters.findIndex(c=>c&&c.id===window.activeCharacterId);setEntryScreen('selection');updateEntrySelection();return true}document.querySelector('#roles').onclick=returnToSelection;
 const entryLogout=document.createElement('button');entryLogout.type='button';entryLogout.className='entry-logout';entryLogout.textContent='登出';entryLogout.onclick=logoutLocally;document.querySelector('.nav').append(entryLogout);
 function buyDiamondProduct(itemId){
- if(window.gameFlowState!=='playing'||window.LocalServerClient?.online)throw Error('請使用目前登入的角色購買。');
  const product=DIAMOND_SHOP_PRODUCTS.find(item=>item.itemId===itemId);
+ if(!product)throw Error('找不到商品。');
+ if(!spendDiamonds(product.cost,()=>OwnedInventory.receive('etcitem',itemId,product.count)))
+  throw Error('背包空間不足或無法存檔，未扣鑽石。');
+}
+function spendDiamonds(cost,commit){
+ if(window.gameFlowState!=='playing'||window.LocalServerClient?.online)throw Error('請使用目前登入的角色購買。');
  const index=entryCharacters.findIndex(character=>character?.id===window.activeCharacterId);
  const character=entryCharacters[index];
- if(!product||!character)throw Error('找不到商品或目前角色。');
+ if(!character||!Number.isSafeInteger(cost)||cost<=0)throw Error('找不到目前角色或價格有誤。');
  const balance=character.diamonds||0;
- if(balance<product.cost)throw Error('鑽石不足。');
- entryCharacters[index]={...character,diamonds:balance-product.cost};
+ if(balance<cost)throw Error('鑽石不足。');
+ entryCharacters[index]={...character,diamonds:balance-cost};
  let received=false;
  try{
-  received=OwnedInventory.receive('etcitem',itemId,product.count);
-  if(!received)throw Error('背包空間不足或無法存檔，未扣鑽石。');
+  received=commit();
+  return received;
  }finally{
   if(!received)entryCharacters[index]=character;
  }
 }
-window.GameEntry={buyDiamondProduct,login:loginLocally,selectSlot:selectCharacterSlot,startCreate:startCharacterCreation,create:createLocalCharacter,enter:enterSelectedCharacter,logout:logoutLocally,backToSelect:returnToSelection,saveActive:saveActiveCharacter,get state(){return window.gameFlowState},get characters(){return JSON.parse(JSON.stringify(entryCharacters))},get selectedSlot(){return entrySelectedSlot}};
+window.GameEntry={buyDiamondProduct,spendDiamonds,login:loginLocally,selectSlot:selectCharacterSlot,startCreate:startCharacterCreation,create:createLocalCharacter,enter:enterSelectedCharacter,logout:logoutLocally,backToSelect:returnToSelection,saveActive:saveActiveCharacter,get state(){return window.gameFlowState},get characters(){return JSON.parse(JSON.stringify(entryCharacters))},get selectedSlot(){return entrySelectedSlot}};
 restoreRememberedLoginAccount();
 addEventListener('pagehide',saveActiveCharacter);updateEntrySelection();setEntryScreen('login');document.querySelector('#login-submit').disabled=false;
 

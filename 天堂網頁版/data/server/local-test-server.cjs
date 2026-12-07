@@ -99,6 +99,7 @@ function createGameServer(options={}){
    }
    if(Object.keys(rules.base).some(k=>c.stats[k]>20)&&(!previous||Object.keys(rules.base).some(k=>previous.stats[k]!==c.stats[k])))fail(400,'創角單項屬性最高 20。');
    c.diamonds=previous?.diamonds||0; // 鑽石只允許由伺服器交易修改。
+   c.styleDraws=previous?.styleDraws||0;
    c.mercPoints=previous?.mercPoints||0;c.mercContract=previous?.mercContract||null;c.dailyDiamond=previous?.dailyDiamond||null; // 傭兵點數與雇用合約也只由伺服器修改。
   }
   validInventory(state.warehouse||[],true);
@@ -388,9 +389,15 @@ function createGameServer(options={}){
       save(user.id,state);return {};
      }
      // ---- 武魂扭蛋機（2026-11-17）：伺服器擲骰、扣鑽石、發武魂 ----
-     if(route==='/api/gacha/wuhun'||route==='/api/gacha/doll'){
+     if(route==='/api/gacha/wuhun'||route==='/api/gacha/doll'||route==='/api/gacha/style'){
       const GACHA=route==='/api/gacha/doll'?DOLL_GACHA:WUHUN_GACHA;
       const count=input.count===10?10:input.count===1?1:fail(400,'召喚次數不正確。'),cost=GACHA.prices[count],balance=int(c.diamonds||0,0);if(balance<cost)fail(400,'鑽石不足，需要 '+cost+' 鑽石。');
+      if(route==='/api/gacha/style'){
+       c.styleDraws=int((c.styleDraws||0)+count,0);
+       c.diamonds=balance-cost;
+       save(user.id,state);
+       return {styleDraws:c.styleDraws};
+      }
       const random=()=>crypto.randomInt(0,1e9)/1e9,results=GACHA.draw(count,random);
       c.diamonds=balance-cost;for(const r of results)give(c,{key:r.key,count:1});save(user.id,state);return {results:results.map(r=>({id:r.id,tier:r.tier}))};
      }
