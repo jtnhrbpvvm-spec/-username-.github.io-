@@ -1,93 +1,154 @@
-// 2026-11-21 第 1 期：帳號＋雲端存檔（Supabase，新專案，跟黑暗大陸分開）。SQL 在 tools/supabase/tianmo-phase1.sql。
-// ⚠️ CLOUD_URL／CLOUD_KEY 兩個都填好才啟用；空字串＝完全不載入、登入照舊用本機存檔（目前線上版行為不變）。
-//   Project URL 與 publishable key 本來就是公開的，可以放在程式裡；安全性靠資料表 RLS 與 tm_save() 檢查。
-// 帳號：玩家只輸入帳號名稱（英文小寫＋數字 4～16 字），自動轉成 名稱@tianmo.example.com 假信箱（保留網域，收不到信＝不會被寄重設信盜帳號）。
-// 密碼：玩家本人可以看——①輸入時眼睛按鈕顯示 ②註冊時寫的「密碼提示」，忘記密碼輸入帳號就顯示 ③讓瀏覽器記住密碼（autocomplete＋PasswordCredential）。
-//   原本的密碼存在 Supabase 是雜湊，任何人（含管理者）都看不到；真的想不起來由管理者重設。
-// 存檔：本機 CharacterStore 仍是遊戲讀寫的地方（帳號鍵 cloud:名稱），登入時從雲端裝進本機，之後每次存檔延遲上傳（tm_save，revision 防兩台裝置互蓋）。
-// 本機多人測試伺服器（local-server-client.js）連得上時，一律讓它處理，不走雲端。
+// 正式帳號與四格角色名冊。雲端只接受創角資料，遊戲經濟由後續伺服器 API 管理。
 const TmCloud=(()=>{
- const CLOUD_URL='',CLOUD_KEY='';
- const DOMAIN='tianmo.example.com',SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js';
- const NAME=/^[a-z0-9]{4,16}$/,PUSH_DELAY=3000,PUSH_GAP=15000,TIMEOUT=10000;
- const enabled=!!(CLOUD_URL&&CLOUD_KEY);
- const prevSave=CharacterStore.save,prevLogin=loginLocally,prevLogout=GameEntry.logout||logoutLocally;
- let sb=null,user=null,name='',revision=0,dirty=false,timer=null,inFlight=null,lastPush=0,installing=false,warned=false;
- const key=()=>'cloud:'+name;
- const localOn=()=>!!window.LocalServerClient?.online;
- const say=text=>{const m=document.querySelector('#login-message');if(m)m.textContent=text;};
- const wait=(p,ms=TIMEOUT)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('連線逾時，請確認網路。')),ms))]);
+ const config=window.TIANMO_CLOUD_CONFIG||{};
+ const enabled=config.enabled===true;
+ if(!enabled)return {enabled:false};
+ const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js';
+ const prevSave=CharacterStore.save,prevLogout=GameEntry.logout||logoutLocally;
+ const empty=()=>[null,null,null,null];
+ const identity=({id,name,role,gender,stats})=>({id,name,role,gender,stats:Object.fromEntries(CreationRules.keys.map(k=>[k,stats[k]]))});
+ const rosterOf=characters=>characters.map(c=>c?identity(c):null);
+ const accountKey=()=> 'cloud-v2:'+user.id;
+ const message=(selector,text)=>{const node=document.querySelector(selector);if(node)node.textContent=text;};
+ const say=text=>message('#login-message',text);
+ const selectionMessage=text=>message('#selection-message',text);
+ const emailOf=input=>String(input||'').trim().toLowerCase();
+ const validEmail=email=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+ const validPassword=password=>typeof password==='string'&&password.length>=8&&new TextEncoder().encode(password).length<=72;
+ let sdkLoad,user=null,revision=0,acknowledged='',pending=null,saving=null,inFlight=null,timer=null,authBusy=false,recoveryOpen=false;
+
  function sdk(){
-  if(sb)return Promise.resolve(sb);
-  return new Promise((ok,no)=>{if(window.supabase?.createClient)return ok();const s=document.createElement('script');s.src=SDK;s.onload=ok;s.onerror=()=>no(Error('無法載入登入元件，請確認網路。'));document.head.append(s);})
-   .then(()=>sb=window.supabase.createClient(CLOUD_URL,CLOUD_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}));
+  if(!/^https:\/\/[^/?#]+\/?$/.test(config.url||'')||!/^sb_publishable_[\w-]+$/.test(config.key||'')){
+   return Promise.reject(Error('雲端登入設定尚未完成。'));
+  }
+  sdkLoad??=new Promise((resolve,reject)=>{
+   if(window.supabase?.createClient){resolve();return;}
+   const script=document.createElement('script');script.src=SDK;
+   script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('登入元件載入失敗，請稍後再試。'));};
+   document.head.append(script);
+  }).then(()=>{
+   const storageKey='tianmo-cloud-auth';
+   const memory=new Map();
+   const storage={
+    getItem:key=>key===storageKey+'-code-verifier'?localStorage.getItem(key):memory.get(key)??null,
+    setItem:(key,value)=>{if(key===storageKey+'-code-verifier')localStorage.setItem(key,value);else memory.set(key,value);},
+    removeItem:key=>{if(key===storageKey+'-code-verifier')localStorage.removeItem(key);else memory.delete(key);}
+   };
+   return window.supabase.createClient(config.url,config.key,{auth:{storageKey,storage,persistSession:true,flowType:'pkce',autoRefreshToken:true,detectSessionInUrl:false}});
+  })
+    .catch(error=>{sdkLoad=null;throw error;});
+  return sdkLoad;
  }
- async function rpc(fn,args){const {data,error}=await wait((await sdk()).rpc(fn,args));if(error){const e=Error(error.message||'伺服器錯誤');e.code=/TM_[A-Z_]+/.exec(error.message||'')?.[0];throw e;}return data;}
- function authError(error){
-  const m=String(error?.message||error||'');
-  if(/invalid login|invalid credentials/i.test(m))return '帳號或密碼錯誤。';
-  if(/already registered|already exists/i.test(m))return '這個帳號已經有人使用了。';
-  if(/password/i.test(m)&&/(6|least|short|weak)/i.test(m))return '密碼至少 6 個字。';
-  if(/rate limit|too many/i.test(m))return '操作太頻繁，請稍後再試。';
-  if(/email not confirmed/i.test(m))return '伺服器尚未關閉 Email 驗證，請通知管理員。';
-  if(/database error/i.test(m))return '帳號建立失敗，請換一個帳號名稱。';
-  return m||'連線失敗，請稍後再試。';
+ async function rpc(name,args){
+  const {data,error}=await (await sdk()).rpc(name,args);
+  if(error)throw error;
+  return data;
  }
- // 讓瀏覽器記住密碼（Chrome／Edge／Android 會跳出儲存提示；Safari 靠 autocomplete 屬性）
- function rememberPassword(n,password){try{if(window.PasswordCredential&&navigator.credentials?.store)navigator.credentials.store(new PasswordCredential({id:n,password,name:n})).catch(()=>{});}catch{}}
- // 把雲端存檔裝進本機 CharacterStore（不觸發上傳）；reenter＝遊戲中被別台裝置更新，重新進入角色
- function install(state,reenter=false){
-  revision=Number(state.revision)||0;const p=state.payload||{characters:[null,null,null,null],warehouse:[]};
-  installing=true;try{prevSave(key(),p.characters,p.warehouse)}finally{installing=false}
-  if(entryAccount!==key())return;
-  const id=window.activeCharacterId;entryCharacters=JSON.parse(JSON.stringify(p.characters));
-  if(reenter&&window.gameFlowState==='playing'){entrySelectedSlot=entryCharacters.findIndex(c=>c?.id===id);setEntryScreen('selection');if(entrySelectedSlot>=0)GameEntry.enter();else updateEntrySelection();}
-  else if(window.gameFlowState==='selection')updateEntrySelection();
+ function starter(character){
+  const v=CreationRules.vitals(character.role,character.stats);
+  return {...character,level:1,experience:0,inventory:starterInventory(character.role),hp:v.hp,mp:v.mp,
+   ...(character.role==='油傘女'?{oilParasolKit:true}:{})};
+ }
+ function install(state){
+  const key=accountKey(),roster=state.characters||empty();
+  let cached=empty(),warehouse=[];
+  try{cached=CharacterStore.load(key);warehouse=CharacterStore.warehouse(key);}catch{}
+  const characters=roster.map(c=>{
+   if(!c)return null;
+   const match=cached.find(row=>row?.id===c.id);
+   return match?{...match,...c}:starter(c);
+  });
+  const saved=prevSave(key,characters,warehouse);
+  revision=Number(state.revision)||0;
+  acknowledged=JSON.stringify(rosterOf(saved));
+  if(entryAccount===key){
+   entryCharacters=saved;
+   if(window.gameFlowState==='selection'){entrySelectedSlot=-1;updateEntrySelection();}
+  }
  }
  CharacterStore.save=function(account,characters,warehouse){
   const result=prevSave(account,characters,warehouse);
-  if(!installing&&user&&account===key()){dirty=true;schedule();}
+  if(user&&account===accountKey()){
+   const roster=rosterOf(result),serialized=JSON.stringify(roster);
+   if(serialized!==(pending?.serialized??saving?.serialized??acknowledged)){
+    pending={roster,serialized};
+    clearTimeout(timer);
+    timer=setTimeout(()=>flush().catch(()=>{}),0);
+   }
+  }
   return result;
  };
- function schedule(delay=PUSH_DELAY){clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>{}),Math.max(delay,lastPush+PUSH_GAP-Date.now()));}
  async function flush(){
-  if(!user)return;
-  if(inFlight){await inFlight.catch(()=>{});if(dirty)return flush();return;}
-  if(!dirty)return;
-  dirty=false;clearTimeout(timer);lastPush=Date.now();
-  const payload={characters:CharacterStore.load(key()),warehouse:CharacterStore.warehouse(key())};
-  inFlight=rpc('tm_save',{p_revision:revision,p_payload:payload}).then(r=>{revision=Number(r);warned=false;}).catch(async error=>{
-   if(error.code==='TM_CONFLICT'){install(await rpc('tm_load'),true);window.toast?.('別台裝置有較新的雲端存檔，已重新載入。');return;}
-   dirty=true;schedule(PUSH_GAP);
-   if(!warned){warned=true;window.toast?.('雲端存檔暫時失敗，稍後會自動重試。');}
-   throw error;
-  }).finally(()=>{inFlight=null;});
-  await inFlight;if(dirty)return flush();
+  if(inFlight){await inFlight;if(pending)return flush();return;}
+  if(!user||!pending)return;
+  const send=pending;
+  pending=null;saving=send;
+  inFlight=(async()=>{
+   try{
+    revision=Number(await rpc('tm_save_roster',{p_revision:revision,p_characters:send.roster}));
+    acknowledged=send.serialized;
+    selectionMessage('角色名冊已同步。');
+   }catch(error){
+    pending??=send;
+    if(String(error.message).includes('TM_CONFLICT')){
+     const latest=await rpc('tm_load_roster');
+     install(latest);
+     pending=null;
+     selectionMessage('另一個裝置已更新角色名冊，已載入最新資料。');
+     return;
+    }
+    selectionMessage('角色名冊尚未同步，請確認網路後重試。');
+    throw error;
+   }
+  })();
+  try{await inFlight;}finally{inFlight=null;saving=null;}
+  if(pending)return flush();
  }
- async function enterWith(n,password){
-  name=n;install(await rpc('tm_load'));rememberPassword(n,password);
-  try{const r=document.querySelector('#login-remember');if(r?.checked)localStorage.setItem(rememberedLoginAccountKey,n);}catch{}
-  return prevLogin(key(),password);
+ function enterAfterSync(){
+  if(pending||inFlight){
+   const slot=entrySelectedSlot,id=entryCharacters[slot]?.id;
+   selectionMessage('正在同步角色名冊…');
+   flush().then(()=>{
+    if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id)enter();
+   }).catch(()=>{});
+   return false;
+  }
+  return enter();
  }
- async function login(account,password){
-  if(!enabled||localOn())return prevLogin(account,password);
-  const n=String(account||'').trim().toLowerCase();
-  if(!NAME.test(n)){say('帳號是 4～16 個英文小寫字母或數字。');return false;}
-  if(typeof password!=='string'||password.length<6){say('密碼至少 6 個字。');return false;}
-  say('登入中…');
+ async function login(email,password){
+  if(authBusy||recoveryOpen)return false;
+  email=emailOf(email);
+  if(!validEmail(email)||!password){say('請填寫有效的電子郵件與密碼。');return false;}
+  authBusy=true;say('登入中…');
   try{
-   const {data,error}=await wait((await sdk()).auth.signInWithPassword({email:n+'@'+DOMAIN,password}));
-   if(error){say(authError(error));return false;}
-   user=data.user;return await enterWith(n,password);
-  }catch(error){user=null;say(error.message||'登入失敗。');return false;}
+   const {data,error}=await (await sdk()).auth.signInWithPassword({email,password});
+   if(error)throw error;
+   if(!data.user?.email_confirmed_at)throw Error('請先到信箱完成驗證。');
+   user=data.user;
+   install(await rpc('tm_load_roster'));
+   if(document.querySelector('#login-remember')?.checked){try{localStorage.setItem(rememberedLoginAccountKey,email);}catch{}}
+   if(!enterLoginAccount(accountKey()))throw Error('無法開啟角色名冊。');
+   return true;
+  }catch(error){
+   user=null;
+   if(sdkLoad)await sdkLoad.then(client=>client.auth.signOut({scope:'local'})).catch(()=>{});
+   say(/not confirmed/i.test(error.message)?'請先到信箱完成驗證。':/invalid.*(credentials|login)/i.test(error.message)?'電子郵件或密碼錯誤。':'無法登入，請確認信箱已驗證、網路可用後重試。');
+   return false;
+  }finally{authBusy=false;}
  }
  async function logout(){
-  if(!enabled||!user)return prevLogout();
-  try{saveActiveCharacter();dirty=true;await flush();}catch{say('');window.toast?.('雲端存檔失敗，請確認網路後再登出。');return;}
-  try{await sb.auth.signOut();}catch{}
-  user=null;name='';revision=0;return prevLogout();
+  if(!user)return prevLogout();
+  if(authBusy)return;
+  authBusy=true;
+  try{
+   await flush();
+   const {error}=await (await sdk()).auth.signOut({scope:'local'});
+   if(error)throw error;
+   user=null;revision=0;acknowledged='';
+   return prevLogout();
+  }catch{window.toast?.('操作未完成，請確認網路後再登出。');}
+  finally{authBusy=false;}
  }
- // ── 註冊／忘記密碼視窗 ──
  function css(){
   if(document.querySelector('#tm-cloud-css'))return;
   const s=document.createElement('style');s.id='tm-cloud-css';s.textContent=`
@@ -120,83 +181,136 @@ const TmCloud=(()=>{
   if(eye){const b=el('button','tm-cloud-eye');b.type='button';b.innerHTML=EYE;b.setAttribute('aria-label','顯示密碼');b.setAttribute('aria-pressed','false');b.onclick=()=>{const show=input.type==='password';input.type=show?'text':'password';b.setAttribute('aria-pressed',String(show));b.setAttribute('aria-label',show?'隱藏密碼':'顯示密碼');};row.append(b);}
   box.append(l,row);if(note)box.append(el('p','tm-cloud-note',note));return input;
  }
- function dialog(title){
+ function dialog(title,onClose=()=>{}){
   css();document.querySelector('.tm-cloud-mask')?.remove();
   const mask=el('div','tm-cloud-mask'),form=el('form','tm-cloud-box');form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label',title);form.noValidate=true;
-  form.append(el('h2','',title));mask.append(form);mask.addEventListener('pointerdown',e=>{if(e.target===mask)mask.remove();});
-  document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){mask.remove();document.removeEventListener('keydown',esc);}});
-  document.body.append(mask);return {mask,form,close:()=>mask.remove()};
+  const close=()=>{if(authBusy)return;document.removeEventListener('keydown',esc);mask.remove();onClose();};
+  function esc(e){if(e.key==='Escape')close();}
+  form.append(el('h2','',title));mask.append(form);mask.addEventListener('pointerdown',e=>{if(e.target===mask)close();});
+  document.addEventListener('keydown',esc);
+  document.body.append(mask);return {form,close};
  }
  function buttons(form,list){const row=el('div','tm-cloud-btns');for(const [label,fn,primary]of list){const b=el('button',primary?'primary':'',label);b.type=primary?'submit':'button';if(!primary)b.onclick=fn;row.append(b);}form.append(row);return row;}
- function openRegister(){
-  if(!enabled)return false;
-  const {form,close}=dialog('註冊帳號'),msg=el('p','tm-cloud-msg');
-  const acc=field(form,'帳號',{name:'reg-account',autocomplete:'username',maxLength:16,inputMode:'latin',placeholder:'4～16 個英文小寫或數字'},{note:'帳號就是登入用的名稱，不用信箱。'});
-  acc.value=(document.querySelector('#login-account')?.value||'').trim().toLowerCase();
-  const pw=field(form,'密碼',{name:'reg-password',type:'password',autocomplete:'new-password',maxLength:72,placeholder:'至少 6 個字'},{eye:true});
-  const pw2=field(form,'再輸入一次密碼',{name:'reg-password2',type:'password',autocomplete:'new-password',maxLength:72},{eye:true});
-  const hint=field(form,'密碼提示',{name:'reg-hint',maxLength:60,autocomplete:'off',placeholder:'例：我家狗的名字＋生日'},{note:'忘記密碼時輸入帳號就會顯示這句提示。任何人輸入你的帳號都看得到，請不要直接寫密碼。'});
-  form.append(msg);const row=buttons(form,[['取消',close],['註冊並登入',null,true]]);
-  const bad=text=>{msg.className='tm-cloud-msg';msg.textContent=text;return false;};
-  let checking=0;acc.addEventListener('input',()=>{acc.value=acc.value.toLowerCase();const n=acc.value.trim(),id=++checking;msg.textContent='';
-   if(!NAME.test(n))return;setTimeout(async()=>{if(id!==checking)return;try{const free=await rpc('tm_name_free',{p_name:n});if(id===checking){msg.className='tm-cloud-msg'+(free?' ok':'');msg.textContent=free?'這個帳號可以使用。':'這個帳號已經有人使用了。';}}catch{}},400);});
-  form.onsubmit=async e=>{
-   e.preventDefault();checking++;const n=acc.value.trim().toLowerCase(),p=pw.value,h=hint.value.trim(); // checking++：取消還沒回來的「帳號可用」檢查，免得蓋掉錯誤訊息
-   if(!NAME.test(n))return bad('帳號是 4～16 個英文小寫字母或數字。');
-   if(p.length<6)return bad('密碼至少 6 個字。');
-   if(p!==pw2.value)return bad('兩次輸入的密碼不一樣。');
-   if(!h)return bad('請寫一句密碼提示，忘記密碼時才看得到。');
-   if(h.toLowerCase().includes(p.toLowerCase())||p.toLowerCase().includes(h.toLowerCase())&&h.length>=4)return bad('密碼提示不能包含密碼本身，請換一種寫法。');
-   for(const b of row.querySelectorAll('button'))b.disabled=true;msg.className='tm-cloud-msg';msg.textContent='註冊中…';
+
+ function authForm(form,msg,action){
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(authBusy)return;
+   authBusy=true;
+   const controls=[...form.querySelectorAll('input, button')];
+   controls.forEach(control=>{control.disabled=true;});
+   msg.className='tm-cloud-msg';
    try{
-    if(!(await rpc('tm_name_free',{p_name:n})))return bad('這個帳號已經有人使用了。');
-    const {data,error}=await wait((await sdk()).auth.signUp({email:n+'@'+DOMAIN,password:p,options:{data:{hint:h}}}));
-    if(error)return bad(authError(error));
-    if(!data.session)return bad('伺服器尚未關閉 Email 驗證，請通知管理員。');
-    user=data.user;close();say('');
-    const loginAcc=document.querySelector('#login-account');if(loginAcc)loginAcc.value=n;
-    await enterWith(n,p);
-    window.toast?.('帳號建立完成，記得記住你的密碼提示。');
-   }catch(error){user=null;bad(error.message||'註冊失敗。');}
-   finally{for(const b of row.querySelectorAll('button'))b.disabled=false;}
+    const text=await action();
+    if(text){msg.className='tm-cloud-msg ok';msg.textContent=text;}
+   }catch(error){msg.textContent=error.message||'操作失敗，請稍後再試。';}
+   finally{authBusy=false;controls.forEach(control=>{control.disabled=false;});}
   };
-  setTimeout(()=>(acc.value?pw:acc).focus(),30);return true;
+ }
+ function emailField(form){
+  const input=field(form,'電子郵件',{name:'email',type:'email',autocomplete:'email',maxLength:254});
+  const email=emailOf(document.querySelector('#login-account')?.value);
+  if(validEmail(email))input.value=email;
+  return input;
+ }
+ function passwordFields(form){
+  const password=field(form,'新密碼',{name:'new-password',type:'password',autocomplete:'new-password',maxLength:72},{eye:true,note:'至少 8 個字，最多 72 個 UTF-8 位元組。'});
+  const confirm=field(form,'再次輸入新密碼',{name:'confirm-password',type:'password',autocomplete:'new-password',maxLength:72},{eye:true});
+  return ()=>{
+   if(!validPassword(password.value))throw Error('密碼長度不符。');
+   if(password.value!==confirm.value)throw Error('兩次輸入的密碼不一樣。');
+   return password.value;
+  };
+ }
+ const landing=purpose=>location.origin+location.pathname+'?tm_email='+purpose;
+ function openRegister(){
+  if(authBusy||document.querySelector('.tm-cloud-mask'))return false;
+  const {form,close}=dialog('註冊帳號'),email=emailField(form),password=passwordFields(form),msg=el('p','tm-cloud-msg');
+  form.append(msg);buttons(form,[['關閉',close],['寄出驗證信',null,true]]);
+  authForm(form,msg,async()=>{
+   const address=emailOf(email.value);
+   if(!validEmail(address))throw Error('請輸入可收信的電子郵件。');
+   const client=await sdk();
+   const {data,error}=await client.auth.signUp({email:address,password:password(),options:{emailRedirectTo:landing('signup')}});
+   if(error)throw Error(/too many|rate limit/i.test(error.message)?'寄信太頻繁，請稍後再試。':'註冊未完成，請確認信箱和密碼後重試。');
+   document.querySelector('#login-account').value=address;
+   if(data.session){
+    await client.auth.signOut({scope:'local'});
+    return '帳號已建立，請關閉視窗後登入。';
+   }
+   return '若可註冊，驗證信會寄到這個信箱。點信中連結完成驗證後即可登入。';
+  });
+  email.focus();return true;
  }
  function openForgot(){
-  if(!enabled)return false;
-  const {form,close}=dialog('忘記密碼'),msg=el('p','tm-cloud-msg'),out=el('div');
-  const acc=field(form,'帳號',{name:'forgot-account',autocomplete:'username',maxLength:16,placeholder:'輸入你的帳號'});
-  acc.value=(document.querySelector('#login-account')?.value||'').trim().toLowerCase();
-  form.append(msg,out);buttons(form,[['關閉',close],['顯示密碼提示',null,true]]);
-  form.onsubmit=async e=>{
-   e.preventDefault();out.replaceChildren();const n=acc.value.trim().toLowerCase();
-   if(!NAME.test(n)){msg.textContent='帳號是 4～16 個英文小寫字母或數字。';return;}
-   msg.className='tm-cloud-msg';msg.textContent='查詢中…';
-   try{
-    const h=await rpc('tm_password_hint',{p_name:n});
-    if(h==null){msg.textContent='找不到這個帳號。';return;}
-    msg.className='tm-cloud-msg ok';msg.textContent=h?'你的密碼提示：':'這個帳號沒有設定密碼提示。';
-    if(h)out.append(el('div','tm-cloud-hint',h));
-    out.append(el('p','tm-cloud-note','有用瀏覽器儲存密碼的話，也可以到瀏覽器的「密碼管理」查看。還是想不起來，請聯絡管理員重設密碼。'));
-   }catch(error){msg.textContent=error.message||'查詢失敗。';}
-  };
-  setTimeout(()=>acc.focus(),30);return true;
+  if(authBusy||document.querySelector('.tm-cloud-mask'))return false;
+  const {form,close}=dialog('忘記密碼'),email=emailField(form),msg=el('p','tm-cloud-msg');
+  form.append(msg);buttons(form,[['關閉',close],['寄出重設連結',null,true]]);
+  authForm(form,msg,async()=>{
+   const address=emailOf(email.value);
+   if(!validEmail(address))throw Error('請輸入註冊時使用的電子郵件。');
+   const {error}=await (await sdk()).auth.resetPasswordForEmail(address,{redirectTo:landing('recovery')});
+   if(error)throw Error('暫時無法寄出重設信，請稍後再試。');
+   return '若信箱已註冊，將會收到密碼重設連結。';
+  });
+  email.focus();return true;
  }
- function init(){
-  if(!enabled)return;
-  const pw=document.querySelector('#login-password');if(pw)pw.autocomplete='current-password'; // 讓瀏覽器提示儲存／自動填入
-  const acc=document.querySelector('#login-account');if(acc){acc.placeholder='輸入帳號';acc.maxLength=16;acc.inputMode='latin';}
-  if(pw)pw.placeholder='輸入密碼';
-  const note=document.querySelector('.entry-note');if(note)note.textContent='帳號與角色存在雲端，換手機或電腦登入同一個帳號就能繼續玩。';
-  const bottom=document.querySelector('.selection-bottom small');if(bottom)bottom.textContent='角色存在雲端帳號，會自動同步。';
-  // 直式／簡易登入卡沒有影片裡畫的按鈕，補兩個文字按鈕（影片模式由 login-video.js 的熱區呼叫）
-  css();const form=document.querySelector('#login-form');
-  if(form&&!form.querySelector('.tm-cloud-links')){const links=el('div','tm-cloud-links');for(const [label,fn]of [['註冊帳號',openRegister],['忘記密碼',openForgot]]){const b=el('button','',label);b.type='button';b.onclick=()=>{if(!localOn())fn();};links.append(b);}form.append(links);}
+ function handleEmailLink(){
+  const url=new URL(location.href),params=new URLSearchParams(url.hash.slice(1));
+  const token=params.get('token_hash'),type=params.get('type');
+  const code=url.searchParams.get('code'),purpose=url.searchParams.get('tm_email');
+  const tokenLink=token&&['email','recovery'].includes(type);
+  const codeLink=code&&['signup','recovery'].includes(purpose);
+  if(!tokenLink&&!codeLink)return;
+  url.searchParams.delete('code');url.searchParams.delete('tm_email');
+  history.replaceState(history.state,'',url.pathname+url.search);
+  const reset=tokenLink?type==='recovery':purpose==='recovery';
+  let verified=false,complete=false;
+  recoveryOpen=true;
+  const {form,close}=dialog(reset?'重設密碼':'驗證電子郵件',()=>{
+   recoveryOpen=false;
+   if(verified&&!complete)sdk().then(client=>client.auth.signOut({scope:'local'})).catch(()=>{});
+  });
+  const password=reset?passwordFields(form):null,msg=el('p','tm-cloud-msg');
+  form.append(msg);buttons(form,[['關閉',close],[reset?'儲存新密碼':'確認驗證',null,true]]);
+  authForm(form,msg,async()=>{
+   if(complete)return '操作已完成，請關閉視窗後登入。';
+   const nextPassword=password?.();
+   const client=await sdk();
+   if(!verified){
+    const {error}=tokenLink?await client.auth.verifyOtp({token_hash:token,type}):await client.auth.exchangeCodeForSession(code);
+    if(error)throw Error('連結已失效，請重新寄送。');
+    verified=true;
+   }
+   if(reset){
+    const {error}=await client.auth.updateUser({password:nextPassword});
+    if(error)throw Error('無法儲存新密碼。請更換密碼或重新寄送連結。');
+   }
+   const {error}=await client.auth.signOut({scope:'local'});
+   if(error)throw Error('無法結束認證，請稍後再試。');
+   complete=true;
+   return reset?'密碼已更新，請關閉視窗並以新密碼登入。':'信箱已驗證，請關閉視窗後登入。';
+  });
  }
- loginLocally=login;GameEntry.login=login;GameEntry.logout=logout;
- document.querySelector('#entry-back').onclick=logout;if(typeof entryLogout!=='undefined')entryLogout.onclick=logout;
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&user&&window.gameFlowState==='playing'){try{saveActiveCharacter();}catch{}flush().catch(()=>{});}});
- addEventListener('pagehide',()=>{if(user)flush().catch(()=>{});});
- init();
- return {get enabled(){return enabled&&!localOn();},openRegister,openForgot,flush,get user(){return user&&{name,revision};}};
+ const loginInput=document.querySelector('#login-account'),passwordInput=document.querySelector('#login-password');
+ document.querySelector('label[for="login-account"]').textContent='電子郵件';
+ Object.assign(loginInput,{type:'email',maxLength:254,placeholder:'輸入已驗證的電子郵件'});
+ Object.assign(passwordInput,{autocomplete:'current-password',placeholder:'輸入密碼'});
+ message('.entry-note','以已驗證的電子郵件登入。雲端目前同步角色名冊。');
+ message('.selection-bottom small','角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
+ const form=document.querySelector('#login-form'),links=el('div','tm-cloud-links');
+ css();
+ for(const [label,action] of [['註冊帳號',openRegister],['忘記密碼',openForgot]]){
+  const button=el('button','',label);button.type='button';button.onclick=action;links.append(button);
+ }
+ form.append(links);
+ loginLocally=GameEntry.login=login;
+ const enter=enterSelectedCharacter;
+ enterSelectedCharacter=GameEntry.enter=enterAfterSync;
+ GameEntry.logout=logout;
+ document.querySelector('#entry-back').onclick=logout;
+ if(typeof entryLogout!=='undefined')entryLogout.onclick=logout;
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});});
+ handleEmailLink();
+ return {enabled:true,openRegister,openForgot,flush};
 })();window.TmCloud=TmCloud;

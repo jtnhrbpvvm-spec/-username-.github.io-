@@ -237,6 +237,7 @@ const LocalServerClient=(()=>{
   catch(error){message(error.message);}finally{presenceBusy=false;}
  },1500);
  async function init(){
+  if(window.TIANMO_CLOUD_CONFIG?.enabled===true)return;
   if(!/^https?:$/.test(location.protocol))return;
   try{
    const health=await request('/api/health');if(health.service!=='lineage-local-test')return;
