@@ -3,7 +3,7 @@ window.TIANMO_CLOUD_CONFIG = {
   enabled: true,
   progressEnabled: true,
   checkpointEnabled: false,
-  assetsSyncEnabled: false,
+  assetsSyncEnabled: true,
   economyEnabled: false,
   siteUrl: 'https://k559610142-art.github.io/-username-.github.io-/%E5%A4%A9%E5%A0%82%E7%B6%B2%E9%A0%81%E7%89%88/',
   url: 'https://bzozxhkalyuijsrqkmto.supabase.co',
