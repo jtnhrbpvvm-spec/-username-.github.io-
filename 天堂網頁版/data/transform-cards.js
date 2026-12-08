@@ -356,6 +356,7 @@ window.TransformCards = (() => {
     get deathAppearance() { return deathAppearance; },
     get canCast() { ensure(); return window.activeTransformCard?.p?.m !== 0; },
     label,
+    invalidateSavedState(id) { if(owner===id)owner=''; },
     owned: name => (ensure(), state.owned[name] || 0),
     get collected() { ensure(); return Object.keys(state.owned).length; },
     get active() { ensure(); return state.active; },

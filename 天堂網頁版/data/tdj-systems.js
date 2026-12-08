@@ -1208,6 +1208,7 @@ window.TdjSystems = (() => {
   const get = () => (ensure(), state);
   return {
     useItem,
+    invalidateSavedState(id){if(owner===id)owner='';},
     isEnchantLoot, creditEnchantLoot,
     restoreEnchant(id,value){restoredEnchant={owner:id,value};owner='';},
     get enchantSnapshot(){return ensure() ? state.enchant : undefined;},
