@@ -532,7 +532,7 @@ const TmCloud=(()=>{
  }
  async function getDailyWalletStatus(){
   if(!economyEnabled())throw Error('正式每日獎勵尚未開放。');
-  return rpc('tm_get_daily_wallet_status',{p_character_id:window.activeCharacterId});
+  return rpc('tm_get_daily_gameplay_status',{p_character_id:window.activeCharacterId});
  }
  async function openDailyWalletChest(day){
   if(!economyEnabled())throw Error('正式每日獎勵尚未開放。');

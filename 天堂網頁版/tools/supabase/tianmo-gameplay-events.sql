@@ -143,4 +143,23 @@ grant execute on function public.tm_assign_daily_gameplay_goals(uuid,text,jsonb)
  public.tm_record_gameplay_wallet_event(uuid,text,uuid,text,jsonb),
  public.tm_settle_merc_gameplay_contract(uuid,text,uuid,text,uuid,integer) to service_role;
 
+create or replace function public.tm_get_daily_gameplay_status(p_character_id text)
+returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+ actor uuid := public.tm_economy_actor(p_character_id);
+ today date := public.tm_wallet_task_day();
+ tasks jsonb;
+begin
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'slot',g.slot,'kind',g.kind,'npcId',g.npc_id,'mapId',g.map_id,'bossOnly',g.boss_only,
+  'goal',g.goal,'progress',g.progress) order by g.slot),'[]'::jsonb)
+ into tasks from public.tm_daily_gameplay_goals g
+ where g.user_id=actor and g.character_id=p_character_id and g.task_day=today;
+ return public.tm_get_daily_wallet_status(p_character_id)||jsonb_build_object('tasks',tasks);
+end; $$;
+
+revoke all on function public.tm_get_daily_gameplay_status(text) from public,anon,authenticated;
+grant execute on function public.tm_get_daily_gameplay_status(text) to authenticated;
+
 commit;

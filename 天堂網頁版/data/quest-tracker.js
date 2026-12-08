@@ -51,12 +51,19 @@ const QuestTracker=(()=>{
   }
  }
  function walletQuests(){
+  const names={kill:'擊殺任意怪物',dungeon:'在地監擊殺怪物',strong:'擊殺比自己等級高的怪物',
+   merc:'雇用傭兵',craft:'製作道具',doll:'召喚魔法娃娃（分鐘）',potion:'使用治癒藥水',food:'吃食物'};
+  const tasks=(walletStatus?.tasks||[]).map(task=>{
+   const done=walletStatus.completedSlots.includes(task.slot);
+   return {name:task.kind==='hunt'?'擊殺 '+mobName(task.npcId):names[task.kind],
+    lines:[{text:done?'完成（💎10 已入帳）':task.progress+' / '+task.goal,done}],open:()=>{}};
+  });
   const boxes=(walletStatus?.unopenedDays||[]).map(day=>({
    name:'開啟每日獎勵箱（'+day+'）',
    lines:[{text:'鑽石抽獎卷 ×2'}],open:()=>refreshWallet(day)
   }));
   if(walletError)boxes.unshift({name:'重試讀取正式每日獎勵',lines:[{text:walletError}],open:()=>refreshWallet()});
-  return boxes;
+  return [...boxes,...tasks];
  }
  function levelQuests(){
   const ids=new Set(window.LevelQuests?.active()||[]);if(!ids.size||typeof LEVEL_QUESTS==='undefined')return [];
