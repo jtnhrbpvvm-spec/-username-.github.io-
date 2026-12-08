@@ -47,6 +47,10 @@ select public.tm_credit_wallet(
 
 玩家無權呼叫此函式。日後由可信後端確認任務完成、BOSS 掉落或傭兵兌換後，再呼叫這條發放入口。交易所將使用自己的成交交易流程。
 
+遊戲事件結算使用 [tianmo-economy-sources.sql](tianmo-economy-sources.sql) 及 [tianmo-gameplay-events.sql](tianmo-gameplay-events.sql)，依這個順序套用。遊戲伺服器先用 `tm_assign_daily_gameplay_goals` 固定當日十個目標，再用 `tm_record_gameplay_wallet_event` 記錄已由伺服器確認的擊殺、製作、娃娃召喚分鐘、治癒藥水與食物使用。已成功結算的雇用合約用 `tm_settle_merc_gameplay_contract` 同時更新雇主的任務與傭兵本人的點數。網路重試應沿用原本的事件或合約 UUID。這三個入口只允許伺服器角色執行。
+
+現有瀏覽器戰鬥與本機多人雇用流程仍使用各自的結算資料。正式開關需等正式遊戲伺服器接上上述入口，並完成雙帳號實際遊玩驗收。
+
 在測試副本的 `cloud-account-config.js` 開啟 `economyEnabled`。兩個帳號應能各自開啟鑽石百貨並查閱自己的雲端餘額。使用抽獎卷或混合鑽石抽獎後，換瀏覽器重登可在原本的變身卡冊、魔法娃娃圖鑑及武魂圖鑑看到雲端收藏。依原有條件可變身、召喚或裝備。雲端收藏不能作為本機合成、分解或提煉材料。
 
 公開切換前，須先接上後端核算的玩家取得管道，並以有測試餘額的角色實測一次從雲端扣款到重登使用獎品。線上遊戲的玩家錢包從零開始，本機測試鑽石與抽獎卷不會匯入。
