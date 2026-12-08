@@ -14,7 +14,11 @@ test('傭兵登記、雇用付費、公會抽成、點數發放、合約與點�
  const patch=(u,fn)=>{const s=state(u);fn(s.characters[0]);db.prepare('UPDATE states SET payload=? WHERE user_id=?').run(JSON.stringify(s),u.id);};
  try{
   const merc=await user('merc',40,0),boss=await user('boss',20,50);
-  let r=await api('/api/merc/register',{characterId:'merc',price:10},merc.cookie);assert.equal(r.status,200);
+  const combat={ac:-24,meleeBonus:17,meleeHitBonus:12,rangedBonus:3,rangedHitBonus:2};
+  const sword={uid:'sword',key:'weapon:1',slot:'weapon',count:1,enchant:4,weaponBlessing:'blessed'};
+  patch(merc,c=>{c.inventory=[sword];c.maxHp=321;c.maxMp=87;});
+  let r=await api('/api/merc/register',{characterId:'merc',price:10,combat},merc.cookie);assert.equal(r.status,200);
+  patch(merc,c=>{c.inventory=[];c.maxHp=400;c.maxMp=100;c.level=41;});
   r=await api('/api/merc/board',{characterId:'boss'},boss.cookie);assert.equal(r.data.board.length,1);assert.equal(r.data.board[0].name,'merc');assert.equal(r.data.board[0].level,40);
   r=await api('/api/merc/board',{characterId:'merc'},merc.cookie);assert.equal(r.data.board.length,0,'自己的傭兵不出現在公告板');assert.equal(r.data.mine.price,10);
   r=await api('/api/merc/hire',{characterId:'merc',mercId:'merc',hours:1,mode:'follow'},merc.cookie);assert.equal(r.status,409,'不能雇用自己');
@@ -23,6 +27,9 @@ test('傭兵登記、雇用付費、公會抽成、點數發放、合約與點�
   // 4 小時 = 40 鑽；公會抽 20% = 8；傭兵拿 32 鑽、點數 60
   r=await api('/api/merc/hire',{characterId:'boss',mercId:'merc',hours:4,mode:'follow'},boss.cookie);assert.equal(r.status,200);
   assert.equal(char(boss).diamonds,10);assert.equal(char(merc).diamonds,32);assert.equal(char(merc).mercPoints,MERC.points(4));assert.equal(char(boss).mercContract.mode,'follow');assert.equal(char(boss).mercContract.level,40);
+  assert.equal(r.data.contract.maxHp,321);assert.equal(r.data.contract.maxMp,87);
+  assert.deepEqual(r.data.contract.combat,combat);
+  assert.deepEqual(r.data.contract.equipment,[{key:sword.key,slot:sword.slot,enchant:sword.enchant,weaponBlessing:sword.weaponBlessing}]);
   assert.equal(db.prepare('SELECT hires FROM mercenaries').get().hires,1);
   r=await api('/api/merc/hire',{characterId:'boss',mercId:'merc',hours:1,mode:'follow'},boss.cookie);assert.equal(r.status,409,'合約進行中不能再雇');
   // 2026-11-18：被雇用中，其他玩家公告板看不到、也不能雇；傭兵本人不能撤下

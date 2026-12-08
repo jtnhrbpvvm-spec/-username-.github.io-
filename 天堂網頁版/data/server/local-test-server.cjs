@@ -430,8 +430,17 @@ function createGameServer(options={}){
        return {board:db.prepare('SELECT * FROM mercenaries WHERE user_id<>? AND busy_until<=? ORDER BY updated DESC LIMIT 100').all(user.id,now).map(mercView),mine:mine?mercView(mine):null};
       }
       if(route==='/api/merc/register'){
-       const price=int(input.price,MERC.priceMin,MERC.priceMax),weapon=(c.inventory||[]).find(e=>e.slot==='weapon');
-       const snap={name:c.name,role:c.role,gender:c.gender,level:int(c.level||1,1,100),maxHp:Number.isSafeInteger(c.maxHp)?c.maxHp:0,stats:c.stats,weapon:weapon?{key:weapon.key,enchant:weapon.enchant||0}:null};
+       const price=int(input.price,MERC.priceMin,MERC.priceMax);
+       const equipment=(c.inventory||[]).filter(e=>e.slot).map(
+        ({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank})=>({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank}));
+       const combat=input.combat;
+       const fields=['ac','meleeBonus','meleeHitBonus','rangedBonus','rangedHitBonus'];
+       const snap={name:c.name,role:c.role,gender:c.gender,level:int(c.level||1,1,100),
+        maxHp:Number.isSafeInteger(c.maxHp)?c.maxHp:0,maxMp:Number.isSafeInteger(c.maxMp)?c.maxMp:0,
+        stats:c.stats,statAllocations:c.statAllocations,elixirStats:c.elixirStats,equipment,
+        weapon:equipment.find(e=>e.slot==='weapon')||null,
+        combat:combat&&fields.every(key=>Number.isSafeInteger(combat[key])&&Math.abs(combat[key])<=1000)
+         ?Object.fromEntries(fields.map(key=>[key,combat[key]])):null};
        db.prepare('INSERT INTO mercenaries(character_id,user_id,snapshot,price,hires,updated) VALUES(?,?,?,?,0,?) ON CONFLICT(character_id) DO UPDATE SET snapshot=excluded.snapshot,price=excluded.price,updated=excluded.updated').run(c.id,user.id,JSON.stringify(snap),price,now);return {};
       }
       if(route==='/api/merc/withdraw'){const r=db.prepare('SELECT busy_until FROM mercenaries WHERE character_id=? AND user_id=?').get(c.id,user.id);if(r&&r.busy_until>now)fail(409,'傭兵正在被雇用中，合約結束後才能撤下。');db.prepare('DELETE FROM mercenaries WHERE character_id=? AND user_id=?').run(c.id,user.id);return {};}

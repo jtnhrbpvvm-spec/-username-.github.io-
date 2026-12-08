@@ -99,10 +99,23 @@ const FakePlayers=(()=>{
  // 傭兵（2026-11-16，mercenary.js）：用雇用合約裡的玩家角色資料生成一個由 AI 操控的同伴，不進路人名單。
  const LOOK_ROLE={黑妖:'妖精',龍騎士:'騎士',戰士:'騎士',幻術師:'法師'};
  function hireBot(spec,x,y){if(!looks.length)return null;const role=LOOK_ROLE[spec.role]||spec.role,g=spec.gender?1:0,byRole=looks.filter(l=>l.role===role),same=byRole.filter(l=>(A.avatars[l.avatar]?.gender?1:0)===g);
-  const look=pick(same.length?same:byRole.length?byRole:looks),lv=Math.max(1,Math.min(100,spec.level|0||1));
-  const npc={name:spec.name,kind:'L1Bot',gfx:look.id,level:lv,hp:Math.max(40+lv*14,spec.maxHp|0),mp:0,ac:0,walk:look.walkProfile?.stepMs||640,attack:look.attackMs,ranged:RANGED[look.weapon]||1,skills:[],regeneration:null,aggressive:false};
+  const lv=Math.max(1,Math.min(100,spec.level|0||1));
+  const rows=spec.equipment||(spec.weapon?[{...spec.weapon,slot:'weapon'}]:[]);
+  const gear=rows.flatMap(row=>{
+   const item=INTERFACE_CATALOG.items.find(item=>item.kind+':'+item.id===row.key);
+   return item?[{...row,item,enchant:row.enchant||0}]:[];
+  });
+  const weapon=gear.find(row=>row.slot==='weapon');
+  const ranged=['bow','singlebow'].includes(weapon?.item.type)?RANGED.bow:1;
+  const choices=same.length?same:byRole.length?byRole:looks;
+  const matching=choices.filter(look=>look.weapon===(ranged>1?'bow':weapon?.item.mode||'unarmed'));
+  const look=pick(matching.length?matching:choices);
+  const attack=weapon?ItemProperties.attackModifiers(weapon.item,ranged>1):{hit:0,damage:0};
+  const ac=spec.combat?.ac??(10+gear.reduce((sum,row)=>sum+(row.item.kind==='armor'?(row.item.ac||0)-row.enchant:0),0));
+  const npc={name:spec.name,kind:'L1Bot',gfx:look.id,level:lv,hp:spec.maxHp>0?spec.maxHp:40+lv*14,mp:spec.maxMp||0,ac,walk:look.walkProfile?.stepMs||640,attack:look.attackMs,ranged,skills:[],regeneration:null,aggressive:false};
   const mob={spawn:{bot:true,mapId:window.activeMapId||0,npc,heading:ri(0,7),respawn:[0,0]},region:[x-50,y-50,x+50,y+50],x,y,homeX:x,homeY:y,hp:npc.hp,heading:ri(0,7),rest:0,phase:Math.random()*1800,step:null,
    fp:{look,red:false,clan:'傭兵團',state:'hunt',think:0,chatAt:movementTime()+rnd(30000,90000),ready:0,target:null,since:movementTime(),pk:false,pkCd:Infinity,merc:spec.id}};
+  mob.fp.combatProfile={quality:Math.min(.98,lv/90),gear,weapon,attack,mercCombat:spec.combat};
   preloadLook(look);IslandMonsters.addAlly(mob);return mob;}
  const preloaded=new Set();
  function preloadLook(look){if(preloaded.has(look.id))return;preloaded.add(look.id);const files=new Set();for(const list of Object.values(islandMonsterFrames[look.id]||{}))for(const f of list)files.add(f[0]);IslandMonsters.preload([...files]);}
@@ -181,11 +194,13 @@ const FakePlayers=(()=>{
  }
  function attackDamage(mob,target){
   const profile=combatProfile(mob),n=mob.spawn.npc,t=target.spawn.npc,weapon=profile.weapon;
-  const hitBonus=profile.attack.hit+Math.floor((weapon?.enchant||0)/2)+Math.floor(n.level/6);
+  const merc=profile.mercCombat;
+  const hitBonus=merc?(n.ranged>1?merc.rangedHitBonus:merc.meleeHitBonus):profile.attack.hit+Math.floor((weapon?.enchant||0)/2)+Math.floor(n.level/6);
   const hitChance=clamp((n.level+hitBonus+10+(t.ac||0))*5,5,95);
   if(Math.random()*100>=hitChance)return 0;
   const max=Math.max(1,weapon?.item.damage?.[t.size==='large'?1:0]||5);
-  return Math.max(1,ri(1,max)+Math.max(2,Math.floor(n.level*.65))+profile.attack.damage+(weapon?.enchant||0));
+  const baseDamage=merc?(n.ranged>1?merc.rangedBonus:merc.meleeBonus):Math.max(2,Math.floor(n.level*.65))+profile.attack.damage+(weapon?.enchant||0);
+  return Math.max(1,ri(1,max)+baseDamage);
  }
  const partyPotions=[[40012,75],[40011,45],[40010,22]];
  function partyPotion(mob,now){
@@ -272,7 +287,7 @@ const FakePlayers=(()=>{
   if(now<f.ready)return;
   face(mob,t.x,t.y);const dur=f.look.attackMs;mob.action={clip:'attack',start:now,end:now+dur};f.ready=now+dur+rnd(150,500);
   const lv=mob.spawn.npc.level;
-  if(reach>1)shoot(mob,t,now+dur*.45,f.look.weapon);
+  if(reach>1)shoot(mob,t,now+dur*.45,f.merc?'bow':f.look.weapon);
   setTimeout(()=>{if(!t.hp||!mob.hp||f.hidden||f.retreatUntil||f.target!==t||(mob.spawn.mapId||0)!==(window.activeMapId||0))return;IslandMonsters.botHit(t,ri(3,9)+Math.floor(lv*.6),{attacker:mob});if(!t.hp){claimed.delete(t);if(f.target===t)f.target=null;loot(mob,t);if(Math.random()<.08)say(mob,pick(['又一隻','好爽','經驗+1','掉寶吧拜託']));}},dur*.45);
   survival(mob,now,stepToward);
  }

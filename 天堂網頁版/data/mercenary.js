@@ -95,7 +95,13 @@ const Mercenary=(()=>{
   const price=el('input','merc-input');price.type='number';price.min=R.priceMin;price.max=R.priceMax;price.value=mine?.price||R.suggestPrice(window.activeCharacterLevel||1);price.setAttribute('aria-label','每小時鑽石價格');
   const row=el('label','merc-price-row');row.append('每小時價格 💎 ',price);box.append(row);
   box.append(el('p','merc-meta','傭兵點數：1 小時 +'+R.points(1)+'、2 小時 +'+R.points(2)+'、4 小時 +'+R.points(4)+'、8 小時 +'+R.points(8)));
-  const up=button(mine?'更新資料與價格':'上傳成為傭兵',()=>{const p=Math.round(+price.value);if(!(p>=R.priceMin&&p<=R.priceMax)){notice='價格要在 '+R.priceMin+'～'+R.priceMax+' 鑽石之間。';render();return;}run('/api/merc/register',{price:p},'已上傳目前角色資料到傭兵公告板。',true);});
+  const up=button(mine?'更新資料與價格':'上傳成為傭兵',()=>{
+   const p=Math.round(+price.value);
+   if(!(p>=R.priceMin&&p<=R.priceMax)){notice='價格要在 '+R.priceMin+'～'+R.priceMax+' 鑽石之間。';render();return;}
+   const {meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}=PlayerClassStats.read();
+   const combat={ac:NativeCombatRules.armorClass(),meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus};
+   run('/api/merc/register',{price:p,combat},'已上傳目前角色資料到傭兵公告板。',true);
+  });
   up.disabled=busy;box.append(up);
   if(mine){const off=button('撤下傭兵',()=>run('/api/merc/withdraw',{},'已從公告板撤下。',true));off.disabled=busy||!!mine.busyUntil;box.append(off);}
   body.append(box);
