@@ -526,6 +526,29 @@ const TmCloud=(()=>{
   if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
   return loadGachaEconomy(window.activeCharacterId);
  }
+ async function getMercShopPoints(){
+  if(!economyEnabled())throw Error('雲端傭兵點數商店尚未開放。');
+  return rpc('tm_get_merc_shop_points',{p_character_id:window.activeCharacterId});
+ }
+ const mercTicketKey=()=> 'lineage-cloud-merc-ticket:'+user.id+':'+window.activeCharacterId;
+ const pendingMercTicket=()=>economyEnabled()&&!!localStorage.getItem(mercTicketKey());
+ async function redeemMercTicket(){
+  if(!economyEnabled())throw Error('雲端傭兵點數商店尚未開放。');
+  const key=mercTicketKey(),requestId=localStorage.getItem(key)||crypto.randomUUID();
+  localStorage.setItem(key,requestId);
+  try{
+   const result=await rpc('tm_redeem_merc_raffle_ticket',{
+    p_character_id:window.activeCharacterId,p_request_id:requestId});
+   if(localStorage.getItem(key)===requestId)localStorage.removeItem(key);
+   return result;
+  }catch(error){
+   if(/\bTM_NO_MERC_POINTS\b/.test(error.message)){
+    if(localStorage.getItem(key)===requestId)localStorage.removeItem(key);
+    throw Error('雲端傭兵點數不足。');
+   }
+   throw error;
+  }
+ }
  async function drawGacha(kind,count,expectedTickets){
   if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
   const account=user.id,characterId=window.activeCharacterId,key=pendingKey(account,characterId);
@@ -584,5 +607,6 @@ const TmCloud=(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();
  },10000);
  handleEmailLink();
- return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned};
+ return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
+  getMercShopPoints,pendingMercTicket,redeemMercTicket};
 })();window.TmCloud=TmCloud;
