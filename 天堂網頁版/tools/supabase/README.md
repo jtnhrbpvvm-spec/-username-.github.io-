@@ -17,3 +17,13 @@
 - 用同一帳號在兩個瀏覽器同時修改名冊，確認舊版本會收到衝突並重讀。此階段雲端只同步角色基本資料，背包、鑽石、等級進度和收藏仍存在各自的瀏覽器。
 
 [Supabase 登入跳轉設定](https://supabase.com/docs/guides/auth/redirect-urls) · [Supabase 驗證與重設密碼](https://supabase.com/docs/guides/auth/passwords)
+
+## 第二階段 A：雲端鑽石百貨
+
+測試資料庫先具備第一階段名冊，再依序執行 [tianmo-phase2.sql](tianmo-phase2.sql) 和 [tianmo-phase2-pools.sql](tianmo-phase2-pools.sql)。後者使用現在遊戲的三個獎池。變更獎池時，需一併更新前端與這份種子資料。
+
+資料庫預設錢包為零。請從測試資料庫使用具管理權限的連線，為已知測試角色的 `tm_wallets` 設定測試餘額，避免混入正式玩家資產。這一步尚未接上每日任務、BOSS、傭兵與交易所的發放管道。
+
+在測試副本的 `cloud-account-config.js` 開啟 `economyEnabled`。兩個帳號應能各自開啟鑽石百貨並查閱自己的雲端餘額。使用抽獎卷或混合鑽石抽獎後，換瀏覽器重登可在同類獎池的「雲端獎品」查看累計獎品。這些獎品此階段尚不能從雲端轉入一般背包或卡冊。
+
+若中斷抽獎回應，點「重試上次抽獎」。同一請求 ID 應取得原結果，資料庫只新增一筆收據。`tm_gacha_receipts` 供後續 GM 查詢角色、時間、支出、剩餘餘額與結果。

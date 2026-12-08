@@ -5,12 +5,14 @@ const DiamondCommerce=(()=>{
  const names={mall:'商城',gacha:'鑽石百貨公司',exchange:'鑽石交易所'};
  const shopTabs=['鑽石商店','試煉商店','AI 會員'];
  const gachaTabs=['魔法娃娃扭蛋機','武魂扭蛋機','造型一番賞','寵物'];
- let win=null,mode='mall',tab=0,notice='',market=null,busy=false,generation=0;
+ let win=null,mode='mall',tab=0,notice='',market=null,busy=false,generation=0,cloudEconomy=null;
  const level=()=>Number(window.activeCharacterLevel)||1;
- const balance=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.diamonds||0;
+ const cloudGacha=()=>mode==='gacha'&&window.TmCloud?.economyEnabled;
+ const cloudWallet=()=>cloudEconomy?.characterId===window.activeCharacterId?cloudEconomy.data:null;
+ const balance=()=>cloudGacha()?cloudWallet()?.wallet.diamonds||0:window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.diamonds||0;
  const raffleKey='etcitem:990105';
  const raffleItems=()=>OwnedInventory.items.filter(e=>e.key===raffleKey&&!e.slot&&e.count>0);
- const raffleCount=()=>raffleItems().reduce((sum,item)=>sum+item.count,0);
+ const raffleCount=()=>cloudGacha()?cloudWallet()?.wallet.tickets||0:raffleItems().reduce((sum,item)=>sum+item.count,0);
  const mercPoints=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.mercPoints||0; // 傭兵點數（傭兵團，2026-11-16）
  function close(){generation++;win?.remove();win=null;}
  function icon(file,cls=''){const img=el('img',cls);img.src='assets/interface/reference-skin/'+file+'.png';img.alt='';return img;}
@@ -74,6 +76,14 @@ const DiamondCommerce=(()=>{
   detail.append(el('h2','',cfg.title),el('p','',cfg.desc));
   detail.append(button(st.rates?'收起獎池與機率':'查看獎池與機率',()=>{st.rates=!st.rates;render();}));
   const actions=el('div','dc-draw-actions');
+  const cloud=cloudGacha(),snapshot=cloud?cloudWallet():null,pending=cloud?TmCloud.pendingGacha():null;
+  if(cloud){
+   if(!snapshot)detail.append(el('p','dc-muted','取得雲端錢包後即可抽獎。'),button('載入雲端錢包',loadCloudGacha));
+   if(pending){
+    const retry=button('重試上次抽獎',()=>drawGacha(pending.kind,pending.count,pending.expectedTickets,true));
+    retry.disabled=busy||CharacterActions.dead;actions.append(retry);
+   }
+  }
   const pendingStyle=kind==='style'&&online&&paidStyleDraws()>TransformCards.serverDraws;
   if(pendingStyle){
    const claim=button('領取已付款的變身卡',()=>drawGacha(kind,0));claim.disabled=busy;actions.append(claim);
@@ -83,10 +93,18 @@ const DiamondCommerce=(()=>{
    const {tickets,diamonds}=window.WUHUN_GACHA.quote(count,available,G.prices[count]);
    const costs=[tickets&&'抽獎卷 ×'+tickets,diamonds&&'💎'+diamonds.toLocaleString()].filter(Boolean);
    const b=button((count===1?'單抽':'十連')+' '+costs.join(' ＋ '),()=>drawGacha(kind,count,tickets));
-   b.disabled=busy||pendingStyle||CharacterActions.dead||balance()<diamonds;
+   b.disabled=busy||pendingStyle||CharacterActions.dead||balance()<diamonds||(cloud&&(!snapshot||!!pending));
    actions.append(b);
   }
   detail.append(actions);box.append(art,detail);body.append(box);
+  if(snapshot){
+   const list=el('details','dc-gacha-detail');
+   list.append(el('summary','','雲端獎品'));
+   const prizes=snapshot.prizes.filter(item=>item.kind===kind);
+   if(!prizes.length)list.append(el('p','dc-muted','目前沒有這類獎品。'));
+   for(const item of prizes)list.append(el('p','',''+cfg.info(kind==='style'?item.id:Number(item.id)).name+' ×'+item.quantity));
+   body.append(list);
+  }
   if(st.results){const grid=el('div','dc-wuhun-results');for(const r of st.results){const info=cfg.info(r.id),card=el('div','dc-wuhun-card'),img=el('img');img.alt='';if(info.icon)img.src=info.icon;const tier=el('span','dc-wuhun-tier',r.tier);tier.style.color=cfg.colors[r.tier]||'';card.style.borderColor=cfg.colors[r.tier]||'';card.append(img,tier,el('span','dc-wuhun-name',cfg.short(info.name)));grid.append(card);}body.append(grid);}
   if(st.rates){const table=el('table','dc-wuhun-rates');const head=el('tr');for(const h of ['等級','合計機率','每種機率',cfg.noun])head.append(el('th','',h));table.append(head);
    for(const t of G.tiers){const row=el('tr');row.append(el('td','',t.tier),el('td','',t.rate+'%'),el('td','',Math.round(t.rate/t.ids.length*1000)/1000+'%'),el('td','',t.ids.map(id=>cfg.rateName(cfg.info(id).name)).join('、')));row.firstChild.style.color=cfg.colors[t.tier];table.append(row);}body.append(table);}
@@ -110,11 +128,20 @@ const DiamondCommerce=(()=>{
   pane.append(el('div','dc-summon-title','召喚結果'),grid,ok);box.append(pane);
   if(cfg.frame){box.classList.add('dc-style-summon');pane.classList.add('dc-framed-result');const video=box.querySelector('video');const layout=()=>{const b=box.getBoundingClientRect(),v=video.getBoundingClientRect(),scale=Math.min(v.width/1280,v.height/720),ox=v.left-b.left+(v.width-1280*scale)/2,oy=v.top-b.top+(v.height-720*scale)/2;const [x,y,w,h]=cfg.frame;Object.assign(pane.style,{left:(ox+x*scale)+'px',top:(oy+y*scale)+'px',width:w*scale+'px',height:h*scale+'px'});};const observer=new ResizeObserver(layout);observer.observe(video);const originalClose=close;close=()=>{observer.disconnect();originalClose();};layout();}
  }
- async function drawGacha(kind,count,expectedTickets){
+ async function loadCloudGacha(){
+  if(!cloudGacha()||!win)return;
+  const characterId=window.activeCharacterId,token=generation;
+  try{
+   const data=await TmCloud.getGachaEconomy();
+   if(win&&token===generation&&characterId===window.activeCharacterId){cloudEconomy={characterId,data};render();}
+  }catch{if(win&&token===generation){notice='無法載入雲端錢包，請稍後再試。';render();}}
+ }
+ async function drawGacha(kind,count,expectedTickets,retry=false){
   if(busy||window.gameFlowState!=='playing'||CharacterActions.dead||(![1,10].includes(count)&&!(kind==='style'&&count===0&&window.LocalServerClient?.online)))return;
   const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data(),request={count,expectedTickets};
+  const cloud=cloudGacha(),characterId=window.activeCharacterId;
   const {tickets,diamonds}=count?window.WUHUN_GACHA.quote(count,raffleCount(),G.prices[count]):{tickets:0,diamonds:0};
-  if(count&&tickets!==expectedTickets){notice='抽獎卷數量已變更，請重新確認費用。';render();return;}
+  if(count&&!retry&&tickets!==expectedTickets){notice='抽獎卷數量已變更，請重新確認費用。';render();return;}
   const materials=[];
   let remaining=tickets;
   for(const {uid,count:held} of raffleItems()){
@@ -124,7 +151,12 @@ const DiamondCommerce=(()=>{
   const pay=commit=>diamonds?GameEntry.spendDiamonds(diamonds,commit):commit();
   busy=true;notice='';st.results=null;render();const film=summonVideo(cfg.video,cfg.hold);
   try{let results;
-   if(kind==='style'){
+   if(cloud){
+    const data=await TmCloud.drawGacha(kind,count,expectedTickets);
+    if(characterId!==window.activeCharacterId)throw Error('請切回抽獎角色查看雲端獎品。');
+    cloudEconomy={characterId,data};
+    results=data.receipt.results;
+   }else if(kind==='style'){
     let drawn;
     if(window.LocalServerClient?.online){
      const owner=window.activeCharacterId;
@@ -149,9 +181,9 @@ const DiamondCommerce=(()=>{
     results=rolled.map(r=>({id:r.id,tier:r.tier}));
    }
    const shown=await film;st.results=results;if(shown)resultOverlay(shown,cfg,results);const rank=r=>G.tiers.findIndex(t=>t.tier===r.tier),best=results.reduce((a,b)=>rank(b)>rank(a)?b:a,results[0]);
-   notice='召喚完成！最高：'+best.tier+'－'+cfg.short(cfg.info(best.id).name)+(kind==='style'?'，變身卡已加入卡冊。':'，'+cfg.noun+'已放進背包（雙擊收進圖鑑）。');
+   notice='召喚完成！最高：'+best.tier+'－'+cfg.short(cfg.info(best.id).name)+(cloud?'，已存入雲端獎品。':kind==='style'?'，變身卡已加入卡冊。':'，'+cfg.noun+'已放進背包（雙擊收進圖鑑）。');
    if(cfg.announce.includes(best.tier))window.GameChat?.say('【全服】'+(window.activeCharacterName||'')+' 從'+cfg.title+'召喚出【'+cfg.info(best.id).name+'】！','drop');
-  }catch(e){notice=e.message;document.querySelector('.dc-summon-skip')?.click();film.then(h=>h?.close());}finally{busy=false;}if(win)render();}
+  }catch(e){notice=e.message;document.querySelector('.dc-summon-skip')?.click();film.then(h=>h?.close());if(cloud)loadCloudGacha();}finally{busy=false;}if(win)render();}
  function gacha(body){
   if(tab===0){gachaView(body,'doll');return;} // 2026-11-17 使用者：龍脈星晶改成魔法娃娃扭蛋機
   if(tab===1){wuhunGacha(body);return;}
@@ -172,7 +204,7 @@ const DiamondCommerce=(()=>{
  }
  async function load(){const token=generation;try{const result=await LocalServerClient.market();if(win&&token===generation){market=result;render();}}catch(e){if(win&&token===generation){notice=e.message;market={auctions:[]};render();}}}
  async function act(route,data){if(busy||level()<30)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
- function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);render();if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
+ function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;render();if(cloudGacha())loadCloudGacha();if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
  return {open,close,get balance(){return balance();}};
 })();window.DiamondCommerce=DiamondCommerce;

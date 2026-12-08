@@ -320,6 +320,45 @@ const TmCloud=(()=>{
    return reset?'密碼已更新，請關閉視窗並以新密碼登入。':'信箱已驗證，請關閉視窗後登入。';
   });
  }
+ const economyEnabled=()=>config.economyEnabled===true&&!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ const pendingKey=(uid,characterId)=>'lineage-cloud-gacha:'+uid+':'+characterId;
+ function pendingGacha(){
+  if(!economyEnabled())return null;
+  try{return JSON.parse(localStorage.getItem(pendingKey(user.id,window.activeCharacterId))||'null');}
+  catch{return null;}
+ }
+ async function getGachaEconomy(){
+  if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
+  return rpc('tm_get_gacha_economy',{p_character_id:window.activeCharacterId});
+ }
+ async function drawGacha(kind,count,expectedTickets){
+  if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
+  const characterId=window.activeCharacterId,key=pendingKey(user.id,characterId);
+  const pending=pendingGacha()||{id:crypto.randomUUID(),kind,count,expectedTickets};
+  if(pending.kind!==kind||pending.count!==count||pending.expectedTickets!==expectedTickets)
+   throw Error('有一筆尚未確認的抽獎，請先確認該筆結果。');
+  localStorage.setItem(key,JSON.stringify(pending));
+  try{
+   const data=await rpc('tm_draw_gacha',{p_character_id:characterId,p_request_id:pending.id,
+    p_kind:kind,p_count:count,p_expected_tickets:expectedTickets});
+   if(localStorage.getItem(key)===JSON.stringify(pending))localStorage.removeItem(key);
+   return data;
+  }catch(error){
+   const code=/\bTM_[A-Z_]+\b/.exec(error.message||'')?.[0];
+   const messages={
+    TM_QUOTE_CHANGED:'抽獎卷數量已變更，請重新確認費用。',
+    TM_NO_DIAMONDS:'雲端鑽石不足。',
+    TM_CHARACTER:'角色已變更，請重新登入。',
+    TM_FORMAT:'抽獎資料不正確。',
+    TM_REQUEST_MISMATCH:'這筆請求與原本的抽獎不同。'
+   };
+   if(messages[code]){
+    if(localStorage.getItem(key)===JSON.stringify(pending))localStorage.removeItem(key);
+    throw Error(messages[code]);
+   }
+   throw Error('抽獎結果尚未確認。請使用「重試上次抽獎」，系統只會結算一次。');
+  }
+ }
  const loginInput=document.querySelector('#login-account'),passwordInput=document.querySelector('#login-password');
  document.querySelector('label[for="login-account"]').textContent='電子郵件';
  Object.assign(loginInput,{type:'email',maxLength:254,placeholder:'輸入已驗證的電子郵件'});
@@ -340,5 +379,5 @@ const TmCloud=(()=>{
  if(typeof entryLogout!=='undefined')entryLogout.onclick=logout;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});});
  handleEmailLink();
- return {enabled:true,openRegister,openForgot,flush};
+ return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha};
 })();window.TmCloud=TmCloud;
