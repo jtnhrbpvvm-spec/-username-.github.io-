@@ -18,6 +18,12 @@
 
 [Supabase 登入跳轉設定](https://supabase.com/docs/guides/auth/redirect-urls) · [Supabase 驗證與重設密碼](https://supabase.com/docs/guides/auth/passwords)
 
+## 角色等級與經驗同步
+
+先在測試資料庫執行 [tianmo-progress.sql](tianmo-progress.sql)，再在測試前端設定 `progressEnabled: true`。以兩個瀏覽器登入同一角色，首次同步會保留較高的有效經驗。之後使用雲端版本防止舊裝置覆蓋，正常的死亡扣經驗也會保存。換裝置前先登出，讓最後一筆經驗成功同步。
+
+此階段經驗仍由本機戰鬥計算，雲端負責保存與處理版本衝突。正式服須先將經驗獎勵改由後端核算，再開放這條同步入口。背包、鑽石及收藏依各自的功能進度處理。
+
 ## 第二階段 A：雲端鑽石百貨
 
 測試資料庫先具備第一階段名冊，再依序執行 [tianmo-phase2.sql](tianmo-phase2.sql) 和 [tianmo-phase2-pools.sql](tianmo-phase2-pools.sql)。後者使用現在遊戲的三個獎池。變更獎池時，需一併更新前端與這份種子資料。

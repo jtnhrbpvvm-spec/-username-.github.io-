@@ -16,6 +16,9 @@ const TmCloud=(()=>{
  const validEmail=email=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
  const validPassword=password=>typeof password==='string'&&password.length>=8&&new TextEncoder().encode(password).length<=72;
  let sdkLoad,user=null,revision=0,acknowledged='',pending=null,saving=null,inFlight=null,timer=null,authBusy=false,recoveryOpen=false;
+ const progressEnabled=config.progressEnabled===true;
+ const progressQueue=new Set();
+ let progressTimer=null,progressFlight=null,enterSyncing=false;
 
  function sdk(){
   if(!/^https:\/\/[^/?#]+\/?$/.test(config.url||'')||!/^sb_publishable_[\w-]+$/.test(config.key||'')){
@@ -75,11 +78,24 @@ const TmCloud=(()=>{
     clearTimeout(timer);
     timer=setTimeout(()=>flush().catch(()=>{}),0);
    }
+   if(progressEnabled){
+    for(const character of result){
+     if(character&&PlayerProgression.initialExperience(character)!==character.cloudProgress?.experience)
+      progressQueue.add(character.id);
+    }
+    if(progressQueue.size&&progressTimer===null){
+     progressTimer=setTimeout(()=>{progressTimer=null;flush().catch(()=>{});},3000);
+    }
+   }
   }
   return result;
  };
  async function flush(){
-  if(inFlight){await inFlight;if(pending)return flush();return;}
+  await flushRoster();
+  await flushProgress();
+ }
+ async function flushRoster(){
+  if(inFlight){await inFlight;if(pending)return flushRoster();return;}
   if(!user||!pending)return;
   const send=pending;
   pending=null;saving=send;
@@ -102,15 +118,74 @@ const TmCloud=(()=>{
    }
   })();
   try{await inFlight;}finally{inFlight=null;saving=null;}
-  if(pending)return flush();
+  if(pending)return flushRoster();
+ }
+ async function syncCharacterProgress(id){
+  const key=accountKey(),character=CharacterStore.load(key).find(row=>row?.id===id);
+  if(!character)return;
+  const sent=PlayerProgression.initialExperience(character);
+  const remote=await rpc('tm_sync_experience',{
+   p_character_id:id,p_experience:sent,p_revision:character.cloudProgress?.revision??null
+  });
+  if(!user||accountKey()!==key)return;
+  if(!Number.isSafeInteger(remote.experience)||!Number.isSafeInteger(remote.revision)||
+   remote.experience<0||remote.experience>PlayerProgression.maxExperience||remote.revision<0)
+   throw Error('雲端經驗資料有誤。');
+  const current=CharacterStore.load(key),slot=current.findIndex(row=>row?.id===id);
+  if(slot<0)return;
+  const latest=PlayerProgression.initialExperience(current[slot]);
+  const active=entryAccount===key&&window.gameFlowState==='playing'&&window.activeCharacterId===id;
+  const experience=!remote.conflict&&latest!==sent?latest:remote.experience;
+  current[slot]={
+   ...current[slot],experience,experienceCurveVersion:PlayerProgression.experienceCurveVersion,
+   level:PlayerProgression.levelFor(experience),cloudProgress:{experience:remote.experience,revision:remote.revision}
+  };
+  const saved=prevSave(key,current);
+  if(remote.conflict)progressQueue.delete(id);
+  else if(experience!==remote.experience)progressQueue.add(id);
+  if(entryAccount===key){
+   entryCharacters=saved;
+   if(active&&remote.conflict){
+    window.DiamondCommerce?.close();
+    entrySelectedSlot=slot;
+    setEntryScreen('selection');
+   }
+   if(window.gameFlowState==='selection'){
+    updateEntrySelection();
+    if(remote.conflict)selectionMessage('角色經驗已在其他裝置更新，已讀取雲端進度。');
+   }
+  }
+ }
+ async function flushProgress(){
+  if(!progressEnabled||!user)return;
+  if(progressFlight){await progressFlight;if(progressQueue.size)return flushProgress();return;}
+  clearTimeout(progressTimer);progressTimer=null;
+  progressFlight=(async()=>{
+   for(const id of [...progressQueue]){
+    progressQueue.delete(id);
+    try{await syncCharacterProgress(id);}
+    catch(error){progressQueue.add(id);throw error;}
+   }
+  })();
+  try{await progressFlight;}finally{
+   progressFlight=null;
+   if(progressQueue.size&&progressTimer===null&&user){
+    progressTimer=setTimeout(()=>{progressTimer=null;flush().catch(()=>{});},10000);
+   }
+  }
  }
  function enterAfterSync(){
-  if(pending||inFlight){
+  if(pending||inFlight||progressEnabled){
+   if(enterSyncing)return false;
    const slot=entrySelectedSlot,id=entryCharacters[slot]?.id;
-   selectionMessage('正在同步角色名冊…');
+   if(!id)return false;
+   if(progressEnabled)progressQueue.add(id);
+   enterSyncing=true;
+   selectionMessage(progressEnabled?'正在同步角色等級…':'正在同步角色名冊…');
    flush().then(()=>{
     if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id)enter();
-   }).catch(()=>{});
+   }).catch(()=>{selectionMessage('無法同步角色資料，請確認網路後重試。');})
+    .finally(()=>{enterSyncing=false;});
    return false;
   }
   return enter();
@@ -137,10 +212,16 @@ const TmCloud=(()=>{
   user=account;
   try{
    install(await rpc('tm_load_roster'));
+   if(progressEnabled){
+    for(const character of CharacterStore.load(accountKey()))if(character)progressQueue.add(character.id);
+    await flushProgress();
+   }
    if(document.querySelector('#login-remember')?.checked){try{localStorage.setItem(rememberedLoginAccountKey,email);}catch{}}
    if(!enterLoginAccount(accountKey()))throw Error('無法開啟角色名冊。');
   }catch(error){
    user=null;
+   progressQueue.clear();
+   clearTimeout(progressTimer);progressTimer=null;
    throw error;
   }
  }
@@ -149,10 +230,11 @@ const TmCloud=(()=>{
   if(authBusy)return;
   authBusy=true;
   try{
+   if(progressEnabled&&window.gameFlowState==='playing')saveActiveCharacter();
    await flush();
    const {error}=await (await sdk()).auth.signOut({scope:'local'});
    if(error)throw error;
-   user=null;revision=0;acknowledged='';
+   user=null;revision=0;acknowledged='';progressQueue.clear();
    return prevLogout();
   }catch{window.toast?.('操作未完成，請確認網路後再登出。');}
   finally{authBusy=false;}
@@ -364,7 +446,7 @@ const TmCloud=(()=>{
  Object.assign(loginInput,{type:'email',maxLength:254,placeholder:'輸入已驗證的電子郵件'});
  Object.assign(passwordInput,{autocomplete:'current-password',placeholder:'輸入密碼'});
  message('.entry-note','以電子郵件和密碼登入。雲端目前同步角色名冊。');
- message('.selection-bottom small','角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
+ message('.selection-bottom small',progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
  const form=document.querySelector('#login-form'),links=el('div','tm-cloud-links');
  css();
  for(const [label,action] of [['註冊帳號',openRegister],['忘記密碼',openForgot]]){
@@ -377,7 +459,11 @@ const TmCloud=(()=>{
  GameEntry.logout=logout;
  document.querySelector('#entry-back').onclick=logout;
  if(typeof entryLogout!=='undefined')entryLogout.onclick=logout;
- document.addEventListener('visibilitychange',()=>{if(document.hidden)flush().catch(()=>{});});
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  if(progressEnabled&&window.gameFlowState==='playing')saveActiveCharacter();
+  flush().catch(()=>{});
+ });
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha};
 })();window.TmCloud=TmCloud;
