@@ -18,7 +18,7 @@ const TmCloud=(()=>{
  let sdkLoad,user=null,revision=0,acknowledged='',pending=null,saving=null,inFlight=null,timer=null,authBusy=false,recoveryOpen=false;
  const progressEnabled=config.progressEnabled===true;
  const assetsEnabled=config.assetsSyncEnabled===true&&config.economyEnabled!==true;
- const assetDirty=new Set(),assetBaseline=new Map();
+ let assetBaseline=null;
  let assetFlight=null;
  const progressQueue=new Set();
  let progressTimer=null,progressFlight=null,enterSyncing=false;
@@ -90,7 +90,6 @@ const TmCloud=(()=>{
      progressTimer=setTimeout(()=>{progressTimer=null;flush().catch(()=>{});},3000);
     }
    }
-   if(assetsEnabled&&window.gameFlowState==='playing'&&window.activeCharacterId)assetDirty.add(window.activeCharacterId);
   }
   return result;
  };
@@ -111,59 +110,58 @@ const TmCloud=(()=>{
    tdj:JSON.parse(localStorage.getItem(keys.tdj)||'null'),bossEnchant:row.bossEnchant||null
   };
  }
- async function syncAssets(id,force=false){
-  const key=accountKey(),row=CharacterStore.load(key).find(c=>c?.id===id);
-  if(!row)return;
-  const payload=readAssets(row),sent=JSON.stringify(payload);
-  if(!force&&assetBaseline.get(id)===sent)return;
-  const data=await rpc('tm_sync_beta_assets',{p_character_id:id,p_revision:row.cloudAssetsRevision??null,p_snapshot:payload});
+ function accountAssets(key,rows=CharacterStore.load(key)){
+  return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,readAssets(row)])),
+   warehouse:CharacterStore.warehouse(key)};
+ }
+ async function syncAssets(force){
+  const key=accountKey(),payload=accountAssets(key);
+  if(revision===0&&!Object.keys(payload.characters).length&&!payload.warehouse.length)return;
+  const sent=JSON.stringify(payload);
+  if(!force&&assetBaseline===sent)return;
+  const revisionKey='lineage-cloud-assets-revision:'+key;
+  const previous=localStorage.getItem(revisionKey);
+  const data=await rpc('tm_sync_beta_account_assets',{p_revision:previous===null?null:Number(previous),p_snapshot:payload});
   if(!user||accountKey()!==key)return;
-  const rows=CharacterStore.load(key),index=rows.findIndex(c=>c?.id===id);
-  if(index<0)return;
-  const latest=readAssets(rows[index]);
+  const rows=CharacterStore.load(key),latest=accountAssets(key,rows);
   const changed=JSON.stringify(latest)!==sent;
   const restore=data.conflict===true||(!changed&&force);
   if(restore){
    const remote=data.snapshot;
-   if(data.conflict)localStorage.setItem('lineage-cloud-asset-backup:'+key+':'+id,JSON.stringify(latest));
-   for(const [field,storageKey] of Object.entries(assetKeys(id))){
-    if(remote[field]===null)localStorage.removeItem(storageKey);
-    else localStorage.setItem(storageKey,JSON.stringify(remote[field]));
+   if(data.conflict)localStorage.setItem('lineage-cloud-account-assets-backup:'+key,JSON.stringify(latest));
+   const saved=prevSave(key,rows.map(row=>{
+    if(!row||!Object.hasOwn(remote.characters,row.id))return row;
+    const asset=remote.characters[row.id];
+    return {...row,inventory:asset.inventory,diamonds:asset.diamonds,collection:asset.collection,bossEnchant:asset.bossEnchant};
+   }),remote.warehouse);
+   for(const row of saved){
+    if(!row||!Object.hasOwn(remote.characters,row.id))continue;
+    const asset=remote.characters[row.id];
+    for(const [field,storageKey] of Object.entries(assetKeys(row.id))){
+     if(asset[field]===null)localStorage.removeItem(storageKey);
+     else localStorage.setItem(storageKey,JSON.stringify(asset[field]));
+    }
+    window.TransformCards?.invalidateSavedState(row.id);
+    window.TdjSystems?.invalidateSavedState(row.id);
    }
-   rows[index]={...rows[index],inventory:remote.inventory,diamonds:remote.diamonds,
-    collection:remote.collection,bossEnchant:remote.bossEnchant};
-   window.TransformCards?.invalidateSavedState(id);
-   window.TdjSystems?.invalidateSavedState(id);
-  }else if(changed)assetDirty.add(id);
-  rows[index].cloudAssetsRevision=data.revision;
-  const saved=prevSave(key,rows);
-  assetBaseline.set(id,restore?JSON.stringify(readAssets(saved[index])):sent);
-  if(entryAccount===key){
-   entryCharacters=saved;
-   if(data.conflict&&window.gameFlowState==='playing'&&window.activeCharacterId===id){
-    window.DiamondCommerce?.close();
-    entrySelectedSlot=index;
-    setEntryScreen('selection');
-    updateEntrySelection();
-    selectionMessage('另一個裝置已更新背包或收藏，已讀取較新的雲端存檔。');
+   assetBaseline=JSON.stringify(accountAssets(key,saved));
+   if(entryAccount===key){
+    entryCharacters=saved;
+    if(data.conflict&&window.gameFlowState==='playing'){
+     window.DiamondCommerce?.close();
+     entrySelectedSlot=saved.findIndex(row=>row?.id===window.activeCharacterId);
+     setEntryScreen('selection');
+     updateEntrySelection();
+     selectionMessage('另一個裝置已更新裝備、背包或倉庫，已讀取雲端存檔。');
+    }
    }
-  }
+  }else assetBaseline=sent;
+  localStorage.setItem(revisionKey,String(data.revision));
  }
- async function flushAssets(forcedId=null){
+ async function flushAssets(force=false){
   if(!assetsEnabled||!user)return;
-  if(assetFlight){await assetFlight;return flushAssets(forcedId);}
-  const active=window.gameFlowState==='playing'?window.activeCharacterId:null;
-  if(active)assetDirty.add(active);
-  const ids=new Set(assetDirty);
-  if(forcedId)ids.add(forcedId);
-  if(!ids.size)return;
-  assetFlight=(async()=>{
-   for(const id of ids){
-    assetDirty.delete(id);
-    try{await syncAssets(id,id===forcedId);}
-    catch(error){assetDirty.add(id);throw error;}
-   }
-  })();
+  if(assetFlight){await assetFlight;return flushAssets(force);}
+  assetFlight=syncAssets(force);
   try{await assetFlight;}finally{assetFlight=null;}
  }
  async function flushRoster(){
@@ -254,7 +252,7 @@ const TmCloud=(()=>{
    if(progressEnabled)progressQueue.add(id);
    enterSyncing=true;
    selectionMessage('正在同步角色資料…');
-   flush().then(()=>flushAssets(id)).then(()=>{
+   flush().then(()=>flushAssets(true)).then(()=>{
     if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id)enter();
    }).catch(()=>{selectionMessage('無法同步角色資料，請確認網路後重試。');})
     .finally(()=>{enterSyncing=false;});
@@ -288,15 +286,13 @@ const TmCloud=(()=>{
     for(const character of CharacterStore.load(accountKey()))if(character)progressQueue.add(character.id);
     await flushProgress();
    }
-   if(assetsEnabled)for(const character of CharacterStore.load(accountKey())){
-    if(character)await flushAssets(character.id);
-   }
+   if(assetsEnabled)await flushAssets(true);
    if(document.querySelector('#login-remember')?.checked){try{localStorage.setItem(rememberedLoginAccountKey,email);}catch{}}
    if(!enterLoginAccount(accountKey()))throw Error('無法開啟角色名冊。');
   }catch(error){
    user=null;
    progressQueue.clear();
-   assetDirty.clear();assetBaseline.clear();
+   assetBaseline=null;
    clearTimeout(progressTimer);progressTimer=null;
    throw error;
   }
@@ -310,7 +306,7 @@ const TmCloud=(()=>{
    await flush();
    const {error}=await (await sdk()).auth.signOut({scope:'local'});
    if(error)throw error;
-   user=null;revision=0;acknowledged='';progressQueue.clear();assetDirty.clear();assetBaseline.clear();
+   user=null;revision=0;acknowledged='';progressQueue.clear();assetBaseline=null;
    return prevLogout();
   }catch{window.toast?.('操作未完成，請確認網路後再登出。');}
   finally{authBusy=false;}
@@ -522,7 +518,7 @@ const TmCloud=(()=>{
  Object.assign(loginInput,{type:'email',maxLength:254,placeholder:'輸入已驗證的電子郵件'});
  Object.assign(passwordInput,{autocomplete:'current-password',placeholder:'輸入密碼'});
  message('.entry-note','以電子郵件和密碼登入。雲端目前同步角色名冊。');
- message('.selection-bottom small',assetsEnabled?'背包、鑽石與收藏會同步到雲端測試存檔。':progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
+ message('.selection-bottom small',assetsEnabled?'裝備、背包、倉庫、鑽石與收藏會同步到雲端測試存檔。':progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
  const form=document.querySelector('#login-form'),links=el('div','tm-cloud-links');
  css();
  for(const [label,action] of [['註冊帳號',openRegister],['忘記密碼',openForgot]]){
