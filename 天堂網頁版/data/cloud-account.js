@@ -530,6 +530,14 @@ const TmCloud=(()=>{
   if(!economyEnabled())throw Error('雲端傭兵點數商店尚未開放。');
   return rpc('tm_get_merc_shop_points',{p_character_id:window.activeCharacterId});
  }
+ async function getDailyWalletStatus(){
+  if(!economyEnabled())throw Error('正式每日獎勵尚未開放。');
+  return rpc('tm_get_daily_wallet_status',{p_character_id:window.activeCharacterId});
+ }
+ async function openDailyWalletChest(day){
+  if(!economyEnabled())throw Error('正式每日獎勵尚未開放。');
+  return rpc('tm_open_daily_wallet_chest',{p_character_id:window.activeCharacterId,p_day:day});
+ }
  const mercTicketKey=()=> 'lineage-cloud-merc-ticket:'+user.id+':'+window.activeCharacterId;
  const pendingMercTicket=()=>economyEnabled()&&!!localStorage.getItem(mercTicketKey());
  async function redeemMercTicket(){
@@ -608,5 +616,5 @@ const TmCloud=(()=>{
  },10000);
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
-  getMercShopPoints,pendingMercTicket,redeemMercTicket};
+  getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest};
 })();window.TmCloud=TmCloud;

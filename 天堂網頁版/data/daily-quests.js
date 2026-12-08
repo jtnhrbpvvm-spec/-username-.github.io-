@@ -68,6 +68,7 @@ const DailyQuests=(()=>{
   else{pendingDiamonds+=DIAMOND_PER;window.GameEntry?.saveActive();}
  }
  function bump(type,n=1,filter=()=>true){
+  if(window.TmCloud?.economyEnabled)return;
   if(!ensure())return;let changed=false;
   for(const t of state.tasks){if(t.done||t.type!==type||!filter(t))continue;t.progress=Math.min(t.count,t.progress+n);changed=true;
    if(t.progress>=t.count){t.done=true;state.claimed++;if(typeof toast==='function')toast('每日任務完成：'+t.label+'，獲得 💎'+DIAMOND_PER);window.GameChat?.say?.('【每日任務】完成「'+t.label+'」，獲得鑽石 '+DIAMOND_PER,'sys');payDiamonds();}}

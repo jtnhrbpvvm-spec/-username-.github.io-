@@ -4,6 +4,8 @@
 const QuestTracker=(()=>{
  const game=document.querySelector('.game'),root=document.createElement('aside');root.className='quest-tracker';root.hidden=true;root.setAttribute('aria-label','當前任務');game.append(root);
  const toggle=document.createElement('button'),content=document.createElement('div');let expanded=false,owner=null;
+ let walletStatus=null,walletError='',walletPending=false,walletPollAt=0,walletSession=0;
+ const formal=()=>!!window.TmCloud?.economyEnabled;
  toggle.type='button';toggle.className='qt-drawer-toggle';toggle.setAttribute('aria-controls','quest-tracker-content');content.id='quest-tracker-content';content.className='qt-drawer-content';root.append(toggle,content);
  function setExpanded(value){expanded=!!value;toggle.setAttribute('aria-expanded',String(expanded));toggle.textContent=expanded?'任務 ▾':'任務 ▸';content.hidden=!expanded;root.classList.toggle('qt-expanded',expanded);position();}
  let lastTouchToggle=0;
@@ -28,6 +30,34 @@ const QuestTracker=(()=>{
  const mobs=list=>{const n=[...new Set(list.map(mobName))];return n.length>3?n.slice(0,3).join('／')+' 等'+n.length+'種':n.join('／');};
  // 每日任務（data/daily-quests.js）：完成的排到後面
  function dailyQuests(){const list=window.DailyQuests?.list()||[];return list.slice().sort((a,b)=>a.done-b.done).map(t=>({name:t.label,lines:[{text:t.done?'完成（💎10 已領）':t.progress+' / '+t.count,done:t.done}],open:()=>{}}));}
+ async function refreshWallet(openDay){
+  if(walletPending||!formal())return;
+  walletPending=true;
+  walletError='';
+  const session=walletSession;
+  try{
+   if(openDay)await window.TmCloud.openDailyWalletChest(openDay);
+   if(session!==walletSession)return;
+   const nextStatus=await window.TmCloud.getDailyWalletStatus();
+   if(session===walletSession)walletStatus=nextStatus;
+  }catch(error){
+   if(session===walletSession)walletError=error.message;
+  }finally{
+   if(session===walletSession){
+    walletPending=false;
+    walletPollAt=Date.now()+15000;
+    tick();
+   }
+  }
+ }
+ function walletQuests(){
+  const boxes=(walletStatus?.unopenedDays||[]).map(day=>({
+   name:'開啟每日獎勵箱（'+day+'）',
+   lines:[{text:'鑽石抽獎卷 ×2'}],open:()=>refreshWallet(day)
+  }));
+  if(walletError)boxes.unshift({name:'重試讀取正式每日獎勵',lines:[{text:walletError}],open:()=>refreshWallet()});
+  return boxes;
+ }
  function levelQuests(){
   const ids=new Set(window.LevelQuests?.active()||[]);if(!ids.size||typeof LEVEL_QUESTS==='undefined')return [];
   return LEVEL_QUESTS.filter(q=>ids.has(q.id)).map(q=>({name:q.name,lines:q.targets.map(t=>{const n=Math.min(have(t.item),t.count);return {text:mobs(t.mobs)+' → '+itemName(t.item)+' '+n+'/'+t.count,done:n>=t.count};}),open:()=>window.LevelQuests?.open()}));
@@ -50,11 +80,35 @@ const QuestTracker=(()=>{
  }
  let sig='';
  function tick(){
-  if(window.gameFlowState!=='playing'){root.hidden=true;sig='';owner=null;expanded=false;return;}
-  if(owner!==window.activeCharacterId){owner=window.activeCharacterId;setExpanded(false);}
-  const daily=dailyQuests(),lv=levelQuests(),merc=mercQuest(),key=JSON.stringify([daily.map(q=>[q.name,q.lines]),lv.map(q=>[q.name,q.lines]),merc.map(q=>[q.name,q.lines])]);
-  root.hidden=!daily.length&&!lv.length&&!merc.length;if(root.hidden)return;position();if(key===sig)return;sig=key;
-  const scroll=content.scrollTop,parts=[];if(daily.length){const t=window.DailyQuests.list(),done=t.filter(x=>x.done).length;parts.push(section('每日任務（'+done+'/'+t.length+'）'+(window.DailyQuests.chest?' ✔獎勵箱':''),daily));}if(lv.length)parts.push(section('等級任務',lv));if(merc.length)parts.push(section('傭兵任務',merc));content.replaceChildren(...parts);content.scrollTop=scroll;
+  const id=window.gameFlowState==='playing'?window.activeCharacterId:null;
+  if(owner!==id){
+   owner=id;
+   walletSession++;
+   walletStatus=null;
+   walletError='';
+   walletPending=false;
+   walletPollAt=0;
+   sig='';
+   setExpanded(false);
+  }
+  if(!id){root.hidden=true;return;}
+  const usesWallet=formal();
+  if(usesWallet&&expanded&&Date.now()>=walletPollAt)refreshWallet();
+  const daily=usesWallet?walletQuests():dailyQuests(),lv=levelQuests(),merc=mercQuest();
+  const completed=walletStatus?.completedSlots.length;
+  const key=JSON.stringify([usesWallet,completed,daily.map(q=>[q.name,q.lines]),lv.map(q=>[q.name,q.lines]),merc.map(q=>[q.name,q.lines])]);
+  root.hidden=!usesWallet&&!daily.length&&!lv.length&&!merc.length;
+  if(root.hidden)return;
+  position();if(key===sig)return;sig=key;
+  const scroll=content.scrollTop,parts=[];
+  if(usesWallet){
+   const title=completed===undefined?'每日任務（等待雲端進度）':'每日任務（'+completed+'/10）';
+   parts.push(section(title,daily));
+  }else if(daily.length){
+   const tasks=window.DailyQuests.list(),done=tasks.filter(task=>task.done).length;
+   parts.push(section('每日任務（'+done+'/'+tasks.length+'）'+(window.DailyQuests.chest?' ✔獎勵箱':''),daily));
+  }
+  if(lv.length)parts.push(section('等級任務',lv));if(merc.length)parts.push(section('傭兵任務',merc));content.replaceChildren(...parts);content.scrollTop=scroll;
  }
  setExpanded(false);new ResizeObserver(()=>{if(!root.hidden)position();}).observe(game);
  setInterval(tick,1000);return {refresh:tick,toggle:()=>setExpanded(!expanded),get expanded(){return expanded;}};

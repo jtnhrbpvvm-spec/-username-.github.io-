@@ -51,6 +51,8 @@ select public.tm_credit_wallet(
 
 現有瀏覽器戰鬥與本機多人雇用流程仍使用各自的結算資料。正式開關需等正式遊戲伺服器接上上述入口，並完成雙帳號實際遊玩驗收。
 
+單隻 BOSS 可先用本機試點驗收。執行 `node data/server/boss-trial.cjs <測試設定檔>`，測試頁預設在 `127.0.0.1:54870`。設定檔包含測試專案的 `supabaseUrl`、持久化 SQLite 的 `database` 路徑、測試角色的 `actor`（`userId`、`characterId`）、十項 `goals`，以及伺服器使用的 `boss`（`name`、`npcId`、`mapId`、`dungeon`、`stronger`、`hp`、`damage`、`attackIntervalMs`）。伺服器金鑰由環境變數 `TIANMO_TEST_SERVICE_ROLE_KEY` 傳入。試點固定單一測試角色，每日只有一場，驗收應在同一任務日內完成。
+
 在測試副本的 `cloud-account-config.js` 開啟 `economyEnabled`。兩個帳號應能各自開啟鑽石百貨並查閱自己的雲端餘額。使用抽獎卷或混合鑽石抽獎後，換瀏覽器重登可在原本的變身卡冊、魔法娃娃圖鑑及武魂圖鑑看到雲端收藏。依原有條件可變身、召喚或裝備。雲端收藏不能作為本機合成、分解或提煉材料。
 
 公開切換前，須先接上後端核算的玩家取得管道，並以有測試餘額的角色實測一次從雲端扣款到重登使用獎品。線上遊戲的玩家錢包從零開始，本機測試鑽石與抽獎卷不會匯入。
