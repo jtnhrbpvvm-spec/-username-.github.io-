@@ -12,6 +12,8 @@ window.TdjSystems = (() => {
   const WUHUN_TIERS = ['下品', '上品', '極品', '千年', '萬年', '上古', '四神獸'];
   function ringMissing(w) { const t = WUHUN_TIERS.indexOf(w?.tier); const out = []; for (let i = 0; i < Math.min(Math.max(t, 0), 6); i++) if (state.wuhun.ringSlots[i] == null) out.push(WUHUN_TIERS[i]); return out; }
   const key = id => 'lineage-web-tdj-systems-v1:' + id;
+  const dollOwned=id=>(state.dolls.owned[id]||0)+(window.TmCloud?.prizeOwned?.('doll',id)||0);
+  const soulOwned=id=>(state.wuhun.owned[id]||0)+(window.TmCloud?.prizeOwned?.('wuhun',id)||0);
   function ensure() {
     const id = window.activeCharacterId || '';
     if (id === owner && state) return !!id;
@@ -34,10 +36,10 @@ window.TdjSystems = (() => {
       }
       if (saved) {
         for (const [k, n] of Object.entries(saved.dolls?.owned || {})) {const canonical=DOLL_ID_ALIASES[k]||+k;if(dollById.has(canonical)&&Number.isSafeInteger(n)&&n>0)state.dolls.owned[canonical]=Math.min(2147483647,(state.dolls.owned[canonical]||0)+n);}
-        const activeDoll=DOLL_ID_ALIASES[saved.dolls?.active]||saved.dolls?.active;if(state.dolls.owned[activeDoll])state.dolls.active=String(activeDoll);
+        const activeDoll=DOLL_ID_ALIASES[saved.dolls?.active]||saved.dolls?.active;if(dollOwned(activeDoll))state.dolls.active=String(activeDoll);
         state.dolls.magicBarrierSpent=saved.dolls?.magicBarrierSpent===true;
         for (const [k, n] of Object.entries(saved.wuhun?.owned || {})) if (wuhunById.has(+k) && Number.isSafeInteger(n) && n > 0) state.wuhun.owned[k] = n;
-        if (state.wuhun.owned[saved.wuhun?.active]) state.wuhun.active = saved.wuhun.active;
+        if (soulOwned(saved.wuhun?.active)) state.wuhun.active = saved.wuhun.active;
         if (saved.wuhun?.ringV === 2) { for (let i = 0; i < 6; i++) { const id = Number(saved.wuhun?.ringSlots?.[i]), rw = wuhunById.get(id); if (rw && WUHUN_TIERS.indexOf(rw.tier) === i) state.wuhun.ringSlots[i] = id; } }
         else for (const [id, n] of Object.entries(saved.wuhun?.ringOwned || {})) if (wuhunById.has(+id) && Number.isSafeInteger(n) && n > 0) state.wuhun.owned[id] = Math.min(2147483647, (state.wuhun.owned[id] || 0) + n); // 舊版魂環（多餘武魂煉的）退回成武魂
         for (const [t, n] of Object.entries(saved.wuhun?.rings || {})) if (+t >= 0 && +t < 6 && Number.isSafeInteger(n) && n > 0) state.wuhun.rings[t] = n; // 融合出的魂環（2026-11-17）
@@ -835,7 +837,7 @@ window.TdjSystems = (() => {
   const matText = d => (d.materials || []).map(([mid, n]) => (INTERFACE_CATALOG.items.find(i => i.kind === 'etcitem' && i.id === mid)?.name || '道具') + '×' + n).join('、');
   function summon(id) {
     if (!playing()) return false;
-    const d = dollById.get(+id); if (!d || !state.dolls.owned[id]) { toast('還沒有這隻魔法娃娃。'); return false; }
+    const d = dollById.get(+id); if (!d || !dollOwned(id)) { toast('還沒有這隻魔法娃娃。'); return false; }
     if (d.materials?.length && !payDoll(d)) { toast('召喚需要 ' + matText(d) + '，材料不足（魔法結晶體可向雜貨商購買）。'); return false; }
     state.dolls.active = String(id); state.dolls.magicBarrierSpent=false; state.dolls.until = Date.now() + (d.time || 1800) * 1000; save(); refreshSoulStats(); render();
     toast('召喚 ' + d.name.replace(/^.*：/, '') + '（' + (d.effects.slice(0, 3).join('、') || '無能力') + '）'); return true;
@@ -1173,7 +1175,7 @@ window.TdjSystems = (() => {
   }
   function equipWuhun(id) {
     if (!playing()) return false;
-    const w = wuhunById.get(+id); if (!w || !state.wuhun.owned[id]) { toast('還沒有這個武魂。'); return false; }
+    const w = wuhunById.get(+id); if (!w || !soulOwned(id)) { toast('還沒有這個武魂。'); return false; }
     const missing = ringMissing(w); if (missing.length) { toast('裝備' + w.tier + '武魂前，要先在魂槽放入：' + missing.map(t => RING_COLOR[WUHUN_TIERS.indexOf(t)]).join('、') + '魂環（武魂提煉取得）。'); return false; }
     state.wuhun.active = String(id); save(); refreshSoulStats();render(); flash(wuhunImage(w),{skipOnMobile:true});
     window.dispatchEvent?.(new Event('wuhun-equipment-change'));
@@ -1212,11 +1214,11 @@ window.TdjSystems = (() => {
     isEnchantLoot, creditEnchantLoot,
     restoreEnchant(id,value){restoredEnchant={owner:id,value};owner='';},
     get enchantSnapshot(){return ensure() ? state.enchant : undefined;},
-    dolls: {draw: drawDoll, summon, dismiss, image: dollImage, owned: id => get().dolls.owned[id] || 0, get active() { return get().dolls.active; }, get activeImage() { return dollImage(dollById.get(+get().dolls.active)); }, consumeMagicBarrier:consumeDollBarrier, get magicBarrierReady(){return !get().dolls.magicBarrierSpent&&!!window.DollEffects?.hasBuff('魔法屏障');},
+    dolls: {draw: drawDoll, summon, dismiss, image: dollImage, owned: id => (ensure(),dollOwned(id)), get active() { return get().dolls.active; }, get activeImage() { return dollImage(dollById.get(+get().dolls.active)); }, consumeMagicBarrier:consumeDollBarrier, get magicBarrierReady(){return !get().dolls.magicBarrierSpent&&!!window.DollEffects?.hasBuff('魔法屏障');},
       evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, potionDrop, potions: () => (ensure(), potionCount()),
       fuse: fuseDolls, fusionRecipe: dollFusionRecipe, fusionCost:DOLL_FUSION_COST, fusionRates:DOLL_FUSION_RATES},
     enchant: {enchant, current: currentEnchant, image: enchantImage, effectText: id => ENCHANT_FX[+id]?.text || '', soulOf: soulInfo, soulLabel: entry => { const s = soulInfo(entry); return s ? s.level.name + '（攻擊發動 ' + s.level.proc + '%）' : ''; }, stones: id => get().enchant.stones[id] || 0},
-    wuhun: {fuseSoul,fusionRates:SOUL_FUSION_RATES,changeRings,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => get().wuhun.owned[id] || 0, get active() { return get().wuhun.active; }},
+    wuhun: {fuseSoul,fusionRates:SOUL_FUSION_RATES,changeRings,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => (ensure(),soulOwned(id)), get active() { return get().wuhun.active; }},
     rollEnchantProc, applyEnchantProc, render
   };
 })();

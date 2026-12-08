@@ -265,15 +265,21 @@ const TmCloud=(()=>{
   }
  }
  function enterAfterSync(){
-  if(pending||inFlight||progressEnabled||assetsEnabled){
+  if(pending||inFlight||progressEnabled||assetsEnabled||config.economyEnabled===true){
    if(enterSyncing)return false;
    const slot=entrySelectedSlot,id=entryCharacters[slot]?.id;
    if(!id)return false;
    if(progressEnabled)progressQueue.add(id);
    enterSyncing=true;
    selectionMessage('正在同步角色資料…');
-   flush().then(()=>flushAssets(true)).then(()=>{
-    if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id)enter();
+   flush().then(()=>flushAssets(true)).then(()=>config.economyEnabled===true?loadGachaEconomy(id):null).then(()=>{
+    if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id){
+     if(config.economyEnabled===true){
+      window.TransformCards?.invalidateSavedState(id);
+      window.TdjSystems?.invalidateSavedState(id);
+     }
+     enter();
+    }
    }).catch(()=>{selectionMessage('無法同步角色資料，請確認網路後重試。');})
     .finally(()=>{enterSyncing=false;});
    return false;
@@ -495,6 +501,21 @@ const TmCloud=(()=>{
   });
  }
  const economyEnabled=()=>config.economyEnabled===true&&!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ let prizeOwner=null,prizeCounts=new Map();
+ function rememberPrizes(account,characterId,data){
+  if(!user||user.id!==account)return data;
+  prizeOwner={account,characterId};
+  prizeCounts=new Map(data.prizes.map(item=>[item.kind+':'+item.id,item.quantity]));
+  return data;
+ }
+ async function loadGachaEconomy(characterId){
+  const account=user.id;
+  return rememberPrizes(account,characterId,await rpc('tm_get_gacha_economy',{p_character_id:characterId}));
+ }
+ function prizeOwned(kind,id){
+  if(!user||prizeOwner?.account!==user.id||prizeOwner.characterId!==window.activeCharacterId)return 0;
+  return prizeCounts.get(kind+':'+id)||0;
+ }
  const pendingKey=(uid,characterId)=>'lineage-cloud-gacha:'+uid+':'+characterId;
  function pendingGacha(){
   if(!economyEnabled())return null;
@@ -503,11 +524,11 @@ const TmCloud=(()=>{
  }
  async function getGachaEconomy(){
   if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
-  return rpc('tm_get_gacha_economy',{p_character_id:window.activeCharacterId});
+  return loadGachaEconomy(window.activeCharacterId);
  }
  async function drawGacha(kind,count,expectedTickets){
   if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
-  const characterId=window.activeCharacterId,key=pendingKey(user.id,characterId);
+  const account=user.id,characterId=window.activeCharacterId,key=pendingKey(account,characterId);
   const pending=pendingGacha()||{id:crypto.randomUUID(),kind,count,expectedTickets};
   if(pending.kind!==kind||pending.count!==count||pending.expectedTickets!==expectedTickets)
    throw Error('有一筆尚未確認的抽獎，請先確認該筆結果。');
@@ -516,7 +537,7 @@ const TmCloud=(()=>{
    const data=await rpc('tm_draw_gacha',{p_character_id:characterId,p_request_id:pending.id,
     p_kind:kind,p_count:count,p_expected_tickets:expectedTickets});
    if(localStorage.getItem(key)===JSON.stringify(pending))localStorage.removeItem(key);
-   return data;
+   return rememberPrizes(account,characterId,data);
   }catch(error){
    const code=/\bTM_[A-Z_]+\b/.exec(error.message||'')?.[0];
    const messages={
@@ -563,5 +584,5 @@ const TmCloud=(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();
  },10000);
  handleEmailLink();
- return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha};
+ return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned};
 })();window.TmCloud=TmCloud;

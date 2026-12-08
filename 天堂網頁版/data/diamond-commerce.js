@@ -181,7 +181,7 @@ const DiamondCommerce=(()=>{
     results=rolled.map(r=>({id:r.id,tier:r.tier}));
    }
    const shown=await film;st.results=results;if(shown)resultOverlay(shown,cfg,results);const rank=r=>G.tiers.findIndex(t=>t.tier===r.tier),best=results.reduce((a,b)=>rank(b)>rank(a)?b:a,results[0]);
-   notice='召喚完成！最高：'+best.tier+'－'+cfg.short(cfg.info(best.id).name)+(cloud?'，已存入雲端獎品。':kind==='style'?'，變身卡已加入卡冊。':'，'+cfg.noun+'已放進背包（雙擊收進圖鑑）。');
+   notice='召喚完成！最高：'+best.tier+'－'+cfg.short(cfg.info(best.id).name)+(cloud?'，已加入雲端收藏。':kind==='style'?'，變身卡已加入卡冊。':'，'+cfg.noun+'已放進背包（雙擊收進圖鑑）。');
    if(cfg.announce.includes(best.tier))window.GameChat?.say('【全服】'+(window.activeCharacterName||'')+' 從'+cfg.title+'召喚出【'+cfg.info(best.id).name+'】！','drop');
   }catch(e){notice=e.message;document.querySelector('.dc-summon-skip')?.click();film.then(h=>h?.close());if(cloud)loadCloudGacha();}finally{busy=false;}if(win)render();}
  function gacha(body){

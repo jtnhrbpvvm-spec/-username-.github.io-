@@ -7,6 +7,7 @@ window.TransformCards = (() => {
   const DISPLAY_NAMES = {'神話・炎魔': '炎魔', '疾風精靈王': '黑暗精靈王', '關刀聖使': '獄火死亡騎士', '神話・舊版賽尼斯': '賽尼斯'}; // 2026-11-17 使用者：疾風精靈王→黑暗精靈王、關刀聖使→獄火死亡騎士（只改顯示名，收藏與稀有度仍用原卡名）
   for (const card of book) if (DISPLAY_NAMES[card.n]) card.dn = DISPLAY_NAMES[card.n];
   const label = name => byName.get(name)?.dn || name;
+  const ownedCount=name=>(state.owned[name]||0)+(window.TmCloud?.prizeOwned?.('style',name)||0);
   const gradeWeights = {1: 40, 2: 28, 3: 18, 4: 9, 5: 4, 6: 0.9, 7: 0.1, 8: 0};
   const frameMs = 130;
   let owner = '', state = {owned: {}, active: null};
@@ -24,7 +25,7 @@ window.TransformCards = (() => {
       const saved = JSON.parse(localStorage.getItem(storageKey(id)) || 'null');
       if (saved && typeof saved.owned === 'object') {
         for (const [name, count] of Object.entries(saved.owned)) if (byName.has(name) && Number.isSafeInteger(count) && count > 0) state.owned[name] = count;
-        if (saved.active && state.owned[saved.active] && !byName.get(saved.active)?.unavailable) state.active = saved.active;
+        if (saved.active && ownedCount(saved.active) && !byName.get(saved.active)?.unavailable) state.active = saved.active;
         if (Number.isSafeInteger(saved.serverDraws) && saved.serverDraws > 0) state.serverDraws = saved.serverDraws;
       }
     } catch (error) { /* 讀不到就從空卡冊開始 */ }
@@ -162,7 +163,7 @@ window.TransformCards = (() => {
   function activate(name) {
     if (!ensure()) { toast('請先進入遊戲角色。'); return false; }
     const card = byName.get(name);
-    if (!card || !state.owned[name]) { toast('還沒收集到這張變身卡。'); return false; }
+    if (!card || !ownedCount(name)) { toast('還沒收集到這張變身卡。'); return false; }
     if(card.unavailable){toast('這個原始造型尚缺客戶端素材，暫時不能變身。');return false;}
     const level = Number(window.activeCharacterLevel) || 1;
     if (card.p && level < card.p.lv) { toast('等級 ' + card.p.lv + ' 以上才能變身為 ' + label(name) + '。'); return false; }
@@ -357,8 +358,8 @@ window.TransformCards = (() => {
     get canCast() { ensure(); return window.activeTransformCard?.p?.m !== 0; },
     label,
     invalidateSavedState(id) { if(owner===id)owner=''; },
-    owned: name => (ensure(), state.owned[name] || 0),
-    get collected() { ensure(); return Object.keys(state.owned).length; },
+    owned: name => (ensure(), ownedCount(name)),
+    get collected() { ensure(); return book.filter(card=>ownedCount(card.n)>0).length; },
     get active() { ensure(); return state.active; },
     get serverDraws() { ensure(); return state.serverDraws||0; },
     // 重做過的頭像加版本號，避免瀏覽器用舊快取（14491 屠龍者(翅膀) 2026-11-13 拿掉白霧重畫）
