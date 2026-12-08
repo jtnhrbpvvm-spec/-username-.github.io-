@@ -530,6 +530,37 @@ const TmCloud=(()=>{
   if(!economyEnabled())throw Error('雲端傭兵點數商店尚未開放。');
   return rpc('tm_get_merc_shop_points',{p_character_id:window.activeCharacterId});
  }
+ function cloudMercRpc(name,args={}){
+  if(!economyEnabled())throw Error('雲端傭兵尚未開放。');
+  return rpc(name,{p_character_id:window.activeCharacterId,...args});
+ }
+ const mercHireKey=()=> 'lineage-cloud-merc-hire:'+user.id+':'+window.activeCharacterId;
+ async function getMercBoard(){
+  const key=mercHireKey();
+  const result=await cloudMercRpc('tm_get_paid_merc_board');
+  const pending=JSON.parse(localStorage.getItem(key)||'null');
+  if(pending&&pending.id===result.contract?.contractId)localStorage.removeItem(key);
+  return result;
+ }
+ const registerMerc=(price,snapshot)=>cloudMercRpc('tm_register_paid_merc',{p_hourly_price:price,p_snapshot:snapshot});
+ async function hireMerc(merc,hours){
+  const key=mercHireKey();
+  const quote=JSON.stringify([merc.owner,merc.id,hours,merc.price]);
+  const pending=JSON.parse(localStorage.getItem(key)||'null');
+  if(pending&&pending.quote!==quote)throw Error('請先重試上一筆相同傭兵和時數的招募。');
+  const id=pending?.id||crypto.randomUUID();
+  localStorage.setItem(key,JSON.stringify({quote,id}));
+  try{
+   const result=await cloudMercRpc('tm_hire_paid_merc',{p_merc_user_id:merc.owner,p_merc_character_id:merc.id,
+    p_hours:hours,p_hourly_price:merc.price,p_request_id:id});
+   if(JSON.parse(localStorage.getItem(key)||'null')?.id===id)localStorage.removeItem(key);
+   return result;
+  }catch(error){
+   if(/\bTM_(NO_DIAMONDS|QUOTE_CHANGED|MERC_BUSY|MERC_UNAVAILABLE|FORMAT)\b/.test(error.message))
+    localStorage.removeItem(key);
+   throw error;
+  }
+ }
  async function getDailyWalletStatus(){
   if(!economyEnabled())throw Error('正式每日獎勵尚未開放。');
   return rpc('tm_get_daily_gameplay_status',{p_character_id:window.activeCharacterId});
@@ -616,5 +647,6 @@ const TmCloud=(()=>{
  },10000);
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
-  getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest};
+  getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
+  getMercBoard,registerMerc,hireMerc};
 })();window.TmCloud=TmCloud;

@@ -10,9 +10,10 @@ const Mercenary=(()=>{
  const TABS=['傭兵公告板','登記傭兵','我的傭兵','點數商店','傭兵任務'];
  let win=null,tab=0,notice='',board=null,mine=null,busy=false,generation=0,bot=null,armed=null;
  let cloudPoints=null;
+ let cloudBoard=null,cloudOwner=null;
  const cloudEconomy=()=>!!window.TmCloud?.economyEnabled;
  const me=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)||null;
- const contract=()=>me()?.mercContract||null;
+ const contract=()=>cloudEconomy()?(cloudOwner===window.activeCharacterId?cloudBoard?.contract||null:null):me()?.mercContract||null;
  const online=()=>!!window.LocalServerClient?.online;
  const fmtTime=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return (h?h+' 小時 ':'')+(h||m?m+' 分 ':'')+(h?'':s+' 秒');};
  const itemOf=key=>INTERFACE_CATALOG.items.find(i=>i.kind+':'+i.id===key);
@@ -20,15 +21,88 @@ const Mercenary=(()=>{
  function render(){
   if(!win)return;const c=me();win.replaceChildren();
   const head=el('div','dc-heading');head.append(el('strong','','傭兵團'));
-  if(tab!==3||!cloudEconomy())head.append(el('span','dc-wallet','💎 鑽石 '+(c?.diamonds||0).toLocaleString()),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+(c?.mercPoints||0).toLocaleString()));
+  if(!cloudEconomy())head.append(el('span','dc-wallet','💎 鑽石 '+(c?.diamonds||0).toLocaleString()),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+(c?.mercPoints||0).toLocaleString()));
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
   const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>{tab=i;notice='';armed=null;render();if(i===3&&cloudEconomy())loadCloudPoints();else if(i<2||i===4)load();});b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
   if(tab===3&&cloudEconomy())cloudShopView(body);
+  else if(cloudEconomy())cloudMercView(body);
   else if(tab===4)missionView(body);
   else if(!online())body.append(el('div','dc-empty','傭兵團需要登入本機多人伺服器：其他玩家上傳的傭兵、鑽石與傭兵點數都由伺服器保管。'));
   else [boardView,registerView,contractView,shopView][tab](body);
   const status=el('p','dc-notice',notice);status.setAttribute('role','status');win.append(status);
+ }
+ function applyCloudContract(result){
+  return result?.snapshot?{...result.snapshot,id:result.contractId,until:Date.parse(result.endsAt),mode:'follow'}:null;
+ }
+ async function loadCloudBoard(){
+  const id=window.activeCharacterId;
+  try{
+   const result=await window.TmCloud.getMercBoard();
+   if(cloudOwner!==id||window.activeCharacterId!==id||!cloudEconomy())return;
+   cloudBoard={...result,contract:applyCloudContract(result.contract)};
+  }catch(error){
+   if(cloudOwner===id&&window.activeCharacterId===id)notice=error.message;
+  }
+  render();
+ }
+ function captureSnapshot(){
+  const {level,meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}=PlayerClassStats.read();
+  const equipment=OwnedInventory.snapshot.filter(row=>row.slot).map(
+   ({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank})=>({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank}));
+  return {level,maxHp,maxMp,equipment,combat:{ac:NativeCombatRules.armorClass(),meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}};
+ }
+ async function cloudAction(action,success){
+  if(busy)return;
+  const id=window.activeCharacterId;
+  busy=true;
+  render();
+  try{
+   await action();
+   if(id===window.activeCharacterId){notice=success;await loadCloudBoard();}
+  }catch(error){
+   if(id===window.activeCharacterId)notice=error.message;
+  }finally{
+   busy=false;
+   render();
+  }
+ }
+ function cloudMercView(body){
+  if(tab===4){body.append(el('p','dc-empty','雲端傭兵目前提供限時跟隨招募。'));return;}
+  if(!cloudBoard||cloudOwner!==window.activeCharacterId){body.append(el('p','dc-empty','讀取傭兵資料…'));return;}
+  if(tab===2){
+   const hired=contract();
+   body.append(el('p','merc-meta',hired?hired.name+'｜Lv.'+hired.level+'｜剩餘 '+fmtTime(hired.until-Date.now()):'目前沒有招募傭兵。'));
+   return;
+  }
+  if(tab===1){
+   const price=el('input','merc-input');
+   price.type='number';price.min=R.priceMin;price.max=R.priceMax;price.value=cloudBoard.mine??R.suggestPrice(window.activeCharacterLevel||1);
+   price.setAttribute('aria-label','每小時鑽石價格');
+   const save=button('登記目前角色',()=>{
+    if(!price.checkValidity()||!price.value){price.reportValidity();return;}
+    cloudAction(()=>window.TmCloud.registerMerc(Number(price.value),captureSnapshot()),'已儲存登記當下的角色資料。');
+   });
+   save.disabled=busy;
+   body.append(el('p','merc-meta','每小時鑽石價格'),price,save);
+   return;
+  }
+  if(!cloudBoard.board.length){body.append(el('p','dc-empty','目前沒有可招募的傭兵。'));return;}
+  for(const merc of cloudBoard.board){
+   const card=el('article','dc-product merc-card'),hours=el('select','merc-select');
+   hours.setAttribute('aria-label','招募時數');
+   for(const h of R.hours){const option=el('option','',h+' 小時');option.value=h;hours.append(option);}
+   const hire=button('招募',()=>{
+    if(hire.dataset.confirm!==hours.value){
+     hire.dataset.confirm=hours.value;hire.textContent='確認支付 💎'+merc.price*Number(hours.value);return;
+    }
+    cloudAction(()=>window.TmCloud.hireMerc(merc,Number(hours.value)),'招募成功，傭兵分身將跟隨你。');
+   });
+   hours.onchange=()=>{hire.dataset.confirm='';hire.textContent='招募';};
+   hire.disabled=busy||!!contract();
+   card.append(el('h3','',merc.name),el('p','merc-meta',merc.role+'｜Lv.'+merc.level+'｜每小時 💎 '+merc.price),hours,hire);
+   body.append(card);
+  }
  }
  async function loadCloudPoints(){
   const token=generation,id=window.activeCharacterId;
@@ -184,6 +258,8 @@ const Mercenary=(()=>{
   const text=k.mode==='mission'?'傭兵任務完成：'+k.name+' 的「'+(R.missions.find(m=>m.id===k.missionId)?.name||'任務')+'」，請到 傭兵團 → 我的傭兵 領取獎勵。':'傭兵合約到期：'+k.name+' 向你道別後離開了，可以到傭兵團雇用新的傭兵。';
   if(typeof toast==='function')toast(text);window.GameChat?.say(text,'system');}
  function tick(){
+  const owner=cloudEconomy()?window.activeCharacterId:null;
+  if(owner!==cloudOwner){cloudOwner=owner;cloudBoard=null;if(owner)loadCloudBoard();}
   if(win&&(tab===2||tab===4&&contract()?.mode==='mission'))render();
   if(window.gameFlowState==='playing')notifyExpired();
   if(window.gameFlowState!=='playing'||!window.FakePlayers?.hireBot||!window.NpcSocial?.adopt){bot=null;return;}

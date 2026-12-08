@@ -24,16 +24,36 @@ create table if not exists public.tm_paid_merc_contracts (
 
 alter table public.tm_merc_listings enable row level security;
 alter table public.tm_paid_merc_contracts enable row level security;
+alter table public.tm_merc_listings add column if not exists snapshot jsonb;
+alter table public.tm_paid_merc_contracts add column if not exists snapshot jsonb;
 revoke all on public.tm_merc_listings,public.tm_paid_merc_contracts from public,anon,authenticated;
 
-create or replace function public.tm_register_paid_merc(p_character_id text,p_hourly_price integer)
+create or replace function public.tm_register_paid_merc(p_character_id text,p_hourly_price integer,p_snapshot jsonb)
 returns void
 language plpgsql security definer set search_path='' as $$
 declare actor uuid := public.tm_economy_actor(p_character_id);
+declare profile jsonb;
 begin
  if p_hourly_price is null or p_hourly_price not between 1 and 500 then raise exception 'TM_FORMAT'; end if;
- insert into public.tm_merc_listings values(actor,p_character_id,p_hourly_price)
- on conflict(user_id,character_id) do update set hourly_price=excluded.hourly_price;
+ if jsonb_typeof(p_snapshot) is distinct from 'object' or pg_column_size(p_snapshot)>8192
+  or jsonb_typeof(p_snapshot->'equipment') is distinct from 'array' then raise exception 'TM_FORMAT'; end if;
+ if jsonb_array_length(p_snapshot->'equipment')>16
+  or coalesce((p_snapshot->>'level')::int,0) not between 1 and 100
+  or coalesce((p_snapshot->>'maxHp')::int,0) not between 1 and 100000
+  or coalesce((p_snapshot->>'maxMp')::int,-1) not between 0 and 100000
+  or exists(select 1 from unnest(array['ac','meleeBonus','meleeHitBonus','rangedBonus','rangedHitBonus']) k
+   where coalesce(abs((p_snapshot->'combat'->>k)::numeric),1001)>1000)
+  or exists(select 1 from jsonb_array_elements(p_snapshot->'equipment') e
+   where coalesce(e->>'key','') !~ '^(weapon|armor):[0-9]+$'
+    or coalesce(e->>'slot','') not in ('weapon','weapon2','helm','armor','tshirt','pants','cloak','glove','boots','shield','necklace','belt','earring','ring1','ring2','ring3','ring4')
+    or abs(coalesce((e->>'enchant')::numeric,0))>100) then raise exception 'TM_FORMAT'; end if;
+ select entry into profile from public.tm_player_rosters r cross join lateral jsonb_array_elements(r.characters) entry
+ where r.user_id=actor and entry->>'id'=p_character_id;
+ insert into public.tm_merc_listings(user_id,character_id,hourly_price,snapshot)
+ values(actor,p_character_id,p_hourly_price,jsonb_build_object('name',profile->'name','role',profile->'role','gender',profile->'gender',
+  'level',(p_snapshot->>'level')::int,'maxHp',(p_snapshot->>'maxHp')::int,'maxMp',(p_snapshot->>'maxMp')::int,
+  'combat',p_snapshot->'combat','equipment',p_snapshot->'equipment'))
+ on conflict(user_id,character_id) do update set hourly_price=excluded.hourly_price,snapshot=excluded.snapshot;
 end; $$;
 
 create or replace function public.tm_hire_paid_merc(
@@ -45,6 +65,7 @@ declare
  actor uuid := public.tm_economy_actor(p_character_id);
  receipt public.tm_paid_merc_contracts%rowtype;
  price integer;
+ frozen jsonb;
  cost integer;
  fee integer;
  award integer := case p_hours when 1 then 10 when 2 then 25 when 4 then 60 when 8 then 150 end;
@@ -69,9 +90,9 @@ begin
   end if;
  else
   started:=clock_timestamp();
-  select hourly_price into price from public.tm_merc_listings
+  select hourly_price,snapshot into price,frozen from public.tm_merc_listings
   where user_id=p_merc_user_id and character_id=p_merc_character_id for share;
-  if not found then raise exception 'TM_MERC_UNAVAILABLE'; end if;
+  if not found or frozen is null then raise exception 'TM_MERC_UNAVAILABLE'; end if;
   if price<>p_hourly_price then raise exception 'TM_QUOTE_CHANGED'; end if;
   if exists(select 1 from public.tm_paid_merc_contracts c where c.ends_at>started and (
    (c.hirer_user_id=actor and c.hirer_character_id=p_character_id)
@@ -93,19 +114,38 @@ begin
 
   insert into public.tm_paid_merc_contracts values(
    p_request_id,actor,p_character_id,p_merc_user_id,p_merc_character_id,p_hours,cost,fee,award,
-   started,started+make_interval(hours=>p_hours)) returning * into receipt;
+   started,started+make_interval(hours=>p_hours),frozen) returning * into receipt;
   if exists(select 1 from public.tm_daily_gameplay_goals g where g.user_id=actor
    and g.character_id=p_character_id and g.task_day=contract_day) then
    perform public.tm_record_gameplay_wallet_event(actor,p_character_id,p_request_id,'merc','{}'::jsonb);
   end if;
  end if;
- return jsonb_build_object('contractId',receipt.contract_id,'cost',receipt.cost,'fee',receipt.fee,
+ return jsonb_build_object('contractId',receipt.contract_id,'cost',receipt.cost,'fee',receipt.fee,'snapshot',receipt.snapshot,
   'mercPointsAwarded',receipt.points_awarded,'endsAt',receipt.ends_at,'replayed',replayed);
 end; $$;
 
-revoke all on function public.tm_register_paid_merc(text,integer),
+drop function if exists public.tm_register_paid_merc(text,integer);
+revoke all on function public.tm_register_paid_merc(text,integer,jsonb),
  public.tm_hire_paid_merc(text,uuid,text,integer,integer,uuid) from public,anon,authenticated;
-grant execute on function public.tm_register_paid_merc(text,integer),
+grant execute on function public.tm_register_paid_merc(text,integer,jsonb),
  public.tm_hire_paid_merc(text,uuid,text,integer,integer,uuid) to authenticated;
+
+create or replace function public.tm_get_paid_merc_board(p_character_id text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare actor uuid := public.tm_economy_actor(p_character_id);
+begin
+ return jsonb_build_object(
+  'board',(select coalesce(jsonb_agg(jsonb_build_object('owner',l.user_id,'id',l.character_id,'price',l.hourly_price,
+   'name',l.snapshot->'name','role',l.snapshot->'role','level',l.snapshot->'level')),'[]'::jsonb)
+   from public.tm_merc_listings l where l.user_id<>actor and l.snapshot is not null and not exists(
+    select 1 from public.tm_paid_merc_contracts c where c.merc_user_id=l.user_id
+     and c.merc_character_id=l.character_id and c.ends_at>now())),
+  'mine',(select hourly_price from public.tm_merc_listings where user_id=actor and character_id=p_character_id),
+  'contract',(select jsonb_build_object('contractId',contract_id,'endsAt',ends_at,'snapshot',snapshot)
+   from public.tm_paid_merc_contracts where hirer_user_id=actor and hirer_character_id=p_character_id
+    and ends_at>now() order by ends_at desc limit 1));
+end; $$;
+revoke all on function public.tm_get_paid_merc_board(text) from public,anon,authenticated;
+grant execute on function public.tm_get_paid_merc_board(text) to authenticated;
 
 commit;
