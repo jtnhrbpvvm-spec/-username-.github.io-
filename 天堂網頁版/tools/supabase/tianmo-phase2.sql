@@ -41,12 +41,25 @@ create table if not exists public.tm_gacha_receipts (
  primary key (user_id,character_id,request_id),
  foreign key (user_id,character_id) references public.tm_wallets(user_id,character_id) on delete cascade
 );
+create table if not exists public.tm_wallet_credits (
+ source text not null check (source in ('daily_task','daily_chest','boss_drop','merc_shop','staff_grant','test_seed')),
+ source_id uuid not null,
+ user_id uuid not null,
+ character_id text not null,
+ diamonds_added integer not null check (diamonds_added>=0),
+ tickets_added integer not null check (tickets_added>=0),
+ diamonds_after integer not null check (diamonds_after>=0),
+ tickets_after integer not null check (tickets_after>=0),
+ created_at timestamptz not null default now(),
+ primary key (source,source_id)
+);
 
 alter table public.tm_gacha_pool enable row level security;
 alter table public.tm_wallets enable row level security;
 alter table public.tm_gacha_prizes enable row level security;
 alter table public.tm_gacha_receipts enable row level security;
-revoke all on public.tm_gacha_pool,public.tm_wallets,public.tm_gacha_prizes,public.tm_gacha_receipts from public,anon,authenticated;
+alter table public.tm_wallet_credits enable row level security;
+revoke all on public.tm_gacha_pool,public.tm_wallets,public.tm_gacha_prizes,public.tm_gacha_receipts,public.tm_wallet_credits from public,anon,authenticated;
 
 create or replace function public.tm_economy_actor(p_character_id text) returns uuid
 language plpgsql security definer set search_path='' as $$
@@ -157,8 +170,52 @@ begin
    'ticketsSpent',receipt.tickets_spent,'diamondsSpent',receipt.diamonds_spent));
 end; $$;
 
+-- 僅供可信後端在確認來源事件後發放。source_id 必須沿用同一筆來源事件的 UUID。
+create or replace function public.tm_credit_wallet(
+ p_user_id uuid,p_character_id text,p_source text,p_source_id uuid,p_diamonds integer,p_tickets integer
+) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+ wallet public.tm_wallets%rowtype;
+ credit public.tm_wallet_credits%rowtype;
+ inserted boolean;
+begin
+ if p_user_id is null or p_character_id is null or p_source_id is null
+  or p_source is null or p_source not in ('daily_task','daily_chest','boss_drop','merc_shop','staff_grant','test_seed')
+  or p_diamonds is null or p_tickets is null or p_diamonds<0 or p_tickets<0
+  or (p_diamonds=0 and p_tickets=0) then raise exception 'TM_FORMAT'; end if;
+ perform 1 from public.tm_player_rosters r
+ where r.user_id=p_user_id and exists(
+  select 1 from jsonb_array_elements(r.characters) as slot where slot->>'id'=p_character_id
+ ) for share;
+ if not found then raise exception 'TM_CHARACTER'; end if;
+
+ insert into public.tm_wallets(user_id,character_id) values(p_user_id,p_character_id) on conflict do nothing;
+ select * into wallet from public.tm_wallets where user_id=p_user_id and character_id=p_character_id for update;
+ insert into public.tm_wallet_credits(source,source_id,user_id,character_id,diamonds_added,tickets_added,diamonds_after,tickets_after)
+ values(p_source,p_source_id,p_user_id,p_character_id,p_diamonds,p_tickets,wallet.diamonds,wallet.tickets)
+ on conflict(source,source_id) do nothing returning * into credit;
+ inserted:=found;
+ if inserted then
+  update public.tm_wallets set diamonds=diamonds+p_diamonds,tickets=tickets+p_tickets
+   where user_id=p_user_id and character_id=p_character_id returning * into wallet;
+  update public.tm_wallet_credits set diamonds_after=wallet.diamonds,tickets_after=wallet.tickets
+   where source=p_source and source_id=p_source_id returning * into credit;
+ else
+  select * into credit from public.tm_wallet_credits where source=p_source and source_id=p_source_id;
+  if credit.user_id<>p_user_id or credit.character_id<>p_character_id
+   or credit.diamonds_added<>p_diamonds or credit.tickets_added<>p_tickets then
+   raise exception 'TM_REQUEST_MISMATCH';
+  end if;
+ end if;
+ return jsonb_build_object('sourceId',credit.source_id,'diamondsAdded',credit.diamonds_added,'ticketsAdded',credit.tickets_added,
+  'diamondsAfter',credit.diamonds_after,'ticketsAfter',credit.tickets_after,'replayed',not inserted);
+end; $$;
+
 revoke all on function public.tm_economy_actor(text),public.tm_gacha_random(),public.tm_pick_gacha(text,integer),
- public.tm_get_gacha_economy(text),public.tm_draw_gacha(text,uuid,text,integer,integer) from public,anon,authenticated;
+ public.tm_get_gacha_economy(text),public.tm_draw_gacha(text,uuid,text,integer,integer),
+ public.tm_credit_wallet(uuid,text,text,uuid,integer,integer) from public,anon,authenticated;
 grant execute on function public.tm_get_gacha_economy(text),public.tm_draw_gacha(text,uuid,text,integer,integer) to authenticated;
+grant execute on function public.tm_credit_wallet(uuid,text,text,uuid,integer,integer) to service_role;
 
 commit;

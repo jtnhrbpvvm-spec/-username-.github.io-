@@ -36,7 +36,16 @@
 
 測試資料庫先具備第一階段名冊，再依序執行 [tianmo-phase2.sql](tianmo-phase2.sql) 和 [tianmo-phase2-pools.sql](tianmo-phase2-pools.sql)。後者使用現在遊戲的三個獎池。變更獎池時，需一併更新前端與這份種子資料。
 
-資料庫預設錢包為零。請從測試資料庫使用具管理權限的連線，為已知測試角色的 `tm_wallets` 設定測試餘額，避免混入正式玩家資產。這一步尚未接上每日任務、BOSS、傭兵與交易所的發放管道。
+資料庫預設錢包為零。測試時可從 SQL Editor 用 `tm_credit_wallet` 發放給指定測試角色，每筆發放會寫入 `tm_wallet_credits`。請把下方 UUID、角色 ID 及來源事件 UUID 換成測試值。同筆發放重試須沿用原事件 UUID。
+
+```sql
+select public.tm_credit_wallet(
+  '11111111-1111-1111-1111-111111111111'::uuid, 'test-character-id',
+  'test_seed', '22222222-2222-2222-2222-222222222222'::uuid, 3000, 3
+);
+```
+
+玩家無權呼叫此函式。日後由可信後端確認任務完成、BOSS 掉落或傭兵兌換後，再呼叫這條發放入口。交易所將使用自己的成交交易流程。
 
 在測試副本的 `cloud-account-config.js` 開啟 `economyEnabled`。兩個帳號應能各自開啟鑽石百貨並查閱自己的雲端餘額。使用抽獎卷或混合鑽石抽獎後，換瀏覽器重登可在同類獎池的「雲端獎品」查看累計獎品。這些獎品此階段尚不能從雲端轉入一般背包或卡冊。
 
