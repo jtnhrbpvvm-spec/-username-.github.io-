@@ -11,6 +11,13 @@ const types = {
  '.mp4':'video/mp4','.png':'image/png','.wav':'audio/wav','.webp':'image/webp'
 };
 
+function storageObjectKey(file){
+ return file.split('/').map(part=>
+  /^[A-Za-z0-9._-]+$/.test(part)&&!part.startsWith('_tmu_')
+   ?part:'_tmu_'+Buffer.from(part,'utf8').toString('base64url')
+ ).join('/');
+}
+
 async function main(){
  const mode=process.argv[2]||'inventory';
  if(!['inventory','upload','verify'].includes(mode))throw Error('Use inventory, upload or verify.');
@@ -36,37 +43,51 @@ async function main(){
  const key=process.env.TIANMO_STORAGE_SERVER_KEY;
  if(origin.protocol!=='https:'||!bucket||!/^[-a-z0-9]+$/.test(bucket)||mode==='upload'&&!key)
   throw Error('Set the HTTPS project URL, destination bucket and server key in the local environment.');
- let cursor=0,checked=0,failures=0;
+ let cursor=0,checked=0,failures=0,skipped=0,stop=false;
+ console.log(mode+': '+files.length+' files in '+bucket);
+ async function isAccessible(url,size){
+  const response=await fetch(url,{method:'HEAD',signal:AbortSignal.timeout(15000),redirect:'error'});
+  return response.ok&&Number(response.headers.get('content-length')??-1)===size;
+ }
  async function processFiles(){
-  while(cursor<files.length){
+  while(cursor<files.length&&!stop){
    const file=files[cursor++];
    try{
-    const object=file.split('/').map(encodeURIComponent).join('/');
+    const object=storageObjectKey(file);
     const publicUrl=new URL('/storage/v1/object/public/'+bucket+'/'+object,origin);
     const expected=(await stat(path.join(root,file))).size;
-    if(mode==='upload'){
+    if(await isAccessible(publicUrl,expected)){
+     skipped++;
+    }else if(mode==='upload'){
      const target=new URL('/storage/v1/object/'+bucket+'/'+object,origin);
      const payload=await readFile(path.join(root,file));
      const headers={apikey:key,'Content-Type':types[path.extname(file).toLowerCase()],
       'Cache-Control':'max-age=3600','x-upsert':'true'};
      if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
      const upload=await fetch(target,{method:'POST',headers,body:payload,signal:AbortSignal.timeout(30000),redirect:'error'});
+     if(!upload.ok){
+      const response=await upload.json().catch(()=>null);
+      const code=response?.code||response?.error;
+      if(upload.status===401||upload.status===403)stop=true;
+      throw Error('upload HTTP '+upload.status+(/^[A-Za-z0-9 _-]{1,60}$/.test(code||'')?' ('+code+')':''));
+     }
      await upload.body?.cancel();
-     if(!upload.ok)throw Error('upload HTTP '+upload.status);
+     if(!await isAccessible(publicUrl,expected))throw Error('public size verification failed');
+    }else{
+     throw Error('missing public object or byte count mismatch');
     }
-    const metadata=await fetch(publicUrl,{method:'HEAD',signal:AbortSignal.timeout(15000),redirect:'error'});
-    if(!metadata.ok||Number(metadata.headers.get('content-length')??-1)!==expected)
-     throw Error('public verification HTTP '+metadata.status+' or byte count mismatch');
     checked++;
-    if(checked%1000===0)console.log(checked+' / '+files.length+' accessible');
    }catch(error){
     failures++;
     if(failures<=30)console.error(file+': '+error.message);
    }
+   if((checked+failures)%250===0)console.log(checked+' / '+files.length+' accessible, '+skipped+' already present, '+failures+' failed');
   }
  }
  await Promise.all(Array.from({length:8},processFiles));
- console.log(checked+' / '+files.length+' publicly accessible, '+failures+' failed, '+excluded+' excluded.');
- if(failures)process.exitCode=1;
+ console.log(checked+' / '+files.length+' publicly accessible, '+skipped+' already present, '+failures+' failed, '+excluded+' excluded.');
+ if(stop)console.error('Upload stopped after an authorization error.');
+ if(failures||stop)process.exitCode=1;
 }
-main().catch(error=>{console.error(error.message);process.exitCode=1;});
+if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});
+module.exports={storageObjectKey};
