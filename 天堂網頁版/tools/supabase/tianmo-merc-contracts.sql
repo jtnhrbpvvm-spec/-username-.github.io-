@@ -135,6 +135,7 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare actor uuid := public.tm_economy_actor(p_character_id);
 begin
  return jsonb_build_object(
+  'diamonds',coalesce((select diamonds from public.tm_wallets where user_id=actor and character_id=p_character_id),0),
   'board',(select coalesce(jsonb_agg(jsonb_build_object('owner',l.user_id,'id',l.character_id,'price',l.hourly_price,
    'name',l.snapshot->'name','role',l.snapshot->'role','level',l.snapshot->'level')),'[]'::jsonb)
    from public.tm_merc_listings l where l.user_id<>actor and l.snapshot is not null and not exists(

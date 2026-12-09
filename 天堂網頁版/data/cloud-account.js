@@ -500,7 +500,9 @@ const TmCloud=(()=>{
    return reset?'密碼已更新，請關閉視窗並以新密碼登入。':'信箱已驗證，請關閉視窗後登入。';
   });
  }
- const economyEnabled=()=>config.economyEnabled===true&&!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ const signedInCharacter=()=>!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ const economyEnabled=()=>config.economyEnabled===true&&signedInCharacter();
+ const mercenaryEnabled=()=>config.mercenaryEnabled===true&&signedInCharacter();
  let prizeOwner=null,prizeCounts=new Map();
  function rememberPrizes(account,characterId,data){
   if(!user||user.id!==account)return data;
@@ -527,11 +529,11 @@ const TmCloud=(()=>{
   return loadGachaEconomy(window.activeCharacterId);
  }
  async function getMercShopPoints(){
-  if(!economyEnabled())throw Error('雲端傭兵點數商店尚未開放。');
+  if(!mercenaryEnabled())throw Error('雲端傭兵點數商店尚未開放。');
   return rpc('tm_get_merc_shop_points',{p_character_id:window.activeCharacterId});
  }
  function cloudMercRpc(name,args={}){
-  if(!economyEnabled())throw Error('雲端傭兵尚未開放。');
+  if(!mercenaryEnabled())throw Error('雲端傭兵尚未開放。');
   return rpc(name,{p_character_id:window.activeCharacterId,...args});
  }
  const mercHireKey=()=> 'lineage-cloud-merc-hire:'+user.id+':'+window.activeCharacterId;
@@ -570,9 +572,9 @@ const TmCloud=(()=>{
   return rpc('tm_open_daily_wallet_chest',{p_character_id:window.activeCharacterId,p_day:day});
  }
  const mercTicketKey=()=> 'lineage-cloud-merc-ticket:'+user.id+':'+window.activeCharacterId;
- const pendingMercTicket=()=>economyEnabled()&&!!localStorage.getItem(mercTicketKey());
+ const pendingMercTicket=()=>mercenaryEnabled()&&!!localStorage.getItem(mercTicketKey());
  async function redeemMercTicket(){
-  if(!economyEnabled())throw Error('雲端傭兵點數商店尚未開放。');
+  if(!mercenaryEnabled())throw Error('雲端傭兵點數商店尚未開放。');
   const key=mercTicketKey(),requestId=localStorage.getItem(key)||crypto.randomUUID();
   localStorage.setItem(key,requestId);
   try{
@@ -646,7 +648,8 @@ const TmCloud=(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();
  },10000);
  handleEmailLink();
- return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
+ return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},
+  get mercenaryEnabled(){return mercenaryEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,registerMerc,hireMerc};
 })();window.TmCloud=TmCloud;

@@ -11,7 +11,7 @@ const Mercenary=(()=>{
  let win=null,tab=0,notice='',board=null,mine=null,busy=false,generation=0,bot=null,armed=null;
  let cloudPoints=null;
  let cloudBoard=null,cloudOwner=null;
- const cloudEconomy=()=>!!window.TmCloud?.economyEnabled;
+ const cloudEconomy=()=>!!window.TmCloud?.mercenaryEnabled;
  const me=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)||null;
  const contract=()=>cloudEconomy()?(cloudOwner===window.activeCharacterId?cloudBoard?.contract||null:null):me()?.mercContract||null;
  const online=()=>!!window.LocalServerClient?.online;
@@ -22,6 +22,8 @@ const Mercenary=(()=>{
   if(!win)return;const c=me();win.replaceChildren();
   const head=el('div','dc-heading');head.append(el('strong','','傭兵團'));
   if(!cloudEconomy())head.append(el('span','dc-wallet','💎 鑽石 '+(c?.diamonds||0).toLocaleString()),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+(c?.mercPoints||0).toLocaleString()));
+  else if(cloudOwner===window.activeCharacterId&&Number.isSafeInteger(cloudBoard?.diamonds))
+   head.append(el('span','dc-wallet','💎 正式鑽石 '+cloudBoard.diamonds.toLocaleString()));
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
   const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>{tab=i;notice='';armed=null;render();if(i===3&&cloudEconomy())loadCloudPoints();else if(i<2||i===4)load();});b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
