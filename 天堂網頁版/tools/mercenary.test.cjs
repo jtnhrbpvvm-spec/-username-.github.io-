@@ -44,22 +44,25 @@ test('傭兵登記、雇用付費、公會抽成、點數發放、合約與點�
   r=await api('/api/merc/dismiss',{characterId:'boss'},boss.cookie);assert.equal(r.status,200);assert.equal(char(boss).mercContract,null);
   r=await api('/api/merc/board',{characterId:'other'},other.cookie);assert.equal(r.data.board.length,1,'解約後重新出現在公告板');
   patch(boss,c=>{c.diamonds=100;});
-  r=await api('/api/merc/hire',{characterId:'boss',mercId:'merc',hours:1,mode:'mission',missionId:'hunt'},boss.cookie);assert.equal(r.status,200);
+  r=await api('/api/merc/hire',{characterId:'boss',mercId:'unknown',hours:8,mode:'mission',missionId:'hunt'},boss.cookie);assert.equal(r.status,200);
+  assert.equal(r.data.contract.mercId,'merc');
+  assert.equal(r.data.contract.until-r.data.contract.start,120*60000);
   r=await api('/api/merc/claim',{characterId:'boss'},boss.cookie);assert.equal(r.status,409,'任務未完成');
   patch(boss,c=>{c.mercContract.until=Date.now()-1;});
-  r=await api('/api/merc/claim',{characterId:'boss'},boss.cookie);assert.equal(r.status,200);const reward=MERC.missionReward(40,1,'hunt');assert.deepEqual(r.data.reward,reward);
+  r=await api('/api/merc/claim',{characterId:'boss'},boss.cookie);assert.equal(r.status,200);const reward=MERC.missionReward(40,2,'hunt');assert.deepEqual(r.data.reward,reward);
   assert.equal(char(boss).inventory.find(e=>e.key==='etcitem:40308').count,reward.gold);assert.equal(char(boss).mercContract,null);
   assert.equal(char(boss).mercMissionDaily.used,1);
   // 點數商店
   const item=MERC.shop.find(x=>x.key==='etcitem:40100');
   r=await api('/api/merc/shop',{characterId:'merc',itemId:item.id},merc.cookie);assert.equal(r.status,200);
-  assert.equal(char(merc).mercPoints,MERC.points(4)+MERC.points(1)-item.cost);assert.equal(char(merc).inventory.find(e=>e.key==='etcitem:40100').count,item.count);
+  assert.equal(char(merc).mercPoints,MERC.points(4)+MERC.points(2)-item.cost);assert.equal(char(merc).inventory.find(e=>e.key==='etcitem:40100').count,item.count);
   patch(merc,c=>{c.mercPoints=1;});r=await api('/api/merc/shop',{characterId:'merc',itemId:item.id},merc.cookie);assert.equal(r.status,400,'點數不足');
-  const start=(useToken=false)=>api('/api/merc/hire',{characterId:'boss',mercId:'merc',hours:1,mode:'mission',missionId:'patrol',useToken},boss.cookie);
+  const start=(useToken=false)=>api('/api/merc/hire',{characterId:'boss',mode:'mission',missionId:'patrol',useToken},boss.cookie);
   const dismiss=()=>api('/api/merc/dismiss',{characterId:'boss'},boss.cookie);
   patch(boss,c=>{c.mercMissionDaily.used=9;});
   assert.match((await start(true)).data.error,/仍有免令牌接取額度/);
   assert.equal((await start()).status,200);
+  assert.equal(char(boss).mercContract.hours,0.5);
   assert.equal(char(boss).mercMissionDaily.used,10);
   assert.equal((await dismiss()).status,200);
   const before=char(boss).diamonds;
@@ -73,7 +76,7 @@ test('傭兵登記、雇用付費、公會抽成、點數發放、合約與點�
   assert.equal(tokenHire.data.contract.cost,0);
   assert.equal(char(boss).diamonds,0);
   assert.equal(char(merc).diamonds,ownerBefore.diamonds);
-  assert.equal(char(merc).mercPoints,ownerBefore.mercPoints+MERC.points(1));
+  assert.equal(char(merc).mercPoints,ownerBefore.mercPoints+MERC.points(0.5));
   assert.equal(char(boss).inventory.find(e=>e.uid==='token').count,1);
   assert.equal((await start()).status,409);
   assert.equal(char(boss).inventory.find(e=>e.uid==='token').count,1);

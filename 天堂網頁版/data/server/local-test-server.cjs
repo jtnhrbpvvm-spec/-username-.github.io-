@@ -446,14 +446,20 @@ function createGameServer(options={}){
       }
       if(route==='/api/merc/withdraw'){const r=db.prepare('SELECT busy_until FROM mercenaries WHERE character_id=? AND user_id=?').get(c.id,user.id);if(r&&r.busy_until>now)fail(409,'傭兵正在被雇用中，合約結束後才能撤下。');db.prepare('DELETE FROM mercenaries WHERE character_id=? AND user_id=?').run(c.id,user.id);return {};}
       if(route==='/api/merc/hire'){
-       const hours=int(input.hours,1,8);if(!MERC.hours.includes(hours))fail(400,'雇用時數不正確。');
        const mode=input.mode==='mission'?'mission':'follow',mission=mode==='mission'?MERC.missions.find(m=>m.id===input.missionId):null;if(mode==='mission'&&!mission)fail(400,'請選擇任務。');
+       const hours=mission?mission.minutes/60:int(input.hours,1,8);
+       if(!mission&&!MERC.hours.includes(hours))fail(400,'雇用時數不正確。');
        if(c.mercContract&&(c.mercContract.mode==='follow'?c.mercContract.until>now:!c.mercContract.claimed))fail(409,'你已經雇用了一名傭兵，請等合約結束或解約。');
-       const row=db.prepare('SELECT * FROM mercenaries WHERE character_id=?').get(text(input.mercId,80));if(!row)fail(409,'這名傭兵已經撤下。');if(row.user_id===user.id)fail(409,'不能雇用自己的角色。');if(row.busy_until>now)fail(409,'這名傭兵已被其他玩家雇用，請選別的傭兵。');
+       const row=mission
+        ?db.prepare('SELECT * FROM mercenaries WHERE user_id<>? AND busy_until<=? ORDER BY price, character_id LIMIT 1').get(user.id,now)
+        :db.prepare('SELECT * FROM mercenaries WHERE character_id=?').get(text(input.mercId,80));
+       if(!row)fail(409,mission?'目前沒有可派遣的傭兵。':'這名傭兵已經撤下。');
+       if(row.user_id===user.id)fail(409,'不能雇用自己的角色。');if(row.busy_until>now)fail(409,'這名傭兵已被其他玩家雇用，請選別的傭兵。');
        const owner=snapshot(row.user_id),oc=owner.characters.find(p=>p?.id===row.character_id);if(!oc){db.prepare('DELETE FROM mercenaries WHERE character_id=?').run(row.character_id);fail(409,'傭兵角色已不存在。');}
        const used=MERC.freeMissionsUsed(c.mercMissionDaily,now),payWithToken=!!mission&&used>=MERC.freeMissions;
        if(mission&&payWithToken!==(input.useToken===true))fail(400,payWithToken?'每日免令牌額度已用完，請選擇使用傭兵令牌。':'今日仍有免令牌接取額度，請選擇接取任務。');
-       const cost=payWithToken?0:int(row.price*hours),fee=Math.floor(cost*MERC.feeRate),balance=int(c.diamonds||0,0);if(balance<cost)fail(400,'鑽石不足，需要 '+cost+' 鑽石。');
+       const cost=payWithToken?0:mission?MERC.missionPrice(row.price,mission.minutes):int(row.price*hours),fee=Math.floor(cost*MERC.feeRate),balance=int(c.diamonds||0,0);if(balance<cost)fail(400,'鑽石不足，需要 '+cost+' 鑽石。');
+       if(mission&&input.expectedCost!==undefined&&input.expectedCost!==cost)fail(409,'任務費用已變動，請重新確認。');
        if(mission){
         if(!payWithToken){
          c.mercMissionDaily={day:MERC.missionDay(now),used:used+1};

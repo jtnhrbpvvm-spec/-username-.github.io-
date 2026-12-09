@@ -17,14 +17,15 @@
   priceMin:1,priceMax:500,            // 每小時鑽石
   suggestPrice:level=>Math.max(1,Math.round(level/5)),
   // 傭兵點數：1 小時 10、2 小時 25、4 小時 60、8 小時 150（越長越划算）
-  points:hours=>({1:10,2:25,4:60,8:150})[hours]||0,
+  points:hours=>({0.5:5,1:10,2:25,3:40,4:60,8:150})[hours]||0,
   missions:[
-   {id:'patrol',name:'巡邏村莊外圍',note:'清理村莊附近的野獸'},
-   {id:'escort',name:'護送商隊',note:'護送商隊穿越野外'},
-   {id:'hunt',name:'討伐妖魔據點',note:'深入妖魔據點，收穫較多但風險高'}
+   {id:'patrol',name:'巡邏村莊外圍',note:'清理村莊附近的野獸',minutes:30},
+   {id:'escort',name:'護送商隊',note:'護送商隊穿越野外',minutes:180},
+   {id:'hunt',name:'討伐妖魔據點',note:'深入妖魔據點，收穫較多但風險高',minutes:120}
   ],
   // 任務獎勵（給雇主）：依傭兵等級與時數
   missionReward:(level,hours,missionId)=>{const m={patrol:1,escort:1.2,hunt:1.5}[missionId]||1;return {experience:Math.round(level*level*60*hours*m),gold:Math.round(level*500*hours*m)};},
+  missionPrice:(price,minutes)=>Math.ceil(price*minutes/60),
   shop:[
    {id:'tp10',key:'etcitem:40100',count:10,cost:20},
    {id:'home5',key:'etcitem:40079',count:5,cost:15},

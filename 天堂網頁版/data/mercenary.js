@@ -167,10 +167,9 @@ const Mercenary=(()=>{
   for(const m of board){
    const card=el('article','dc-product merc-card');card.append(el('h3','','匿名傭兵'),el('p','merc-meta','被雇用 '+m.hires+' 次'),el('span','dc-price','💎 '+m.price+' / 小時'));
    const hours=el('select','merc-select');hours.setAttribute('aria-label','雇用時數');for(const h of R.hours){const o=el('option','',h+' 小時');o.value=h;hours.append(o);}
-   const mode=el('select','merc-select');mode.setAttribute('aria-label','雇用方式');for(const [v,l]of [['follow','跟隨打怪'],...R.missions.map(t=>['mission:'+t.id,'任務：'+t.name])]){const o=el('option','',l);o.value=v;mode.append(o);}
-   const cost=el('p','merc-cost'),go=button('雇用',()=>{const h=+hours.value,total=m.price*h;if(armed!==m.id){armed=m.id;go.textContent='確認支付 💎'+total;return;}armed=null;const [kind,mission]=mode.value.split(':');run('/api/merc/hire',{mercId:m.id,hours:h,mode:kind,missionId:mission||null},'已雇用 '+m.name+'。');});
-   const sync=()=>{const h=+hours.value;cost.textContent='合計 💎 '+(m.price*h)+'｜傭兵本人得點數 +'+R.points(h);armed=null;go.textContent='雇用';};hours.onchange=sync;mode.onchange=sync;sync();
-   go.disabled=busy||active;card.append(hours,mode,cost,go);grid.append(card);
+   const cost=el('p','merc-cost'),go=button('雇用',()=>{const h=+hours.value,total=m.price*h;if(armed!==m.id){armed=m.id;go.textContent='確認支付 💎'+total;return;}armed=null;run('/api/merc/hire',{mercId:m.id,hours:h,mode:'follow'},'已雇用 '+m.name+'。');});
+   const sync=()=>{const h=+hours.value;cost.textContent='合計 💎 '+(m.price*h)+'｜傭兵本人得點數 +'+R.points(h);armed=null;go.textContent='雇用';};hours.onchange=sync;sync();
+   go.disabled=busy||active;card.append(hours,cost,go);grid.append(card);
   }
   body.append(grid);
  }
@@ -210,44 +209,36 @@ const Mercenary=(()=>{
  }
  function missionView(body,cloudPreview=false){
   const listings=cloudPreview?cloudBoard?.board:board;
-  const k=contract(),active=!!(k&&(k.mode==='follow'?k.until>Date.now():!k.claimed)),tokens=()=> (window.OwnedInventory?.items||[]).filter(e=>e.key===R.missionTokenKey&&!e.slot).reduce((n,e)=>n+e.count,0);
-  const freeLeft=()=>R.freeMissions-R.freeMissionsUsed(me()?.mercMissionDaily);
-  const needsToken=()=>freeLeft()<=0;
-  const payment=(merc,hours)=>needsToken()?'傭兵任務令牌 ×1':merc?'💎 '+merc.price*hours:'依傭兵與派遣時數計算';
+  const k=contract(),active=!!(k&&(k.mode==='follow'?k.until>Date.now():!k.claimed));
+  const tokens=(window.OwnedInventory?.items||[]).filter(e=>e.key===R.missionTokenKey&&!e.slot).reduce((n,e)=>n+e.count,0);
+  const freeLeft=R.freeMissions-R.freeMissionsUsed(me()?.mercMissionDaily),useToken=freeLeft<=0;
+  const assigned=(listings||[]).slice().sort((a,b)=>a.price-b.price||String(a.id).localeCompare(String(b.id)))[0];
   body.append(el('h2','','可接傭兵任務'),el('p','dc-muted','每天前 '+R.freeMissions+' 次接取免令牌，臺灣時間 05:00 重置。額外接取每次只消耗 1 枚傭兵任務令牌。完成後可在「我的傭兵」領獎。'));
-  if(cloudPreview)body.append(el('p','dc-muted','目前可查看任務和預估獎勵。雲端接取與領獎尚未開放。'));
-  else if(!online())body.append(el('p','dc-muted','登入本機多人伺服器後即可選擇傭兵並接取任務。'));
-  if(active){body.append(el('p','merc-meta','目前已有傭兵合約，完成或解約後才能接取下一個任務。'));if(k.mode==='mission')contractView(body);}
+  if(cloudPreview)body.append(el('p','dc-muted','雲端接取與領獎尚未開放。'));
+  else if(!online())body.append(el('p','dc-muted','登入本機多人伺服器後即可接取任務。'));
+  if(active){
+   body.append(el('p','merc-meta','目前已有傭兵合約，完成或放棄後才能接取下一個任務。'));
+   if(k.mode==='mission')contractView(body);
+  }
   const grid=el('div','dc-products merc-grid merc-missions');
   for(const mission of R.missions){
-   const card=el('article','dc-product merc-card'),merc=el('select','merc-select'),hours=el('select','merc-select');merc.setAttribute('aria-label',mission.name+'的傭兵');hours.setAttribute('aria-label',mission.name+'的任務時數');
-   for(const [index,m] of (listings||[]).entries()){const opt=el('option','','匿名傭兵 '+(index+1)+'｜💎'+m.price+'/小時');opt.value=index;merc.append(opt);}
-   if(!merc.options.length){const opt=el('option','',cloudPreview||online()?(listings?'目前沒有可雇用傭兵':'載入傭兵中…'):'登入後選擇傭兵');opt.value='';merc.append(opt);}
-   for(const h of R.hours){const opt=el('option','',h+' 小時');opt.value=h;hours.append(opt);}
-   const reward=el('p','merc-meta'),cost=el('p','merc-cost'),reason=el('p','merc-meta');
-   const selected=()=>merc.value===''?null:listings?.[Number(merc.value)];
-   const enoughDiamonds=(m,h)=>(me()?.diamonds||0)>=m.price*h;
-   const canTake=useToken=>!cloudPreview&&online()&&!busy&&!active&&!!selected()&&needsToken()===useToken&&(useToken?tokens()>0:enoughDiamonds(selected(),Number(hours.value)));
-   function accept(useToken){
-    if(!canTake(useToken)){sync();return;}
-    const m=selected(),h=Number(hours.value),key='mission:'+mission.id+':'+m.id+':'+h+':'+useToken;
-    if(armed!==key){
-     sync();
-     armed=key;
-     (useToken?useTokenButton:take).textContent='確認支付 '+payment(m,h);
-     return;
-    }
+   const card=el('article','dc-product merc-card'),hours=mission.minutes/60;
+   const duration=mission.minutes<60?mission.minutes+' 分鐘':hours+' 小時';
+   const price=assigned?R.missionPrice(assigned.price,mission.minutes):null;
+   const reward=assigned&&!cloudPreview?R.missionReward(assigned.level,hours,mission.id):null;
+   const min=R.missionReward(R.registrationLevel,hours,mission.id),max=R.missionReward(100,hours,mission.id);
+   const rewards=reward?'經驗 +'+reward.experience.toLocaleString()+'、金幣 +'+reward.gold.toLocaleString():
+    '預估經驗 '+min.experience.toLocaleString()+'～'+max.experience.toLocaleString()+'、金幣 '+min.gold.toLocaleString()+'～'+max.gold.toLocaleString();
+   const take=button(useToken?'使用傭兵令牌':'接取任務',()=>{
+    const key='mission:'+mission.id+':'+useToken;
+    if(armed!==key){armed=key;take.textContent='確認 '+(useToken?'使用傭兵令牌':'接取任務');return;}
     armed=null;
-    run('/api/merc/hire',{mercId:m.id,hours:h,mode:'mission',missionId:mission.id,useToken},'已接取「'+mission.name+'」，由 '+m.name+' 執行。',true);
-   }
-   const take=button('接取任務',()=>accept(false));
-   const useTokenButton=button('使用傭兵令牌',()=>accept(true));
-   const actions=el('div','merc-mission-actions');actions.append(take,useTokenButton);
-   const sync=()=>{armed=null;take.textContent='接取任務';useTokenButton.textContent='使用傭兵令牌';const m=selected(),h=Number(hours.value);if(m&&!cloudPreview){const r=R.missionReward(m.level,h,mission.id);reward.textContent='獎勵：經驗 +'+r.experience.toLocaleString()+'、金幣 +'+r.gold.toLocaleString();}else reward.textContent='獎勵依傭兵等級與派遣時數計算';
-    if(cloudPreview){take.disabled=useTokenButton.disabled=true;return;}
-    cost.textContent='費用：'+payment(m,h);
-    reason.textContent=!online()?'需登入多人伺服器':active?'已有進行中的傭兵合約':!m?(board?'目前沒有可雇用傭兵':'正在載入傭兵'):needsToken()?(tokens()>0?'可額外接取｜持有令牌 '+tokens()+' 枚':'免費接取已用完，缺少傭兵任務令牌'):!enoughDiamonds(m,h)?'鑽石不足':'今日免費接取剩餘 '+freeLeft()+'／'+R.freeMissions+' 次';take.disabled=!canTake(false);useTokenButton.disabled=!canTake(true);merc.disabled=hours.disabled=!online()||busy||active;};
-   merc.onchange=hours.onchange=sync;sync();card.append(el('h3','',mission.name),el('p','merc-meta',mission.note),merc,hours,reward,cost,reason,actions);grid.append(card);
+    run('/api/merc/hire',{mode:'mission',missionId:mission.id,useToken,expectedCost:useToken?0:price},'已接取「'+mission.name+'」。',true);
+   });
+   take.disabled=cloudPreview||!online()||busy||active||!assigned||(useToken?tokens<1:(me()?.diamonds||0)<price);
+   card.append(el('h3','',mission.name),el('p','merc-meta',mission.note),el('p','merc-meta','任務時間 '+duration),el('p','merc-meta',rewards));
+   if(!cloudPreview)card.append(el('p','merc-cost',useToken?'費用：傭兵任務令牌 ×1':price===null?'費用依派遣傭兵計算':'費用：💎 '+price),take);
+   grid.append(card);
   }
   body.append(grid);
  }
