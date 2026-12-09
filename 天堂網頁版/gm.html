@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天堂 GM 管理</title>
+<style>
+ [hidden]{display:none!important}
+ body{font:16px system-ui;margin:2rem auto;padding:0 1rem;max-width:64rem;background:#15191e;color:#eef0f2}
+ section,form{display:grid;gap:.7rem;margin-bottom:1.2rem;padding:1rem;border:1px solid #56606d;border-radius:.5rem}
+ label{display:grid;gap:.3rem}input,select,button,textarea{font:inherit;padding:.55rem}
+ button{width:fit-content}h2{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<h1>天堂 GM 管理</h1>
+<form id="sign-in">
+ <label>GM 電郵<input type="email" name="email" required autocomplete="username"></label>
+ <label>密碼<input type="password" name="password" required autocomplete="current-password"></label>
+ <button>登入</button>
+</form>
+<p id="status" role="status"></p>
+<main hidden>
+ <button id="sign-out">登出</button>
+ <form id="player-search">
+  <h2>查詢玩家與裝備</h2>
+  <label>角色名稱<input name="name"></label><button>查詢</button>
+  <div id="results"></div>
+ </form>
+ <form data-kind="gift">
+  <h2>發放禮物</h2>
+  <label>對象<select name="scope"><option value="one">選取的玩家</option><option value="all">全體玩家</option></select></label>
+  <output id="target">尚未選取玩家</output>
+  <label>禮物<input name="item" list="gift-types" required placeholder="輸入遊戲道具編號"></label>
+  <datalist id="gift-types"><option value="diamonds">鑽石</option><option value="raffle_tickets">鑽石抽獎卷</option></datalist>
+  <label>數量<input type="number" name="quantity" value="1" min="1" max="1000000" required></label>
+  <label>發放原因<input name="reason" maxlength="250" required></label><button>發放</button>
+ </form>
+ <form data-kind="broadcast">
+  <h2>全體伺服器廣播</h2>
+  <label>訊息<textarea name="message" maxlength="250" required></textarea></label>
+  <label>原因<input name="reason" maxlength="250" required></label><button>送出</button>
+ </form>
+ <form data-kind="boss">
+  <h2>指定區域召喚 BOSS</h2>
+  <label>地圖 ID<input type="number" name="mapId" min="0" required></label>
+  <label>BOSS NPC ID<input type="number" name="npcId" min="1" required></label>
+  <label>原因<input name="reason" maxlength="250" required></label><button>加入召喚佇列</button>
+ </form>
+</main>
+<script src="data/cloud-account-config.js"></script>
+<script src="data/interface-catalog.js"></script>
+<script src="data/gm-admin.js" defer></script>
+</html>

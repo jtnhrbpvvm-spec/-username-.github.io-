@@ -501,6 +501,27 @@ const TmCloud=(()=>{
   });
  }
  const signedInCharacter=()=>!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ if(config.gmBroadcastsEnabled===true){
+  let receiving=false;
+  const displayed=new Set();
+  setInterval(async()=>{
+   if(receiving||!signedInCharacter())return;
+   const account=user.id,characterId=window.activeCharacterId;
+   receiving=true;
+   try{
+    const messages=await rpc('tm_get_gm_broadcasts',{p_character_id:characterId});
+    if(user?.id!==account||window.activeCharacterId!==characterId||!window.GameChat?.say)return;
+    for(const entry of messages){
+     if(displayed.has(entry.id))continue;
+     displayed.add(entry.id);
+     window.GameChat.say('【GM 廣播】'+entry.message,'system');
+    }
+    while(displayed.size>200)displayed.delete(displayed.values().next().value);
+   }catch{
+    // A failed poll can be retried at the next interval.
+   }finally{receiving=false;}
+  },15000);
+ }
  const economyEnabled=()=>config.economyEnabled===true&&signedInCharacter();
  const mercenaryEnabled=()=>config.mercenaryEnabled===true&&signedInCharacter();
  let prizeOwner=null,prizeCounts=new Map();
