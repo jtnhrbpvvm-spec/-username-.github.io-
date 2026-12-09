@@ -125,37 +125,11 @@ async function build() {
     const lineageSrc = path.join(ROOT, '天堂網頁版');
     const lineageOut = path.join(OUT, '天堂網頁版');
     const lineageHtml = read('天堂網頁版/index.html');
-    const lineageAssets = path.join(lineageSrc, 'assets');
-    const lineageAssetOut = path.join(lineageOut, 'assets');
-    const runtimeAssets = [
-        'app', 'character-actions', 'characters', 'combat-sound', 'entry', 'interface',
-        'island-monsters', 'island-monsters-v2', 'maps', 'monster-actions', 'music',
-        'native-monsters', 'skill-effects', 'talking-island', 'transform-anim',
-        'transform-portraits', 'transform-walk'
-    ];
-    copyStatic(lineageSrc, lineageOut, ['index.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js'], []);
-    copyStatic(lineageAssets, lineageAssetOut, [], runtimeAssets);
-
-    // 分區地圖經 HTTP 讀取 JSON；.json.js 只供 file: 本機直接開啟。
-    const hasRegionRenderer = lineageHtml.includes('src="data/region-background.js') &&
-        lineageHtml.includes('src="data/region-background-index.js');
-    if (hasRegionRenderer) {
-        copyDir(path.join(lineageAssets, 'region-background'), path.join(lineageAssetOut, 'region-background'),
-            name => name.endsWith('.json.js'));
-        // 分區渲染讀自己的底圖，舊圖塊目錄只需保留小地圖。
-        const nativeAssets = path.join(lineageAssets, 'native-world');
-        for (const map of fs.readdirSync(nativeAssets, { withFileTypes: true })) {
-            const minimap = path.join(map.name, 'minimap.png');
-            if (map.isDirectory() && fs.existsSync(path.join(nativeAssets, minimap))) {
-                const target = path.join(lineageAssetOut, 'native-world', map.name);
-                fs.mkdirSync(target, { recursive: true });
-                fs.copyFileSync(path.join(nativeAssets, minimap), path.join(target, 'minimap.png'));
-            }
-        }
-    } else {
-        copyDir(path.join(lineageAssets, 'native-world'), path.join(lineageAssetOut, 'native-world'),
-            name => /\.(?:json|png)\.js$/.test(name));
-    }
+    copyStatic(lineageSrc, lineageOut, ['manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js'], []);
+    fs.writeFileSync(path.join(lineageOut, 'index.html'), read('天堂網頁版/asset-storage-entry.html'));
+    fs.writeFileSync(path.join(lineageOut, 'game.html'), lineageHtml);
+    const localIcons = path.join('assets', 'interface', 'reference-skin');
+    copyStatic(path.join(lineageSrc, localIcons), path.join(lineageOut, localIcons), ['craft.svg', 'quest.svg'], []);
 
     // HTML 載入的程式、樣式，另加程式動態使用的背景 Worker 與資料表。
     const lineageData = path.join(lineageSrc, 'data');

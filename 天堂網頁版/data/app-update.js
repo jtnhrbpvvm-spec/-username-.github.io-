@@ -17,7 +17,7 @@
  function show(){if(bar)return;bar=document.createElement('div');bar.className='app-update-bar';bar.setAttribute('role','status');
   const b=document.createElement('button');b.type='button';b.textContent='更新';bar.append('有新版本可以更新',b);
   bar.onclick=()=>{const u=new URL(location.href);u.searchParams.set('u',Date.now().toString(36));location.replace(u.toString());};document.body.append(bar);}
- async function check(){if(bar||document.hidden||!navigator.onLine)return;try{const r=await fetch('index.html?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const have=new Set(mine.split('|')),latest=pick(await r.text()).split('|').filter(Boolean);if(latest.length>20&&latest.some(x=>!have.has(x)))show();}catch{}} // 只看「新網頁有、目前沒載入的版本號」，執行中動態加的腳本不影響
+ async function check(){if(bar||document.hidden||!navigator.onLine)return;try{const page=location.pathname.endsWith('/game.html')?'game.html':'index.html';const r=await fetch(page+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;const have=new Set(mine.split('|')),latest=pick(await r.text()).split('|').filter(Boolean);if(latest.length>20&&latest.some(x=>!have.has(x)))show();}catch{}} // 只看「新網頁有、目前沒載入的版本號」，執行中動態加的腳本不影響
  setTimeout(check,4000);setInterval(check,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
  window.AppUpdate={check,get version(){return code;}};
 })();

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天堂網頁版</title>
+<style>body{margin:3rem 1rem;background:#101a19;color:#eef2df;font:16px system-ui;text-align:center}</style>
+<p id="status" role="status">正在連線至遊戲素材…</p>
+<button id="retry" hidden>再試一次</button>
+<script>
+ const statusLine=document.getElementById('status');
+ const retry=document.getElementById('retry');
+ retry.onclick=()=>location.reload();
+ async function enter(){
+  if(!('serviceWorker' in navigator))throw Error('此瀏覽器無法載入線上遊戲素材。');
+  const workerUrl=new URL('asset-storage-sw.js?v=1',location.href);
+  const controlsPage=()=>navigator.serviceWorker.controller?.scriptURL===workerUrl.href;
+  await navigator.serviceWorker.register(workerUrl);
+  if(!controlsPage())await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>finish(Error('遊戲素材連線逾時。')),12000);
+   function finish(error){
+    clearTimeout(timeout);
+    navigator.serviceWorker.removeEventListener('controllerchange',ready);
+    if(error)reject(error);else resolve();
+   }
+   function ready(){if(controlsPage())finish();}
+   navigator.serviceWorker.addEventListener('controllerchange',ready);
+   ready();
+  });
+  location.replace('game.html'+location.search+location.hash);
+ }
+ enter().catch(error=>{statusLine.textContent=error.message;retry.hidden=false;});
+</script>
+</html>

@@ -2,3 +2,7 @@
 /data/server/runtime.sqlite-*
 /data/server/server.log
 /data/server/server-error.log
+/assets/**
+!/assets/**/
+!/assets/interface/reference-skin/craft.svg
+!/assets/interface/reference-skin/quest.svg

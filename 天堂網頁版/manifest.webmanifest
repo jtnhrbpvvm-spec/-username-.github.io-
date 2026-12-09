@@ -11,7 +11,7 @@
   "theme_color": "#101a19",
   "lang": "zh-Hant",
   "icons": [
-    { "src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "https://bzozxhkalyuijsrqkmto.supabase.co/storage/v1/object/public/tianmo-assets/assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "https://bzozxhkalyuijsrqkmto.supabase.co/storage/v1/object/public/tianmo-assets/assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

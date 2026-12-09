@@ -2,7 +2,7 @@
 
 const {execFileSync} = require('node:child_process');
 const {readFile,stat} = require('node:fs/promises');
-const {writeFileSync,appendFileSync} = require('node:fs');
+const {writeFileSync,appendFileSync,readdirSync} = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname,'..');
@@ -22,11 +22,13 @@ function storageObjectKey(file){
 async function main(){
  const mode=process.argv[2]||'inventory';
  if(!['inventory','upload','verify'].includes(mode))throw Error('Use inventory, upload or verify.');
- const all=execFileSync('git',['ls-files','-z','--','assets/'],{cwd:root,maxBuffer:32*1024*1024})
+ const tracked=execFileSync('git',['ls-files','-z','--','assets/'],{cwd:root,maxBuffer:32*1024*1024})
   .toString('utf8').split('\0').filter(Boolean);
+ const all=tracked.length>2?tracked:readdirSync(path.join(root,'assets'),{recursive:true,withFileTypes:true})
+  .filter(entry=>entry.isFile()).map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).split(path.sep).join('/'));
  const eligible=all.filter(file=>Object.hasOwn(types,path.extname(file).toLowerCase()));
  const selected=process.argv.slice(3);
- if(selected.some(file=>!eligible.includes(file)))throw Error('Use tracked asset paths relative to the game folder.');
+ if(selected.some(file=>!eligible.includes(file)))throw Error('Use asset paths relative to the game folder.');
  const files=selected.length?[...new Set(selected)]:eligible;
  const excluded=all.length-eligible.length;
  if(mode==='inventory'){
