@@ -2,13 +2,14 @@
 
 const {execFileSync} = require('node:child_process');
 const {readFile,stat} = require('node:fs/promises');
+const {writeFileSync,appendFileSync} = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname,'..');
 const types = {
  '.bin':'application/octet-stream','.gif':'image/gif','.jpg':'image/jpeg','.jpeg':'image/jpeg',
  '.js':'text/javascript','.json':'application/json','.m4a':'audio/mp4','.mp3':'audio/mpeg',
- '.mp4':'video/mp4','.png':'image/png','.wav':'audio/wav','.webp':'image/webp'
+ '.mp4':'video/mp4','.png':'image/png','.svg':'image/svg+xml','.wav':'audio/wav','.webp':'image/webp'
 };
 
 function storageObjectKey(file){
@@ -47,12 +48,23 @@ async function main(){
  if(origin.protocol!=='https:'||!bucket||!/^[-a-z0-9]+$/.test(bucket)||mode==='upload'&&!key)
   throw Error('Set the HTTPS project URL, destination bucket and server key in the local environment.');
  let cursor=0,checked=0,failures=0,skipped=0,stop=false;
+ const report=mode==='verify'?process.env.TIANMO_STORAGE_VERIFY_REPORT:null;
+ const workers=mode==='verify'?Math.min(64,Math.max(1,parseInt(process.env.TIANMO_STORAGE_VERIFY_WORKERS,10)||8)):8;
+ if(report)writeFileSync(report,'');
  console.log(mode+': '+files.length+' files in '+bucket);
  async function isAccessible(url,size){
-  const response=await fetch(url,{
-   method:'HEAD',headers:{'Accept-Encoding':'identity'},signal:AbortSignal.timeout(15000),redirect:'error'
-  });
-  return response.ok&&Number(response.headers.get('content-length')??-1)===size;
+  for(let attempt=0;;attempt++){
+   try{
+    const response=await fetch(url,{
+     method:'HEAD',headers:{'Accept-Encoding':'identity'},signal:AbortSignal.timeout(15000),redirect:'error'
+    });
+    if(response.status===429||response.status>=500)throw Error('HTTP '+response.status);
+    return response.ok&&Number(response.headers.get('content-length')??-1)===size;
+   }catch(error){
+    if(attempt>=2)throw error;
+    await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)+Math.random()*300));
+   }
+  }
  }
  async function processFiles(){
   while(cursor<files.length&&!stop){
@@ -85,11 +97,12 @@ async function main(){
    }catch(error){
     failures++;
     if(failures<=30)console.error(file+': '+error.message);
+    if(report)appendFileSync(report,JSON.stringify({file,error:error.message})+'\n');
    }
    if((checked+failures)%250===0)console.log(checked+' / '+files.length+' accessible, '+skipped+' already present, '+failures+' failed');
   }
  }
- await Promise.all(Array.from({length:8},processFiles));
+ await Promise.all(Array.from({length:workers},processFiles));
  console.log(checked+' / '+files.length+' publicly accessible, '+skipped+' already present, '+failures+' failed, '+excluded+' excluded.');
  if(stop)console.error('Upload stopped after an authorization error.');
  if(failures||stop)process.exitCode=1;

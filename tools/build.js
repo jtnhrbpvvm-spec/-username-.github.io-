@@ -133,7 +133,7 @@ async function build() {
         'native-monsters', 'skill-effects', 'talking-island', 'transform-anim',
         'transform-portraits', 'transform-walk'
     ];
-    copyStatic(lineageSrc, lineageOut, ['index.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css'], []);
+    copyStatic(lineageSrc, lineageOut, ['index.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js'], []);
     copyStatic(lineageAssets, lineageAssetOut, [], runtimeAssets);
 
     // 分區地圖經 HTTP 讀取 JSON；.json.js 只供 file: 本機直接開啟。
