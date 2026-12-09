@@ -23,7 +23,7 @@ const Mercenary=(()=>{
   const head=el('div','dc-heading');head.append(el('strong','','傭兵團'));
   if(!cloudEconomy())head.append(el('span','dc-wallet','💎 鑽石 '+(c?.diamonds||0).toLocaleString()),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+(c?.mercPoints||0).toLocaleString()));
   else if(cloudOwner===window.activeCharacterId&&Number.isSafeInteger(cloudBoard?.diamonds))
-   head.append(el('span','dc-wallet','💎 正式鑽石 '+cloudBoard.diamonds.toLocaleString()));
+   head.append(el('span','dc-wallet','💎 鑽石 '+cloudBoard.diamonds.toLocaleString()));
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
   const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>selectTab(i));b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
@@ -100,6 +100,7 @@ const Mercenary=(()=>{
    return;
   }
   if(!cloudBoard.board.length){body.append(el('p','dc-empty','目前沒有可招募的傭兵。'));return;}
+  const grid=el('div','dc-products merc-grid merc-board-grid');
   for(const merc of cloudBoard.board){
    const card=el('article','dc-product merc-card'),hours=el('select','merc-select');
    hours.setAttribute('aria-label','招募時數');
@@ -113,8 +114,9 @@ const Mercenary=(()=>{
    hours.onchange=()=>{hire.dataset.confirm='';hire.textContent='招募';};
    hire.disabled=busy||!!contract();
    card.append(el('h3','','匿名傭兵'),el('p','merc-meta','每小時 💎 '+merc.price),hours,hire);
-   body.append(card);
+   grid.append(card);
   }
+  body.append(grid);
  }
  async function loadCloudPoints(){
   const token=generation,id=window.activeCharacterId;
@@ -161,7 +163,7 @@ const Mercenary=(()=>{
   const k=contract(),active=k&&(k.mode==='follow'?k.until>Date.now():!k.claimed);
   if(active)body.append(el('div','dc-empty','你已經雇用了 '+k.name+'，合約結束或解約後才能再雇用。'));
   if(!board.length){body.append(el('div','dc-empty','目前沒有其他玩家登記傭兵。'));return;}
-  const grid=el('div','dc-products merc-grid');
+  const grid=el('div','dc-products merc-grid merc-board-grid');
   for(const m of board){
    const card=el('article','dc-product merc-card');card.append(el('h3','','匿名傭兵'),el('p','merc-meta','被雇用 '+m.hires+' 次'),el('span','dc-price','💎 '+m.price+' / 小時'));
    const hours=el('select','merc-select');hours.setAttribute('aria-label','雇用時數');for(const h of R.hours){const o=el('option','',h+' 小時');o.value=h;hours.append(o);}
@@ -286,7 +288,17 @@ const Mercenary=(()=>{
   if(bot.fp.hidden||bot.fp.vanish)return;
   if(!NpcSocial.party.includes(bot))NpcSocial.adopt(bot);
  }
- const style=document.createElement('style');style.textContent='.dc-merc-points{color:#f0c674;margin-left:14px}.merc-body{overflow:auto}.merc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.merc-card{min-height:0;gap:8px}.merc-mission-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}.merc-mission-actions button{max-width:100%;white-space:normal}.merc-card h3{margin:0;color:#f3dfa6}.merc-meta{margin:0;color:#cbb88a;font-size:14px}.merc-select,.merc-input{width:100%;min-height:36px;background:#122431;color:#eee1b8;border:1px solid #8a8c6c;box-sizing:border-box}.merc-cost{margin:0;color:#99dffc;font-size:13px}.merc-register{display:flex;flex-direction:column;gap:10px;max-width:520px}.merc-price-row{display:flex;align-items:center;gap:8px;white-space:nowrap}.merc-bar{height:12px;background:#0b1116;border:1px solid #68522e;border-radius:6px;overflow:hidden}.merc-bar span{display:block;height:100%;background:linear-gradient(90deg,#b8862f,#f0c674)}.merc-item-icon{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}@media (max-width:700px){.merc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-merc-points{margin-left:8px}}';document.head.append(style);
+ const style=document.createElement('style');style.textContent='.dc-merc-points{color:#f0c674;margin-left:14px}.merc-body{overflow:auto}.merc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.merc-card{min-height:0;gap:8px}.merc-mission-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}.merc-mission-actions button{max-width:100%;white-space:normal}.merc-card h3{margin:0;color:#f3dfa6}.merc-meta{margin:0;color:#cbb88a;font-size:14px}.merc-select,.merc-input{width:100%;min-height:36px;background:#122431;color:#eee1b8;border:1px solid #8a8c6c;box-sizing:border-box}.merc-cost{margin:0;color:#99dffc;font-size:13px}.merc-register{display:flex;flex-direction:column;gap:10px;max-width:520px}.merc-price-row{display:flex;align-items:center;gap:8px;white-space:nowrap}.merc-bar{height:12px;background:#0b1116;border:1px solid #68522e;border-radius:6px;overflow:hidden}.merc-bar span{display:block;height:100%;background:linear-gradient(90deg,#b8862f,#f0c674)}.merc-item-icon{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}@media (max-width:700px){.merc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-merc-points{margin-left:8px}}';
+ style.textContent+=`
+  .mercenary-window .merc-body{container-type:inline-size}
+  .mercenary-window .merc-board-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .merc-board-grid .merc-card{min-width:0}
+  .merc-board-grid .dc-button{max-width:100%;white-space:normal}
+  @container (max-width:640px){
+   .mercenary-window .merc-board-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+ `;
+ document.head.append(style);
  setInterval(tick,1500);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
  return {open,close,tick,get contract(){return contract();}};

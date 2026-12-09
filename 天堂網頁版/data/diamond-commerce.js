@@ -7,9 +7,10 @@ const DiamondCommerce=(()=>{
  const gachaTabs=['魔法娃娃扭蛋機','武魂扭蛋機','造型一番賞','寵物'];
  let win=null,mode='mall',tab=0,notice='',market=null,busy=false,generation=0,cloudEconomy=null;
  const level=()=>Number(window.activeCharacterLevel)||1;
- const cloudGacha=()=>mode==='gacha'&&window.TmCloud?.economyEnabled;
+ const usesCloudWallet=()=>!!window.TmCloud?.economyEnabled;
+ const cloudGacha=()=>mode==='gacha'&&usesCloudWallet();
  const cloudWallet=()=>cloudEconomy?.characterId===window.activeCharacterId?cloudEconomy.data:null;
- const balance=()=>cloudGacha()?cloudWallet()?.wallet.diamonds||0:window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.diamonds||0;
+ const balance=()=>usesCloudWallet()?cloudWallet()?.wallet.diamonds??null:window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.diamonds||0;
  const raffleKey='etcitem:990105';
  const raffleItems=()=>OwnedInventory.items.filter(e=>e.key===raffleKey&&!e.slot&&e.count>0);
  const raffleCount=()=>cloudGacha()?cloudWallet()?.wallet.tickets||0:raffleItems().reduce((sum,item)=>sum+item.count,0);
@@ -17,7 +18,7 @@ const DiamondCommerce=(()=>{
  function close(){generation++;win?.remove();win=null;}
  function icon(file,cls=''){const img=el('img',cls);img.src='assets/interface/reference-skin/'+file+'.png';img.alt='';return img;}
  function render(){
-  if(!win)return;win.replaceChildren();const head=el('div','dc-heading');head.append(el('strong','',names[mode]),el('span','dc-wallet','💎 鑽石 '+balance().toLocaleString()),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+mercPoints().toLocaleString()));
+  if(!win)return;win.replaceChildren();const head=el('div','dc-heading');head.append(el('strong','',names[mode]),el('span','dc-wallet','💎 鑽石 '+(balance()?.toLocaleString()??'—')),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+mercPoints().toLocaleString()));
   if(mode==='gacha')head.append(el('span','dc-wallet dc-raffle-count','鑽石抽獎卷 '+raffleCount().toLocaleString()+' 張'));
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉'+names[mode]);head.append(x);win.append(head);
   const nav=el('nav','dc-main-tabs');nav.setAttribute('aria-label','鑽石功能');for(const [key,label]of Object.entries(names).filter(([key])=>mode!=='exchange'||key==='exchange')){const b=button(label,()=>open(key));b.classList.toggle('selected',key===mode);nav.append(b);}win.append(nav);
@@ -29,6 +30,7 @@ const DiamondCommerce=(()=>{
   const status=el('p','dc-notice',notice);status.setAttribute('role','status');win.append(status);
  }
  function shop(body){
+  if(usesCloudWallet()){body.append(el('p','dc-empty','雲端商城購買尚未開放。'));return;}
   if(tab){body.append(el('div','dc-empty',shopTabs[tab]+'商品準備中｜使用貨幣：鑽石'));return;}
   const grid=el('div','dc-products');
   for(const product of DIAMOND_SHOP_PRODUCTS){
@@ -43,7 +45,7 @@ const DiamondCommerce=(()=>{
   body.append(grid);
  }
  async function buyProduct(product,name){
-  if(busy||window.gameFlowState!=='playing'||!confirm('花費 '+product.cost+' 鑽石購買 '+name+' × '+product.count+'？'))return;
+  if(usesCloudWallet()||busy||window.gameFlowState!=='playing'||!confirm('花費 '+product.cost+' 鑽石購買 '+name+' × '+product.count+'？'))return;
   busy=true;notice='';render();
   try{
    if(window.LocalServerClient?.online)await LocalServerClient.act('/api/shop/diamond',{itemId:product.itemId});
@@ -129,7 +131,7 @@ const DiamondCommerce=(()=>{
   if(cfg.frame){box.classList.add('dc-style-summon');pane.classList.add('dc-framed-result');const video=box.querySelector('video');const layout=()=>{const b=box.getBoundingClientRect(),v=video.getBoundingClientRect(),scale=Math.min(v.width/1280,v.height/720),ox=v.left-b.left+(v.width-1280*scale)/2,oy=v.top-b.top+(v.height-720*scale)/2;const [x,y,w,h]=cfg.frame;Object.assign(pane.style,{left:(ox+x*scale)+'px',top:(oy+y*scale)+'px',width:w*scale+'px',height:h*scale+'px'});};const observer=new ResizeObserver(layout);observer.observe(video);const originalClose=close;close=()=>{observer.disconnect();originalClose();};layout();}
  }
  async function loadCloudGacha(){
-  if(!cloudGacha()||!win)return;
+  if(!usesCloudWallet()||!win)return;
   const characterId=window.activeCharacterId,token=generation;
   try{
    const data=await TmCloud.getGachaEconomy();
@@ -191,6 +193,7 @@ const DiamondCommerce=(()=>{
   gachaView(body,'style');
  }
  function exchange(body){
+  if(usesCloudWallet()){body.append(el('p','dc-empty','雲端鑽石交易所尚未開放。'));return;}
   if(level()<30){body.append(el('div','dc-empty','🔒 鑽石交易所於 30 等開放｜目前 '+level()+' 等'));return;}
   body.append(el('p','dc-muted','使用鑽石交易 · 商品上架 24 小時'));
   if(!window.LocalServerClient?.online){body.append(el('div','dc-empty','請登入本機多人伺服器使用鑽石交易所。'));return;}
@@ -204,7 +207,7 @@ const DiamondCommerce=(()=>{
  }
  async function load(){const token=generation;try{const result=await LocalServerClient.market();if(win&&token===generation){market=result;render();}}catch(e){if(win&&token===generation){notice=e.message;market={auctions:[]};render();}}}
  async function act(route,data){if(busy||level()<30)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
- function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;render();if(cloudGacha())loadCloudGacha();if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
+ function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;render();if(usesCloudWallet())loadCloudGacha();else if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
  return {open,close,get balance(){return balance();}};
 })();window.DiamondCommerce=DiamondCommerce;
