@@ -25,7 +25,7 @@ const Mercenary=(()=>{
   else if(cloudOwner===window.activeCharacterId&&Number.isSafeInteger(cloudBoard?.diamonds))
    head.append(el('span','dc-wallet','💎 正式鑽石 '+cloudBoard.diamonds.toLocaleString()));
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
-  const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>{tab=i;notice='';armed=null;render();if(i===3&&cloudEconomy())loadCloudPoints();else if(i<2||i===4)load();});b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
+  const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>selectTab(i));b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
   if(tab===3&&cloudEconomy())cloudShopView(body);
   else if(cloudEconomy())cloudMercView(body);
@@ -33,6 +33,13 @@ const Mercenary=(()=>{
   else if(!online())body.append(el('div','dc-empty','傭兵團需要登入本機多人伺服器：其他玩家上傳的傭兵、鑽石與傭兵點數都由伺服器保管。'));
   else [boardView,registerView,contractView,shopView][tab](body);
   const status=el('p','dc-notice',notice);status.setAttribute('role','status');win.append(status);
+ }
+ function selectTab(next){
+  tab=next;notice='';armed=null;render();
+  if(cloudEconomy()){
+   if(tab===3)loadCloudPoints();
+   else if(tab<3)loadCloudBoard();
+  }else if(tab<2||tab===4)load();
  }
  function applyCloudContract(result){
   return result?.snapshot?{...result.snapshot,id:result.contractId,until:Date.parse(result.endsAt),mode:'follow'}:null;
@@ -70,7 +77,12 @@ const Mercenary=(()=>{
   }
  }
  function cloudMercView(body){
-  if(tab===4){body.append(el('p','dc-empty','雲端傭兵目前提供限時跟隨招募。'));return;}
+  if(tab===4){
+   const info=el('div','dc-empty');
+   info.append(el('p','','雲端傭兵任務尚未開放。'),button('前往公告板招募跟隨傭兵',()=>selectTab(0)));
+   body.append(info);
+   return;
+  }
   if(!cloudBoard||cloudOwner!==window.activeCharacterId){body.append(el('p','dc-empty','讀取傭兵資料…'));return;}
   if(tab===2){
    const hired=contract();
