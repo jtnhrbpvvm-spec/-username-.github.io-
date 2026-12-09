@@ -547,13 +547,13 @@ const TmCloud=(()=>{
  const registerMerc=(price,snapshot)=>cloudMercRpc('tm_register_paid_merc',{p_hourly_price:price,p_snapshot:snapshot});
  async function hireMerc(merc,hours){
   const key=mercHireKey();
-  const quote=JSON.stringify([merc.owner,merc.id,hours,merc.price]);
+  const quote=JSON.stringify([merc.listingId,hours,merc.price]);
   const pending=JSON.parse(localStorage.getItem(key)||'null');
   if(pending&&pending.quote!==quote)throw Error('請先重試上一筆相同傭兵和時數的招募。');
   const id=pending?.id||crypto.randomUUID();
   localStorage.setItem(key,JSON.stringify({quote,id}));
   try{
-   const result=await cloudMercRpc('tm_hire_paid_merc',{p_merc_user_id:merc.owner,p_merc_character_id:merc.id,
+   const result=await cloudMercRpc('tm_hire_merc_listing',{p_listing_id:merc.listingId,
     p_hours:hours,p_hourly_price:merc.price,p_request_id:id});
    if(JSON.parse(localStorage.getItem(key)||'null')?.id===id)localStorage.removeItem(key);
    return result;

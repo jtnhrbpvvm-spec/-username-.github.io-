@@ -25,6 +25,8 @@ create table if not exists public.tm_paid_merc_contracts (
 alter table public.tm_merc_listings enable row level security;
 alter table public.tm_paid_merc_contracts enable row level security;
 alter table public.tm_merc_listings add column if not exists snapshot jsonb;
+alter table public.tm_merc_listings add column if not exists listing_id uuid not null default gen_random_uuid();
+create unique index if not exists tm_merc_listing_id_unique on public.tm_merc_listings(listing_id);
 alter table public.tm_paid_merc_contracts add column if not exists snapshot jsonb;
 revoke all on public.tm_merc_listings,public.tm_paid_merc_contracts from public,anon,authenticated;
 
@@ -35,10 +37,13 @@ declare actor uuid := public.tm_economy_actor(p_character_id);
 declare profile jsonb;
 begin
  if p_hourly_price is null or p_hourly_price not between 1 and 500 then raise exception 'TM_FORMAT'; end if;
+ -- Level 30 begins at 810016 experience in data/kill-reward-data.js.
+ if not exists(select 1 from public.tm_character_progress where user_id=actor and character_id=p_character_id
+  and experience>=810016) then raise exception 'TM_MERC_LEVEL'; end if;
  if jsonb_typeof(p_snapshot) is distinct from 'object' or pg_column_size(p_snapshot)>8192
   or jsonb_typeof(p_snapshot->'equipment') is distinct from 'array' then raise exception 'TM_FORMAT'; end if;
  if jsonb_array_length(p_snapshot->'equipment')>16
-  or coalesce((p_snapshot->>'level')::int,0) not between 1 and 100
+  or coalesce((p_snapshot->>'level')::int,0) not between 30 and 100
   or coalesce((p_snapshot->>'maxHp')::int,0) not between 1 and 100000
   or coalesce((p_snapshot->>'maxMp')::int,-1) not between 0 and 100000
   or exists(select 1 from unnest(array['ac','meleeBonus','meleeHitBonus','rangedBonus','rangedHitBonus']) k
@@ -92,7 +97,7 @@ begin
   started:=clock_timestamp();
   select hourly_price,snapshot into price,frozen from public.tm_merc_listings
   where user_id=p_merc_user_id and character_id=p_merc_character_id for share;
-  if not found or frozen is null then raise exception 'TM_MERC_UNAVAILABLE'; end if;
+  if not found or coalesce((frozen->>'level')::int,0)<30 then raise exception 'TM_MERC_UNAVAILABLE'; end if;
   if price<>p_hourly_price then raise exception 'TM_QUOTE_CHANGED'; end if;
   if exists(select 1 from public.tm_paid_merc_contracts c where c.ends_at>started and (
    (c.hirer_user_id=actor and c.hirer_character_id=p_character_id)
@@ -127,8 +132,20 @@ end; $$;
 drop function if exists public.tm_register_paid_merc(text,integer);
 revoke all on function public.tm_register_paid_merc(text,integer,jsonb),
  public.tm_hire_paid_merc(text,uuid,text,integer,integer,uuid) from public,anon,authenticated;
-grant execute on function public.tm_register_paid_merc(text,integer,jsonb),
- public.tm_hire_paid_merc(text,uuid,text,integer,integer,uuid) to authenticated;
+grant execute on function public.tm_register_paid_merc(text,integer,jsonb) to authenticated;
+
+create or replace function public.tm_hire_merc_listing(
+ p_character_id text,p_listing_id uuid,p_hours integer,p_hourly_price integer,p_request_id uuid
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare listing public.tm_merc_listings%rowtype;
+begin
+ perform public.tm_economy_actor(p_character_id);
+ select * into listing from public.tm_merc_listings where listing_id=p_listing_id;
+ if not found then raise exception 'TM_MERC_UNAVAILABLE'; end if;
+ return public.tm_hire_paid_merc(p_character_id,listing.user_id,listing.character_id,p_hours,p_hourly_price,p_request_id);
+end; $$;
+revoke all on function public.tm_hire_merc_listing(text,uuid,integer,integer,uuid) from public,anon,authenticated;
+grant execute on function public.tm_hire_merc_listing(text,uuid,integer,integer,uuid) to authenticated;
 
 create or replace function public.tm_get_paid_merc_board(p_character_id text)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -136,9 +153,9 @@ declare actor uuid := public.tm_economy_actor(p_character_id);
 begin
  return jsonb_build_object(
   'diamonds',coalesce((select diamonds from public.tm_wallets where user_id=actor and character_id=p_character_id),0),
-  'board',(select coalesce(jsonb_agg(jsonb_build_object('owner',l.user_id,'id',l.character_id,'price',l.hourly_price,
-   'name',l.snapshot->'name','role',l.snapshot->'role','level',l.snapshot->'level')),'[]'::jsonb)
-   from public.tm_merc_listings l where l.user_id<>actor and l.snapshot is not null and not exists(
+  'board',(select coalesce(jsonb_agg(jsonb_build_object('listingId',l.listing_id,'price',l.hourly_price)
+   order by l.listing_id),'[]'::jsonb)
+   from public.tm_merc_listings l where l.user_id<>actor and coalesce((l.snapshot->>'level')::int,0)>=30 and not exists(
     select 1 from public.tm_paid_merc_contracts c where c.merc_user_id=l.user_id
      and c.merc_character_id=l.character_id and c.ends_at>now())),
   'mine',(select hourly_price from public.tm_merc_listings where user_id=actor and character_id=p_character_id),
@@ -148,5 +165,6 @@ begin
 end; $$;
 revoke all on function public.tm_get_paid_merc_board(text) from public,anon,authenticated;
 grant execute on function public.tm_get_paid_merc_board(text) to authenticated;
+notify pgrst, 'reload schema';
 
 commit;

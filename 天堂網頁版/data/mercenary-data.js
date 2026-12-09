@@ -5,6 +5,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MERCENARY_RULES=api;})(typeof window!=='undefined'?window:globalThis,()=>{
  const rules={
   feeRate:.2,
+  registrationLevel:30,
   freeMissions:10,
   missionTokenKey:'etcitem:990102',
   // 臺灣時間每天 05:00 重置，與伺服器的時區設定無關。

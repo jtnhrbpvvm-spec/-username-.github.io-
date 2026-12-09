@@ -430,6 +430,7 @@ function createGameServer(options={}){
        return {board:db.prepare('SELECT * FROM mercenaries WHERE user_id<>? AND busy_until<=? ORDER BY updated DESC LIMIT 100').all(user.id,now).map(mercView),mine:mine?mercView(mine):null};
       }
       if(route==='/api/merc/register'){
+       if((c.level||1)<MERC.registrationLevel)fail(403,'30 等以上才可登記傭兵。');
        const price=int(input.price,MERC.priceMin,MERC.priceMax);
        const equipment=(c.inventory||[]).filter(e=>e.slot).map(
         ({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank})=>({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank}));
