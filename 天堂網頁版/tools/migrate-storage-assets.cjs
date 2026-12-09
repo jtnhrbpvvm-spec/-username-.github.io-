@@ -23,8 +23,11 @@ async function main(){
  if(!['inventory','upload','verify'].includes(mode))throw Error('Use inventory, upload or verify.');
  const all=execFileSync('git',['ls-files','-z','--','assets/'],{cwd:root,maxBuffer:32*1024*1024})
   .toString('utf8').split('\0').filter(Boolean);
- const files=all.filter(file=>Object.hasOwn(types,path.extname(file).toLowerCase()));
- const excluded=all.length-files.length;
+ const eligible=all.filter(file=>Object.hasOwn(types,path.extname(file).toLowerCase()));
+ const selected=process.argv.slice(3);
+ if(selected.some(file=>!eligible.includes(file)))throw Error('Use tracked asset paths relative to the game folder.');
+ const files=selected.length?[...new Set(selected)]:eligible;
+ const excluded=all.length-eligible.length;
  if(mode==='inventory'){
   const groups={};
   for(const file of files){
@@ -46,7 +49,9 @@ async function main(){
  let cursor=0,checked=0,failures=0,skipped=0,stop=false;
  console.log(mode+': '+files.length+' files in '+bucket);
  async function isAccessible(url,size){
-  const response=await fetch(url,{method:'HEAD',signal:AbortSignal.timeout(15000),redirect:'error'});
+  const response=await fetch(url,{
+   method:'HEAD',headers:{'Accept-Encoding':'identity'},signal:AbortSignal.timeout(15000),redirect:'error'
+  });
   return response.ok&&Number(response.headers.get('content-length')??-1)===size;
  }
  async function processFiles(){
