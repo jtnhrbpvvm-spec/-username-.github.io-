@@ -1,0 +1,4 @@
+/data/server/runtime.sqlite
+/data/server/runtime.sqlite-*
+/data/server/server.log
+/data/server/server-error.log
