@@ -122,6 +122,16 @@ search.onsubmit=async event=>{
 for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=async event=>{
  event.preventDefault();
  const action=form.dataset.kind,payload=Object.fromEntries(new FormData(form));
+ if(action==='gift'){
+  const raw=payload.item.trim();
+  if(/^\d+$/.test(raw)){
+   const matches=['etcitem','weapon','armor'].map(kind=>kind+':'+raw).filter(key=>catalog.has(key));
+   if(matches.length===1)payload.item=matches[0];
+  }else payload.item=raw;
+  if(!catalog.has(payload.item)&&!['diamonds','raffle_tickets'].includes(payload.item)){
+   statusLine.textContent='請選擇遊戲道具，或輸入完整道具編號，例如 etcitem:40011。';return;
+  }
+ }
  if (action==='gift'&&payload.scope==='one') {
   if (!selected) {statusLine.textContent='請先查詢並選取角色。';return;}
   payload.userId=selected.userId;
@@ -137,7 +147,7 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
  try {
   const result=await rpc('tm_gm_action',{p_request_id:id,p_kind:action,p_payload:payload});
   retries.delete(form);
-  statusLine.textContent=action==='gift'?'已處理 '+result.recipients+' 位玩家，待進倉 '+result.pendingWarehouse+' 位。':
+  statusLine.textContent=action==='gift'?'已發放 '+(result.recipients-result.pendingWarehouse)+' 位玩家，待進倉 '+result.pendingWarehouse+' 位。':
    action==='boss'?'召喚指令已加入佇列。':'廣播已寫入後端。';
  } catch(error) {showError(error);}
  finally {button.disabled=false;}

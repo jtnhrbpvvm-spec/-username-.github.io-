@@ -303,7 +303,7 @@ const TmCloud=(()=>{
    rpc('tm_character_access',{p_character_id:id}).then(allowed=>{
     if(!allowed)throw Error('TM_CHARACTER_DISABLED');
     return flush();
-   }).then(()=>flushAssets(true)).then(()=>config.economyEnabled===true?loadGachaEconomy(id):null).then(()=>{
+   }).then(()=>assetsEnabled?rpc('tm_collect_gm_warehouse',{p_character_id:id}):null).then(()=>flushAssets(true)).then(()=>config.economyEnabled===true?loadGachaEconomy(id):null).then(()=>{
     if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id){
      if(config.economyEnabled===true){
       window.TransformCards?.invalidateSavedState(id);
