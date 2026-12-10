@@ -228,6 +228,20 @@ const TmCloud=(()=>{
    ...(checkpointEnabled?{p_checkpoint:sentCheckpoint}:{})
   });
   if(!user||accountKey()!==key)return;
+  if(remote.error==='TM_CHARACTER_DISABLED'||remote.error==='TM_FORMAT'){
+   if(window.gameFlowState==='playing'&&window.activeCharacterId===id){
+    window.DiamondCommerce?.close();
+    window.Mercenary?.close();
+    entrySelectedSlot=entryCharacters.findIndex(row=>row?.id===id);
+    setEntryScreen('selection');
+    updateEntrySelection();
+   }
+   if(entryCharacters[entrySelectedSlot]?.id===id){
+    selectionMessage(remote.error==='TM_CHARACTER_DISABLED'?'此角色已停用，請聯絡 GM。':'本次角色存檔未通過驗證，請聯絡 GM。');
+    if(enterSyncing)throw Error(remote.error);
+   }
+   return;
+  }
   if(!Number.isSafeInteger(remote.experience)||!Number.isSafeInteger(remote.revision)||
    remote.experience<0||remote.experience>PlayerProgression.maxExperience||remote.revision<0)
    throw Error('雲端經驗資料有誤。');
@@ -268,7 +282,7 @@ const TmCloud=(()=>{
    for(const id of [...progressQueue]){
     progressQueue.delete(id);
     try{await syncCharacterProgress(id);}
-    catch(error){progressQueue.add(id);throw error;}
+    catch(error){if(!['TM_CHARACTER_DISABLED','TM_FORMAT'].includes(error.message))progressQueue.add(id);throw error;}
    }
   })();
   try{await progressFlight;}finally{
@@ -286,7 +300,10 @@ const TmCloud=(()=>{
    if(progressEnabled)progressQueue.add(id);
    enterSyncing=true;
    selectionMessage('正在同步角色資料…');
-   flush().then(()=>flushAssets(true)).then(()=>config.economyEnabled===true?loadGachaEconomy(id):null).then(()=>{
+   rpc('tm_character_access',{p_character_id:id}).then(allowed=>{
+    if(!allowed)throw Error('TM_CHARACTER_DISABLED');
+    return flush();
+   }).then(()=>flushAssets(true)).then(()=>config.economyEnabled===true?loadGachaEconomy(id):null).then(()=>{
     if(window.gameFlowState==='selection'&&entrySelectedSlot===slot&&entryCharacters[slot]?.id===id){
      if(config.economyEnabled===true){
       window.TransformCards?.invalidateSavedState(id);
@@ -294,7 +311,9 @@ const TmCloud=(()=>{
      }
      enter();
     }
-   }).catch(()=>{selectionMessage('無法同步角色資料，請確認網路後重試。');})
+   }).catch(error=>{
+    selectionMessage(error.message==='TM_CHARACTER_DISABLED'?'此角色已停用，請聯絡 GM。':error.message==='TM_FORMAT'?'本次角色存檔未通過驗證，請聯絡 GM。':'無法同步角色資料，請確認網路後重試。');
+   })
     .finally(()=>{enterSyncing=false;});
    return false;
   }

@@ -51,6 +51,43 @@ login.onsubmit=async event=>{
   statusLine.textContent='GM 已登入。';
  } catch(error) {logout();showError(error);}
 };
+function characterSafety(player,row){
+ const section=document.createElement('section');
+ const status=document.createElement('p');
+ const logs=document.createElement('ul');
+ const reason=document.createElement('input');
+ const action=document.createElement('button');
+ const labels={rejected:'拒絕',corrected:'修正',disabled:'停用',unlocked:'解鎖'};
+ reason.placeholder='停用或解鎖原因';reason.setAttribute('aria-label','停用或解鎖原因');reason.maxLength=250;
+ action.type='button';action.disabled=true;
+ let state,loaded=false;
+ async function update(command){
+  status.textContent='讀取角色狀態…';action.disabled=true;
+  try{
+   state=await rpc('tm_gm_character_safety',{p_user:player.userId,p_character:player.characterId,
+    p_action:command,p_reason:command==='read'?null:reason.value.trim()});
+   loaded=true;status.textContent=state.disabled?'角色已停用':'角色可使用';
+   action.textContent=state.disabled?'解鎖角色':'停用角色';
+   logs.replaceChildren();
+   for(const log of state.logs){
+    const line=document.createElement('li');
+    line.textContent=new Date(log.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'｜'+labels[log.kind]+'｜'+log.reason;
+    logs.append(line);
+   }
+   if(!state.logs.length){const line=document.createElement('li');line.textContent='目前沒有異常或處置紀錄。';logs.append(line);}
+   if(command!=='read')reason.value='';
+  }catch(error){status.textContent=error.message;}
+  finally{action.disabled=!state;}
+ }
+ action.onclick=()=>{
+  const command=state.disabled?'unlock':'disable';
+  if(!reason.value.trim()){status.textContent='請填寫處置原因。';reason.focus();return;}
+  if(window.confirm('確定要'+(command==='disable'?'停用':'解鎖')+'角色「'+player.name+'」？'))update(command);
+ };
+ row.addEventListener('toggle',()=>{if(row.open&&!loaded)update('read');});
+ section.append(status,reason,action,logs);
+ return section;
+ }
 const search=document.querySelector('#player-search');
 search.onsubmit=async event=>{
  event.preventDefault();
@@ -76,7 +113,7 @@ search.onsubmit=async event=>{
    pick.type='button';
    pick.textContent='選為贈禮對象';
    pick.onclick=()=>{selected=player;document.querySelector('#target').textContent=player.name;};
-   row.append(title,vitals,equipment,pick);
+   row.append(title,vitals,equipment,pick,characterSafety(player,row));
    results.append(row);
   }
   statusLine.textContent='找到 '+players.length+' 名角色。';
