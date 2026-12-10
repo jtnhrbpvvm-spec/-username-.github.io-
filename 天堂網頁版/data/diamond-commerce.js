@@ -13,13 +13,16 @@ const DiamondCommerce=(()=>{
  const balance=()=>usesCloudWallet()?cloudWallet()?.wallet.diamonds??null:window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.diamonds||0;
  const raffleKey='etcitem:990105';
  const raffleItems=()=>OwnedInventory.items.filter(e=>e.key===raffleKey&&!e.slot&&e.count>0);
- const raffleCount=()=>cloudGacha()?cloudWallet()?.wallet.tickets||0:raffleItems().reduce((sum,item)=>sum+item.count,0);
+ const raffleCount=()=>usesCloudWallet()?cloudWallet()?.wallet.tickets||0:raffleItems().reduce((sum,item)=>sum+item.count,0);
  const mercPoints=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.mercPoints||0; // 傭兵點數（傭兵團，2026-11-16）
  function close(){generation++;win?.remove();win=null;}
  function icon(file,cls=''){const img=el('img',cls);img.src='assets/interface/reference-skin/'+file+'.png';img.alt='';return img;}
  function render(){
   if(!win)return;win.replaceChildren();const head=el('div','dc-heading');head.append(el('strong','',names[mode]),el('span','dc-wallet','💎 鑽石 '+(balance()?.toLocaleString()??'—')),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+mercPoints().toLocaleString()));
-  if(mode==='gacha')head.append(el('span','dc-wallet dc-raffle-count','鑽石抽獎卷 '+raffleCount().toLocaleString()+' 張'));
+  if(mode==='gacha'||mode==='exchange'){
+   const tickets=usesCloudWallet()&&!cloudWallet()?'—':raffleCount().toLocaleString();
+   head.append(el('span','dc-wallet dc-raffle-count','鑽石抽獎卷 '+tickets+' 張'));
+  }
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉'+names[mode]);head.append(x);win.append(head);
   const nav=el('nav','dc-main-tabs');nav.setAttribute('aria-label','鑽石功能');for(const [key,label]of Object.entries(names).filter(([key])=>mode!=='exchange'||key==='exchange')){const b=button(label,()=>open(key));b.classList.toggle('selected',key===mode);nav.append(b);}win.append(nav);
   const body=el('div','dc-body');win.append(body);

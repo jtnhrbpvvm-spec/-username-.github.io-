@@ -2,10 +2,6 @@
 
 const assetRoot=new URL('assets/',self.registration.scope);
 const storageRoot='https://bzozxhkalyuijsrqkmto.supabase.co/storage/v1/object/public/tianmo-assets/';
-const localIcons=new Set([
- 'assets/interface/reference-skin/craft.svg',
- 'assets/interface/reference-skin/quest.svg'
-]);
 
 function objectKey(pathname){
  return pathname.split('/').map(part=>{
@@ -24,15 +20,6 @@ self.addEventListener('fetch',event=>{
  if((request.method!=='GET'&&request.method!=='HEAD')||url.origin!==assetRoot.origin
   ||!url.pathname.startsWith(assetRoot.pathname))return;
  const sourcePath='assets/'+url.pathname.slice(assetRoot.pathname.length);
- if(localIcons.has(sourcePath)){
-  event.respondWith(fetch(request).then(response=>{
-   if(!response.ok)return response;
-   const headers=new Headers(response.headers);
-   headers.set('Content-Type','image/svg+xml');
-   return new Response(response.body,{status:response.status,headers});
-  }));
-  return;
- }
  event.respondWith(fetchAsset(request,sourcePath,url.search));
 });
 

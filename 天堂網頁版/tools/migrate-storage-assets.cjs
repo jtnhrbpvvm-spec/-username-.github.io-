@@ -75,7 +75,8 @@ async function main(){
     const object=storageObjectKey(file);
     const publicUrl=new URL('/storage/v1/object/public/'+bucket+'/'+object,origin);
     const expected=(await stat(path.join(root,file))).size;
-    if(await isAccessible(publicUrl,expected)){
+    // Explicitly selected uploads can replace updated content of the same size.
+    if(!(mode==='upload'&&selected.length)&&await isAccessible(publicUrl,expected)){
      skipped++;
     }else if(mode==='upload'){
      const target=new URL('/storage/v1/object/'+bucket+'/'+object,origin);

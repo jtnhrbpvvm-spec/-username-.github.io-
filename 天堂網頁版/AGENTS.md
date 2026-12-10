@@ -7,3 +7,7 @@
 ## GitHub 本機資料夾
 
 更新後的檔案直接存放到 GitHub 專案的本機主 checkout，保留專案內的相對路徑。若從 Codex 工作樹開工，完成後同步到主 checkout，並保留該處既有的變更。
+
+## 天堂遊戲圖片
+
+新增或更新的遊戲圖片存放在 `dragon-slayer` 專案的 Supabase Storage `tianmo-assets` bucket。以素材搬移工具的路徑轉換保持遊戲網址一致，並驗證新版圖片可讀後再發布引用它的程式。GitHub Pages 只發布遊戲執行檔與必要設定。素材原檔保留在本機，Storage 寫入金鑰只從本機環境取得。

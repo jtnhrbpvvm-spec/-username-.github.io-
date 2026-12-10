@@ -12,7 +12,7 @@
  retry.onclick=()=>location.reload();
  async function enter(){
   if(!('serviceWorker' in navigator))throw Error('此瀏覽器無法載入線上遊戲素材。');
-  const workerUrl=new URL('asset-storage-sw.js?v=1',location.href);
+  const workerUrl=new URL('asset-storage-sw.js?v=2',location.href);
   const controlsPage=()=>navigator.serviceWorker.controller?.scriptURL===workerUrl.href;
   await navigator.serviceWorker.register(workerUrl);
   if(!controlsPage())await new Promise((resolve,reject)=>{

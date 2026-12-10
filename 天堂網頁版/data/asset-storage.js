@@ -1,7 +1,7 @@
 'use strict';
 
 if('serviceWorker' in navigator&&window.isSecureContext){
- const script=new URL('../asset-storage-sw.js?v=1',document.currentScript.src);
+ const script=new URL('../asset-storage-sw.js?v=2',document.currentScript.src);
  const controlled=!!navigator.serviceWorker.controller;
  const startedAt=performance.now();
  navigator.serviceWorker.register(script).then(()=>{

@@ -4,5 +4,3 @@
 /data/server/server-error.log
 /assets/**
 !/assets/**/
-!/assets/interface/reference-skin/craft.svg
-!/assets/interface/reference-skin/quest.svg

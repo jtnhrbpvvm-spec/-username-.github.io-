@@ -128,8 +128,6 @@ async function build() {
     copyStatic(lineageSrc, lineageOut, ['manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js'], []);
     fs.writeFileSync(path.join(lineageOut, 'index.html'), read('天堂網頁版/asset-storage-entry.html'));
     fs.writeFileSync(path.join(lineageOut, 'game.html'), lineageHtml);
-    const localIcons = path.join('assets', 'interface', 'reference-skin');
-    copyStatic(path.join(lineageSrc, localIcons), path.join(lineageOut, localIcons), ['craft.svg', 'quest.svg'], []);
 
     // HTML 載入的程式、樣式，另加程式動態使用的背景 Worker 與資料表。
     const lineageData = path.join(lineageSrc, 'data');

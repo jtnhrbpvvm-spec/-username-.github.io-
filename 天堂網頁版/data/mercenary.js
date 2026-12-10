@@ -24,9 +24,12 @@ const Mercenary=(()=>{
  function render(){
   if(!win)return;const c=me();win.replaceChildren();
   const head=el('div','dc-heading');head.append(el('strong','','傭兵團'));
-  if(!cloudEconomy())head.append(el('span','dc-wallet','💎 鑽石 '+(c?.diamonds||0).toLocaleString()),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+(c?.mercPoints||0).toLocaleString()));
-  else if(cloudOwner===window.activeCharacterId&&Number.isSafeInteger(cloudBoard?.diamonds))
-   head.append(el('span','dc-wallet','💎 鑽石 '+cloudBoard.diamonds.toLocaleString()));
+  const gold=(window.OwnedInventory?.items||[]).reduce(
+   (total,item)=>item.key==='etcitem:40308'&&!item.slot?total+item.count:total,0);
+  const diamonds=window.DiamondCommerce?.balance;
+  head.append(el('span','dc-wallet dc-merc-points','金幣 '+gold.toLocaleString()),
+   el('span','dc-wallet','💎 鑽石 '+(diamonds?.toLocaleString()??'—')));
+  if(!cloudEconomy())head.append(el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+(c?.mercPoints||0).toLocaleString()));
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
   const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>selectTab(i));b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
