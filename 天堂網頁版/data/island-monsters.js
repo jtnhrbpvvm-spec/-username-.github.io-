@@ -200,9 +200,10 @@ const IslandMonsters = (() => {
       if(!ready){mob.fp.waitingForWalk=true;return false;}
       mob.fp.waitingForWalk=false;
     }
-    const duration = (mob.spawn.npc.walk || frames.reduce((sum,frame)=>sum+frame[5],0))*(window.ClassBuffs?.slowed?.(mob)?1.33:1);
+    const speed=mob.spawn.bot?(window.FakePlayers?.partySpeedFactor?.(mob,now)??1):1;
+    const duration = (mob.spawn.npc.walk || frames.reduce((sum,frame)=>sum+frame[5],0))*(window.ClassBuffs?.slowed?.(mob)?1.33:1)*speed;
     mob.heading = heading;
-    mob.step = {x,y,start:now,end:now+duration};
+    mob.step = {x,y,start:now,end:now+duration,speed};
     return true;
   }
   function stepToward(mob, tx, ty, now) {
@@ -275,7 +276,8 @@ const IslandMonsters = (() => {
     // 人物 PNG 內含位移，必須沿用真人的影格與位移抵消，否則每格會滑回原點。
     if(mob.spawn.bot&&mob.step){
       const look=mob.fp.look,data=window.CHARACTER_ACTION_ASSETS.avatars[look.avatar],heading=directions[mob.heading],clip=look.weapon+'_walk',count=data.directions[heading][clip];
-      const frame=look.walkProfile?walkFrameIndex(now-mob.step.start,mob.step.end-mob.step.start,count,look.walkProfile):data.timelines[clip].frames[index].frame;
+      const speed=mob.step.speed||1;
+      const frame=look.walkProfile?walkFrameIndex((now-mob.step.start)/speed,(mob.step.end-mob.step.start)/speed,count,look.walkProfile):data.timelines[clip].frames[index].frame;
       const selected=frames.find(f=>f[0].endsWith('_'+frame+'.png'))||frames[index];
       const correction=characterWalkCorrection({clip,frame},data,heading);
       return [selected,[-correction.x,-correction.y]];

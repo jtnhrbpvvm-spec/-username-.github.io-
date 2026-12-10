@@ -207,6 +207,45 @@ const FakePlayers=(()=>{
   return Math.max(1,ri(1,max)+baseDamage);
  }
  const partyPotions=[[40012,75],[40011,45],[40010,22]];
+ const partySpeedPotions=[
+  ['haste',['40013','40018','140013','140018','42023','82196']],
+  ['brave',['40733','82186']]
+ ];
+ function usePartySpeedPotions(mob,now){
+  const f=mob.fp;
+  if(!f.partyOwner||f.partyOwner!==window.activeCharacterId||now<(f.speedPotionAt||0)
+   ||window.ClassBuffs?.canUsePotions?.(mob)===false)return;
+  if(f.partySpeedOwner!==f.partyOwner){
+   f.partySpeedOwner=f.partyOwner;
+   f.partySpeedBuffs={};
+  }
+  const needs=partySpeedPotions.filter(([buff])=>!(f.partySpeedBuffs?.[buff]>now));
+  if(!needs.length)return;
+  f.speedPotionAt=now+2000;
+  const inventory=OwnedInventory.snapshot,used=[];
+  for(const [buff,ids] of needs){
+   for(const id of ids){
+    const key='etcitem:'+id;
+    const [handler,seconds,gfx]=ITEM_USE_RULES.definitions[key]?.handler?.split(/\s+/)||[];
+    if(handler!==(buff==='haste'?'brave.StatusHaste':'brave.StatusBrave')||!(Number(seconds)>0)
+     ||!DBGameRules.takeItem(inventory,key,1))continue;
+    used.push({buff,until:now+Number(seconds)*1000,gfx:Number(gfx)});
+    break;
+   }
+  }
+  if(!used.length||!OwnedInventory.applyChange(inventory,{skipAutoSell:true}))return;
+  const timers=f.partySpeedBuffs??={};
+  for(const {buff,until,gfx} of used){
+   timers[buff]=until;
+   if(gfx)IslandMonsters.playEffect(gfx,mob.x,mob.y,now,{follow:mob});
+  }
+ }
+ function partySpeedFactor(mob,now){
+  const f=mob?.fp;
+  if(!f?.partyOwner||f.partyOwner!==window.activeCharacterId||f.partySpeedOwner!==f.partyOwner)return 1;
+  const timers=f.partySpeedBuffs;
+  return (timers?.haste>now ? .755 : 1)*(timers?.brave>now ? .755 : 1);
+ }
  function partyPotion(mob,now){
   const f=mob.fp,max=mob.spawn.npc.hp;
   if(f.partyOwner!==window.activeCharacterId||!f.partyOwner||mob.hp<=0||mob.hp>=max*.82||now<(f.healAt||0)||window.ClassBuffs?.canUsePotions?.(mob)===false)return false;
@@ -510,5 +549,5 @@ const FakePlayers=(()=>{
   const reply=whisperReply(b,text);if(reply)setTimeout(()=>window.GameChat?.say('[密語] '+to+'：'+reply,'whisper'),rnd(1500,4000));});
  function setEnabled(on){enabled=!!on;maintain();}
  function setRed(on){redOn=!!on;maintain();}
- return {hireBot,canFight,canPartyAttack,partyHit,combatProfile,attackDamage,partyPotion,canAttack,update,label,hurt,monsterHurt,drawShots,openStall,get stalls(){stallInit();return stalls;},sampleStall:()=>genStall().items.map(i=>itemById.get(i.id)?.name),setRed,get redOn(){return redOn;},get count(){return bots().length;},get enabled(){return enabled;},setEnabled,looks};
+ return {hireBot,canFight,canPartyAttack,partyHit,combatProfile,attackDamage,partyPotion,usePartySpeedPotions,partySpeedFactor,canAttack,update,label,hurt,monsterHurt,drawShots,openStall,get stalls(){stallInit();return stalls;},sampleStall:()=>genStall().items.map(i=>itemById.get(i.id)?.name),setRed,get redOn(){return redOn;},get count(){return bots().length;},get enabled(){return enabled;},setEnabled,looks};
 })();window.FakePlayers=FakePlayers;

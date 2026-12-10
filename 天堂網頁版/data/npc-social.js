@@ -175,6 +175,7 @@ const NpcSocial=(()=>{
    IslandMonsters.nearest?.(8,t=>available(t)&&t.alert&&(!t.botEnemy||party.has(t.botEnemy)));
   f.partyTarget=target;
   if(target){
+   window.FakePlayers?.usePartySpeedPotions?.(b,time);
    const reach=b.spawn.npc.ranged||1;
    if(distance(b,target)>reach||!IslandCombat.clearShot(b.x,b.y,target.x,target.y)){
     if(approach(b,target,time,stepToward))return true;
@@ -183,7 +184,8 @@ const NpcSocial=(()=>{
     return true;
    }
    if(time<(b.fp.ready||0))return true;
-   const duration=b.fp.look.attackMs,teamOwner=owner,teamMap=map();b.fp.ready=time+duration+200;
+   const speed=window.FakePlayers?.partySpeedFactor?.(b,time)??1;
+   const duration=b.fp.look.attackMs*speed,teamOwner=owner,teamMap=map();b.fp.ready=time+duration+200*speed;
    const dx=Math.sign(target.x-b.x),dy=Math.sign(target.y-b.y),heading=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([x,y])=>x===dx&&y===dy);if(heading>=0)b.heading=heading;
    b.action={clip:'attack',start:time,end:time+duration};
    setTimeout(()=>{
