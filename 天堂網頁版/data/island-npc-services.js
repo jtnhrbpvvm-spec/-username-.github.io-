@@ -42,7 +42,13 @@ const IslandNpcServices = (() => {
       primary.setAttribute('aria-pressed',String(!secondary));
       other.setAttribute('aria-pressed',String(secondary));
       list.replaceChildren();
-      const rows=secondary?[...shopRows,...Array.from(DOLL_RESALE_PRICES,([id,price])=>[id,0,-1,1,price,0]).filter(([id])=>!shopRows.some(row=>row[0]===id&&row[4]>=0&&!row[5]))]:shopRows;
+      const bookPrices=window.ShopEconomy?.skillBookResale;
+      const resale=secondary?new Map([...DOLL_RESALE_PRICES,...(bookPrices||[])]):null;
+      const rows=secondary?[
+        ...shopRows.filter(row=>!bookPrices?.has(row[0])||row[4]>0||row[5]),
+        ...Array.from(resale,([id,price])=>[id,0,-1,1,price,0])
+          .filter(([id])=>bookPrices?.has(id)||!shopRows.some(row=>row[0]===id&&row[4]>=0&&!row[5]))
+      ]:shopRows;
       for (const [itemId,,buy,pack,sell,enchant] of rows) {
         const item = (secondary?dollCatalog.get(itemId):null)||catalog.get(itemId);
         const price = secondary?sell:buy, count = secondary?1:Math.max(1,pack);
