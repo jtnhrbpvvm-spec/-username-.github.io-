@@ -37,6 +37,14 @@ window.OwnedInventory=(()=>{
   const attribute=window.ItemEffects?.elementInfo(e);
   return attribute?{...item,attribute}:item;
  },config=e=>({...rules.definitions[e.key],bless:e.bless??rules.definitions[e.key]?.bless});
+ function capEquipmentEnchants(rows){
+  if(!Array.isArray(rows))return rows;
+  return rows.map(row=>{
+   if(!row||typeof row.enchant!=='number')return row;
+   const limit=window.ItemEffects?.equipmentEnchantLimit?.(definition(row))??Infinity;
+   return row.enchant>limit?{...row,enchant:limit}:row;
+  });
+ }
  function displayName(entry,{showZero=false}={}){
   const item=entry.item??presented(entry),refine=entry.enchant||0;
   const enchant=refine||showZero?(refine>=0?'+':'')+refine:'';
@@ -65,8 +73,8 @@ window.OwnedInventory=(()=>{
  function refresh(){sync();if(window.FloatingWindows){FloatingWindows.refreshInventory();return;}if(document.querySelector('#panel.classic-panel:not([hidden])')&&typeof classicTab!=='undefined'&&['bag','equipment','status'].includes(classicTab))panel(classicTab)}
  function transact(next,effect={}){
   if(effect.warehouse&&window.TmCloud?.giftWarehouseSyncing){toast('正在接收 GM 禮物，請稍後再操作倉庫。');return false;}
-  if(window.gameFlowState!=='playing'||!owner||owner!==window.activeCharacterId)return false;const autoResult=effect.skipAutoSell?null:window.AutoSell?.processRows(next);if(autoResult?.error){toast(autoResult.error);return false;}if(autoResult)next=autoResult.rows;const error=validate(next,job,level(),Math.max(inventoryCapacity,entries.length));if(error){toast(error);return false}
-  const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldElixirs=window.activeElixirStats,oldAttributes=window.playerAttributes,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;entries=clone(next);collection=effect.collection??collection;warehouse=effect.warehouse??warehouse;skillState=effect.skills??skillState;window.activePotionBuffs=effect.potionBuffs??window.activePotionBuffs;hp=effect.hp??hp;mp=effect.mp??mp;
+  if(window.gameFlowState!=='playing'||!owner||owner!==window.activeCharacterId)return false;next=capEquipmentEnchants(next);const autoResult=effect.skipAutoSell?null:window.AutoSell?.processRows(next);if(autoResult?.error){toast(autoResult.error);return false;}if(autoResult)next=autoResult.rows;const error=validate(next,job,level(),Math.max(inventoryCapacity,entries.length));if(error){toast(error);return false}
+  const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldElixirs=window.activeElixirStats,oldAttributes=window.playerAttributes,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;entries=clone(next);collection=effect.collection??collection;warehouse=effect.warehouse?capEquipmentEnchants(effect.warehouse):warehouse;skillState=effect.skills??skillState;window.activePotionBuffs=effect.potionBuffs??window.activePotionBuffs;hp=effect.hp??hp;mp=effect.mp??mp;
   if(effect.elixirStats){
     window.activeElixirStats=effect.elixirStats;
     window.playerAttributes=PlayerGrowth.attributesWithPoints(window.initialPlayerAttributes,[...window.activeStatAllocations,...effect.elixirStats]);
@@ -116,7 +124,7 @@ window.OwnedInventory=(()=>{
   if(--next[index].count===0)next.splice(index,1);
   return transact(next,{arrowUid});
  }
- function activate(rows=[],storage=[],skills={ids:[],element:''},collected=[]){const error=validate(rows,job,level());if(error)throw Error(error);owner=window.activeCharacterId||'';entries=clone(rows);collection=[...new Set((Array.isArray(collected)?collected:[]).filter(key=>['weapon','armor'].includes(catalog.get(key)?.kind)))];warehouse=clone(storage);skillState=DBGameRules.automaticSkills(job,level(),clone(skills));cooldowns.clear();CharacterActions.reset(visualMode(entries));sync()}
+ function activate(rows=[],storage=[],skills={ids:[],element:''},collected=[]){const error=validate(rows,job,level());if(error)throw Error(error);owner=window.activeCharacterId||'';entries=clone(capEquipmentEnchants(rows));collection=[...new Set((Array.isArray(collected)?collected:[]).filter(key=>['weapon','armor'].includes(catalog.get(key)?.kind)))];warehouse=clone(capEquipmentEnchants(storage));skillState=DBGameRules.automaticSkills(job,level(),clone(skills));cooldowns.clear();CharacterActions.reset(visualMode(entries));sync()}
  function learnSkill(uid,skill){
   const next=clone(entries);
   if(!deduct(next,uid,1))return false;
@@ -432,5 +440,5 @@ window.OwnedInventory=(()=>{
  function sortInventory(){return transact(sortedItems(entries,true));}
  function usePotion(){const e=entries.find(i=>i.key==='etcitem:40010')||entries.find(i=>window.NativePotions?.isHealing(i.key)||rules.handlers[config(i).handler]?.kind==='hpGaussian');if(!e){toast('背包中沒有回復藥水。');return false}return use(e.uid)}
  document.querySelector('#heal').onclick=usePotion;potions=0;
- return {displayName,splitLegacyEquipment,collect,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,installCloudWarehouse(rows){warehouse=clone(rows);},reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,warehouseCapacity,trade,buyBatch,receive,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};
+ return {displayName,splitLegacyEquipment,collect,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,installCloudWarehouse(rows){warehouse=clone(capEquipmentEnchants(rows));},reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,warehouseCapacity,trade,buyBatch,receive,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};
 })();

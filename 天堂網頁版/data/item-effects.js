@@ -31,6 +31,9 @@ const ItemEffects=(()=>{
   return target.attributeRank>=ranks.length?'武器已達 5 階，卷軸未消耗。':'';
  }
  const accessoryTypes=new Set(['necklace','amulet','earring','ring','ring2','belt']);
+ const maxEquipmentEnchant=15;
+ const equipmentKind=item=>item?.kind==='armor'&&accessoryTypes.has(item.type)?'accessory':item?.kind;
+ const equipmentEnchantLimit=item=>['weapon','armor'].includes(equipmentKind(item))?maxEquipmentEnchant:Infinity;
  // server_item_power_update: each color has nine consecutive item IDs, for stages 0–8.
  const meisterEarringBases=[70220,70229,70238];
  const meisterEarringRates=[30,30,30,30,30,30,20,10];
@@ -50,8 +53,7 @@ const ItemEffects=(()=>{
    return item.kind==='armor'&&item.type==='earring'&&stage>=0&&stage<meisterEarringRates.length;
   }
   if((item.sourceRules?.safenchant??0)<0)return false;
-  const targetKind=item.kind==='armor'&&accessoryTypes.has(item.type)?'accessory':item.kind;
-  return targetKind===kind;
+  return equipmentKind(item)===kind;
  }
  const enchantLabel=entry=>OwnedInventory.displayName(entry,{showZero:true});
  function enchantOutcome(current,safe,kind,bless){
@@ -78,6 +80,8 @@ const ItemEffects=(()=>{
   if(!kind||scroll.slot)return '卷軸已變更，請重新選擇。';
   if(kind==='attribute')return attributeError(scroll,target);
   if(!canEnchant(target,kind))return '這件裝備無法使用此卷軸。';
+  if((target.enchant||0)>=equipmentEnchantLimit(target.item)&&(scroll.bless??defs()[scroll.key].bless)!==2)
+   return '裝備已達強化上限 +'+maxEquipmentEnchant+'。';
   return '';
  }
  function upgradeLevel(entry,kind){
@@ -102,7 +106,7 @@ const ItemEffects=(()=>{
    const bless=scroll.bless??defs()[scroll.key].bless,current=target.enchant||0,safe=target.item.sourceRules?.safenchant??0;
    const outcome=scroll.key==='etcitem:49147'?{change:1}:enchantOutcome(current,safe,kind,bless);
    destroyed=!!outcome.destroyed;
-   if(!destroyed)row.enchant=current+outcome.change;
+   if(!destroyed)row.enchant=Math.min(equipmentEnchantLimit(target.item),current+outcome.change);
    message=destroyed?'強化失敗，'+enchantLabel(target)+' 已消失。':outcome.change?'強化結果：'+enchantLabel({...target,enchant:row.enchant})+'。':'強化值維持原樣。';
   }
   if(--used.count===0)next.splice(next.indexOf(used),1);
@@ -126,7 +130,8 @@ const ItemEffects=(()=>{
   const items=new Map(OwnedInventory.items.map(entry=>[entry.uid,entry])),scroll=items.get(scrollUid),kind=scroll&&upgradeKind(scroll.key);
   if(!kind||scroll.slot)return say('卷軸已變更，請重新選擇。');
   const cursed=(scroll.bless??defs()[scroll.key].bless)===2;
-  if(kind==='attribute'&&(goal<1||goal>ranks.length)||kind==='meisterEarring'&&(goal<1||goal>meisterEarringRates.length)||cursed&&goal< -7)
+  if(kind==='attribute'&&(goal<1||goal>ranks.length)||kind==='meisterEarring'&&(goal<1||goal>meisterEarringRates.length)||
+   (kind==='weapon'||kind==='armor')&&goal>maxEquipmentEnchant||cursed&&goal< -7)
    return say('請輸入此卷軸可達到的停止階級。');
   const targets=[...new Set(targetUids)].map(uid=>{
    const entry=items.get(uid);
@@ -154,7 +159,7 @@ const ItemEffects=(()=>{
   return true;
  }
  function openEnchant(scroll,kind){
-  const items=OwnedInventory.items.filter(e=>kind==='attribute'?e.item.kind==='weapon'&&e.count===1&&e.weaponBlessing!=='damaged':canEnchant(e,kind));
+  const items=OwnedInventory.items.filter(e=>kind==='attribute'?e.item.kind==='weapon'&&e.count===1&&e.weaponBlessing!=='damaged':!upgradeError(scroll,e));
   if(!items.length){toast(kind==='meisterEarring'?'背包裡沒有未達 8 階的麥斯特耳環。':kind==='accessory'?'背包裡沒有可強化的飾品。':'背包裡沒有可用這張卷軸強化的裝備。');return false;}
   const overlay=document.querySelector('#panel'),content=document.querySelector('#panelContent');
   cancelPointerGesture({preserveNavigation:true});
@@ -250,5 +255,5 @@ const ItemEffects=(()=>{
   if(p.kind==='removeCurse')return removeCurse(e,rule);
   return p.kind==='exp'?useExp(e,p):useScroll(e,p);}
  const expRate=()=>Number(window.activePotionBuffs?.exp)>Date.now()?Number(window.activePotionBuffs.expRate)||1:1;
- return {use,parse,upgradeKind,upgradeError,upgradeLevel,applyEnchant,batchEnchant,expRate,elementInfo,elementalHit,isExp:e=>parse(e)?.kind==='exp'};
+ return {use,parse,upgradeKind,upgradeError,upgradeLevel,applyEnchant,batchEnchant,maxEquipmentEnchant,equipmentEnchantLimit,expRate,elementInfo,elementalHit,isExp:e=>parse(e)?.kind==='exp'};
 })();window.ItemEffects=ItemEffects;

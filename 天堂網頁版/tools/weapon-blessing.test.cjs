@@ -172,6 +172,32 @@ test('油傘使用一般、祝福與批次強化可超過 +6，失敗可銷毀',
  assert.equal(c.ItemEffects.applyEnchant('s','p','weapon'),true);
  assert.equal(rows.length,0);
 });
+test('武器與防具祝福跳級最多到 +15，達上限後不再消耗強化卷',()=>{
+ const {c,bag}=fixture();
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../data/item-effects.js'),'utf8'),c);
+ const e=c.ItemEffects;
+ for(const [kind,key,code] of [['weapon','weapon:1',140087],['armor','armor:10',140074]]){
+  const scrollKey='etcitem:'+code;
+  const equipment={uid:'gear',key,count:1,enchant:14};
+  const item=c.INTERFACE_CATALOG.items.find(item=>item.kind+':'+item.id===key);
+  item.sourceRules.safenchant=15;
+  let rows=[{...equipment,item},
+   {uid:'roll',key:scrollKey,count:4,bless:0}];
+  c.OwnedInventory={get items(){return rows;},get snapshot(){return structuredClone(rows);},
+   applyChange(next){rows=next;return true;},displayName:bag.displayName};
+  c.Math.random=()=>.95;
+  assert.equal(e.batchEnchant('roll',['gear'],16),false);
+  assert.equal(e.batchEnchant('roll',['gear'],15),true);
+  assert.equal(rows[0].enchant,15);
+  assert.equal(e.applyEnchant('roll','gear',kind),false);
+  assert.equal(rows[1].count,3);
+ }
+ bag.activate([{uid:'old',key:'weapon:1',count:1,enchant:19}],[
+  {uid:'stored',key:'armor:10',count:1,enchant:18},
+  {uid:'ring',key:'armor:12',count:1,enchant:17}]);
+ assert.equal(bag.snapshot[0].enchant,15);
+ assert.deepEqual(Array.from(bag.warehouse,row=>row.enchant),[15,17]);
+});
 test('正式物品目錄的編號不衝突，卷軸使用專用圖示且沒有取得配方',()=>{
  const c={panel(){}};c.window=c;vm.createContext(c);
  for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','weapon-blessing.js','db-game-rules.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});

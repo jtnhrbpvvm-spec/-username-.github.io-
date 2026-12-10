@@ -180,6 +180,7 @@ function makeBagEnchantBar(mode,refresh){
   const goal=uiElement('input');goal.type='number';goal.step='1';goal.required=true;goal.value=mode.goal;
   goal.setAttribute('aria-label','停止強化階級');
   if(mode.kind==='attribute'||mode.kind==='meisterEarring'){goal.min='1';goal.max=mode.kind==='attribute'?'5':'8';}
+  if(mode.kind==='weapon'||mode.kind==='armor')goal.max=String(ItemEffects.maxEquipmentEnchant);
   const label=uiElement('label','','停止階級 ');label.append(goal);bar.append(label);
   goal.oninput=()=>{mode.goal=goal.value;};
   const submit=uiElement('button','','確認強化（'+mode.selected.size+' 件）');
