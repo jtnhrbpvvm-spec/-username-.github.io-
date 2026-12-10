@@ -648,6 +648,67 @@ const TmCloud=(()=>{
    throw error;
   }
  }
+ const missionRequestKey=()=>mercHireKey()+':mission';
+ function pendingMercMission(){
+  if(!mercenaryEnabled())return null;
+  return JSON.parse(localStorage.getItem(missionRequestKey())||'null');
+ }
+ async function getMercMission(){
+  const key=missionRequestKey(),pending=pendingMercMission();
+  const state=await cloudMercRpc('tm_merc_mission',{p_action:'status'});
+  if(pending?.id&&state.active?.id===pending.id)localStorage.removeItem(key);
+  return state;
+ }
+ async function actMercMission(action,mission,id,useToken=false){
+  const account=accountKey(),characterId=window.activeCharacterId,key=missionRequestKey();
+  const revisionKey='lineage-cloud-assets-revision:'+account;
+  if(!assetsEnabled||!progressEnabled)throw Error('請先啟用雲端角色與背包同步。');
+  const paid=action==='start'&&useToken;
+  if(paid||action==='claim'){
+   if(!saveActiveCharacter())throw Error('目前無法儲存角色。');
+   await flush();
+  }
+  if(!mercenaryEnabled()||accountKey()!==account||window.activeCharacterId!==characterId)
+   throw Error('角色已變更，請重新操作。');
+  const before=JSON.stringify(OwnedInventory.snapshot);
+  if(action==='start'){
+   const pending=pendingMercMission();
+   if(pending&&pending.mission!==mission)throw Error('請先確認上一次接取結果。');
+   const request=pending||{mission,id:crypto.randomUUID(),useToken};
+   ({id,useToken}=request);
+   localStorage.setItem(key,JSON.stringify(request));
+  }
+  let result;
+  try{
+   result=await cloudMercRpc('tm_merc_mission',{p_action:action,p_id:id,p_mission:mission,p_use_token:useToken,
+    p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+  }catch(error){
+   const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
+   const messages={TM_FORMAT:'任務資料有誤。',TM_MISSION_ACTIVE:'已有一項傭兵任務，請先領獎或放棄。',TM_MISSION_QUOTA:'免費次數已變更，請重新確認。',
+    TM_MISSION_TOKEN:'傭兵任務令牌不足。',TM_MERC_UNAVAILABLE:'目前沒有已登記的傭兵可派遣。',
+    TM_MISSION_WAIT:'任務還在進行中。',TM_MISSION_MISSING:'這項任務已結束或不屬於目前角色。',
+    TM_MISSION_BAG:'背包已滿，請整理後再領獎。',TM_MERC_SYNC:'雲端背包已變更，請同步後重試。'};
+   if(messages[code]){
+    if(action==='start')localStorage.removeItem(key);
+    if(code==='TM_MERC_SYNC'&&accountKey()===account)await flushAssets(true);
+    throw Error(messages[code]);
+   }
+   throw Error('任務結果尚未確認，請重試同一項操作。');
+  }
+  if(action==='start')localStorage.removeItem(key);
+  if(accountKey()===account&&window.activeCharacterId===characterId){
+   if(action==='claim'){
+    await flushAssets(true);
+    await syncCharacterProgress(characterId);
+   }else if(action==='start'&&useToken){
+    if(Array.isArray(result.inventory)&&JSON.stringify(OwnedInventory.snapshot)===before&&
+       OwnedInventory.applyChange(result.inventory,{skipAutoSell:true}))
+     localStorage.setItem(revisionKey,String(result.assetsRevision));
+    else await flushAssets(true);
+   }
+  }
+  return result;
+ }
  async function getDailyWalletStatus(){
   if(!economyEnabled())throw Error('正式每日獎勵尚未開放。');
   return rpc('tm_get_daily_gameplay_status',{p_character_id:window.activeCharacterId});
@@ -740,5 +801,5 @@ const TmCloud=(()=>{
  return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
-  getMercBoard,registerMerc,hireMerc,pendingMercHire,buyDiamondShopItem,pendingDiamondShopItem};
+  getMercBoard,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;
