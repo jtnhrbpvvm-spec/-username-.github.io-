@@ -6,6 +6,7 @@ const DiamondCommerce=(()=>{
  const shopTabs=['鑽石商店','試煉商店','AI 會員'];
  const gachaTabs=['魔法娃娃扭蛋機','武魂扭蛋機','造型一番賞','寵物'];
  let win=null,mode='mall',tab=0,notice='',market=null,busy=false,generation=0,cloudEconomy=null;
+ let cloudTradeAccess=null;
  const level=()=>Number(window.activeCharacterLevel)||1;
  const usesCloudWallet=()=>!!window.TmCloud?.economyEnabled;
  const cloudGacha=()=>mode==='gacha'&&usesCloudWallet();
@@ -198,6 +199,11 @@ const DiamondCommerce=(()=>{
   gachaView(body,'style');
  }
  function exchange(body){
+  if(window.TmCloud?.signedIn){
+   const message=cloudTradeAccess===null?'確認交易權限中…':cloudTradeAccess===false?
+    window.TmCloud.tradeRestrictionMessage:cloudTradeAccess==='error'?'暫時無法確認交易權限。':'雲端鑽石交易所尚未開放。';
+   body.append(el('p','dc-empty',message));return;
+  }
   if(usesCloudWallet()){body.append(el('p','dc-empty','雲端鑽石交易所尚未開放。'));return;}
   if(level()<30){body.append(el('div','dc-empty','🔒 鑽石交易所於 30 等開放｜目前 '+level()+' 等'));return;}
   body.append(el('p','dc-muted','使用鑽石交易 · 商品上架 24 小時'));
@@ -211,8 +217,13 @@ const DiamondCommerce=(()=>{
   for(const a of rows){const item=INTERFACE_CATALOG.items.find(i=>i.kind+':'+i.id===a.item.key),card=el('article','dc-product');card.append(icon('bag'),el('h3','',(item?.name||a.item.key)+' × '+a.item.count),el('span','dc-price',a.currency==='diamond'?'💎 '+a.price.toLocaleString():'舊版天幣商品｜請下架重售'));const own=a.character_id===window.activeCharacterId,b=button(own?'下架':busy?'處理中…':'購買',()=>{if(confirm(own?'下架並由郵件取回商品？':'花費 '+a.price+' 鑽石購買此商品？'))act(own?'/api/auction/cancel':'/api/auction/buy',{auctionId:a.id});});b.disabled=busy||!own&&a.price>balance();card.append(b);grid.append(card);}body.append(grid);
  }
  async function load(){const token=generation;try{const result=await LocalServerClient.market();if(win&&token===generation){market=result;render();}}catch(e){if(win&&token===generation){notice=e.message;market={auctions:[]};render();}}}
- async function act(route,data){if(busy||level()<30)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
- function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;render();if(usesCloudWallet())loadCloudGacha();else if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
+ async function act(route,data){if(busy||level()<30||window.TmCloud?.signedIn)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
+ async function loadTradeAccess(token){
+  let allowed;
+  try{allowed=await window.TmCloud.myTradeAccess();}catch{allowed='error';}
+  if(win&&generation===token){cloudTradeAccess=allowed;render();}
+ }
+ function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;cloudTradeAccess=null;render();if(mode==='exchange'&&window.TmCloud?.signedIn)loadTradeAccess(generation);else if(usesCloudWallet())loadCloudGacha();else if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
  window.addEventListener('tianmo-wallet-changed',()=>{
   if(win&&usesCloudWallet()&&!busy)loadCloudGacha();

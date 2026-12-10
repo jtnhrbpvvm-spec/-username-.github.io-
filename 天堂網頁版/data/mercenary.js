@@ -11,6 +11,7 @@ const Mercenary=(()=>{
  let win=null,tab=0,notice='',board=null,mine=null,busy=false,generation=0,armed=null;
  let cloudPoints=null;
  let cloudBoard=null,cloudOwner=null,missionState=null,missionOwner=null,missionLoad=0;
+ let restrictedOwner=null,nextBoardCheck=0;
  const cloudEconomy=()=>!!window.TmCloud?.mercenaryEnabled;
  window.addEventListener('tianmo-wallet-changed',()=>{
   if(win&&cloudEconomy()&&!busy)loadCloudBoard();
@@ -35,7 +36,8 @@ const Mercenary=(()=>{
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
   const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>selectTab(i));b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
-  if(tab===3&&cloudEconomy())cloudShopView(body);
+  if(cloudEconomy()&&restrictedOwner===window.activeCharacterId)body.append(el('p','dc-empty',window.TmCloud.tradeRestrictionMessage));
+  else if(tab===3&&cloudEconomy())cloudShopView(body);
   else if(cloudEconomy())cloudMercView(body);
   else if(tab===4)missionView(body);
   else if(!online())body.append(el('div','dc-empty','傭兵團需要登入本機多人伺服器：其他玩家上傳的傭兵、鑽石與傭兵點數都由伺服器保管。'));
@@ -58,9 +60,13 @@ const Mercenary=(()=>{
   try{
    const result=await window.TmCloud.getMercBoard();
    if(cloudOwner!==id||window.activeCharacterId!==id||!cloudEconomy())return;
+   restrictedOwner=null;
    cloudBoard={...result,contracts:(result.contracts||[]).map(applyCloudContract).filter(Boolean)};
   }catch(error){
-   if(cloudOwner===id&&window.activeCharacterId===id)notice=error.message;
+   if(cloudOwner===id&&window.activeCharacterId===id){
+    if(error.message==='TM_TRADE_RESTRICTED'){restrictedOwner=id;cloudBoard=null;notice='';}
+    else notice=error.message;
+   }
   }
   render();
  }
@@ -68,7 +74,8 @@ const Mercenary=(()=>{
   const {level,meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}=PlayerClassStats.read();
   const equipment=OwnedInventory.snapshot.filter(row=>row.slot).map(
    ({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank})=>({key,slot,enchant,weaponBlessing,attributeScroll,attributeRank}));
-  return {level,maxHp,maxMp,equipment,combat:{ac:NativeCombatRules.armorClass(),meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}};
+  const stats=Object.fromEntries(['str','dex','con','wis','cha','int'].map(key=>[key,window.playerAttributes?.[key]]));
+  return {level,maxHp,maxMp,stats,equipment,combat:{ac:NativeCombatRules.armorClass(),meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}};
  }
  async function cloudAction(action,success){
   if(busy)return;
@@ -99,7 +106,7 @@ const Mercenary=(()=>{
   }
   if(tab===1){
    const save=button('登記目前角色',()=>cloudAction(
-    ()=>window.TmCloud.registerMerc(captureSnapshot()),'已儲存登記當下的角色資料。'));
+    ()=>window.TmCloud.registerMerc(captureSnapshot),'已儲存登記當下的角色資料。'));
    save.disabled=busy||(window.activeCharacterLevel||1)<R.registrationLevel;
    body.append(el('p','merc-meta','30 等以上可登記傭兵'),save);
    return;
@@ -351,7 +358,10 @@ const Mercenary=(()=>{
   if(typeof toast==='function')toast(text);window.GameChat?.say(text,'system');}
  function tick(){
   const owner=cloudEconomy()?window.activeCharacterId:null;
-  if(owner!==cloudOwner){cloudOwner=owner;cloudBoard=null;if(owner)loadCloudBoard();}
+  if(owner!==cloudOwner){cloudOwner=owner;cloudBoard=null;restrictedOwner=null;nextBoardCheck=0;}
+  if(owner&&Date.now()>=nextBoardCheck&&(nextBoardCheck===0||win||following.size)){
+   nextBoardCheck=Date.now()+30000;loadCloudBoard();
+  }
   if(win&&(tab===2||tab===4&&contract()?.mode==='mission'))render();
   const claim=win?.querySelector('[data-mission-claim]');
   if(claim){

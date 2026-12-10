@@ -51,6 +51,8 @@ const TmCloud=(()=>{
   if(error)throw error;
   return data;
  }
+ const tradeRestrictionMessage='此帳號已標記異常，鑽石交易與傭兵系統已永久停用。';
+ const myTradeAccess=()=>rpc('tm_my_trade_access',{});
  function starter(character){
   const v=CreationRules.vitals(character.role,character.stats);
   return {...character,level:1,experience:0,inventory:starterInventory(character.role),hp:v.hp,mp:v.mp,
@@ -663,7 +665,22 @@ const TmCloud=(()=>{
  async function getMercBoard(){
   return cloudMercRpc('tm_get_random_merc_board');
  }
- const registerMerc=snapshot=>cloudMercRpc('tm_register_paid_merc',{p_hourly_price:1,p_snapshot:snapshot});
+ async function registerMerc(captureSnapshot){
+  const account=accountKey(),id=window.activeCharacterId;
+  if(!saveActiveCharacter())throw Error('請先同步角色與裝備。');
+  await flush();
+  if(accountKey()!==account||window.activeCharacterId!==id)throw Error('角色已變更，請重新操作。');
+  try{
+   await cloudMercRpc('tm_register_paid_merc',{p_hourly_price:1,p_snapshot:captureSnapshot()});
+  }catch(error){
+   const messages={TM_TRADE_RESTRICTED:tradeRestrictionMessage,TM_MERC_LEVEL:'角色須達 30 等才能登記傭兵。',
+    TM_MERC_SYNC:'雲端角色資料尚未同步，請稍後重試。',
+    TM_MERC_INVALID_EQUIPMENT:'裝備與雲端存檔不符，或武器、防具強化值超過 +15。',
+    TM_MERC_INVALID_CHARACTER:'角色等級、素質或 HP／MP 未通過驗證，無法登記傭兵。'};
+   if(messages[error.message])throw Error(messages[error.message]);
+   throw error;
+  }
+ }
  function pendingMercHire(){
   if(!mercenaryEnabled())return null;
   try{return JSON.parse(localStorage.getItem(mercHireKey()+':gold')||'null');}catch{return null;}
@@ -693,7 +710,7 @@ const TmCloud=(()=>{
    return result;
   }catch(error){
    const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
-   const messages={TM_NO_GOLD:'天幣不足。',TM_MERC_LIMIT:'最多同時雇用三名傭兵。',TM_MERC_UNAVAILABLE:'目前沒有可招募的傭兵。',
+   const messages={TM_TRADE_RESTRICTED:tradeRestrictionMessage,TM_NO_GOLD:'天幣不足。',TM_MERC_LIMIT:'最多同時雇用三名傭兵。',TM_MERC_UNAVAILABLE:'目前沒有可招募的傭兵。',
     TM_MERC_SYNC:'背包版本已變更，請重新招募。',TM_FORMAT:'招募資料不正確。',TM_MERC_RECIPIENT_BAG:'傭兵背包已滿，請重新招募。'};
    if(messages[code]){localStorage.removeItem(key);throw Error(messages[code]);}
    throw error;
@@ -735,7 +752,7 @@ const TmCloud=(()=>{
     p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
   }catch(error){
    const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
-   const messages={TM_FORMAT:'任務資料有誤。',TM_MISSION_ACTIVE:'已有一項傭兵任務，請先領獎或放棄。',TM_MISSION_QUOTA:'免費次數已變更，請重新確認。',
+   const messages={TM_TRADE_RESTRICTED:tradeRestrictionMessage,TM_FORMAT:'任務資料有誤。',TM_MISSION_ACTIVE:'已有一項傭兵任務，請先領獎或放棄。',TM_MISSION_QUOTA:'免費次數已變更，請重新確認。',
     TM_MISSION_TOKEN:'傭兵任務令牌不足。',TM_MERC_UNAVAILABLE:'目前沒有已登記的傭兵可派遣。',
     TM_MISSION_WAIT:'任務還在進行中。',TM_MISSION_MISSING:'這項任務已結束或不屬於目前角色。',
     TM_MISSION_BAG:'背包已滿，請整理後再領獎。',TM_MERC_SYNC:'雲端背包已變更，請同步後重試。'};
@@ -850,7 +867,7 @@ const TmCloud=(()=>{
  },10000);
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
-  get mercenaryEnabled(){return mercenaryEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
+  get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;
