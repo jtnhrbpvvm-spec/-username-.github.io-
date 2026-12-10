@@ -138,6 +138,16 @@ const NpcSocial=(()=>{
   message('與 '+b.spawn.npc.name+' 完成交易：'+d.item.name+' ×'+count+(gold?'，獲得 '+gold+' 天幣':'（贈送）'));
   b.fp.need=null;deal=null;b.fp.social='leaving';b.fp.leaveAt=now()+3500;b.fp.goal=null;b.fp.route=null;render();return '';
  }
+ function approach(b,target,time,stepToward){
+  const positions=[];
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+   if(!dx&&!dy)continue;
+   const x=target.x+dx,y=target.y+dy;
+   if(!safe(x,y)&&TeleportScrolls.canLand(x,y)&&IslandCombat.clearShot(x,y,target.x,target.y))positions.push({x,y});
+  }
+  positions.sort((a,c)=>distance(b,a)-distance(b,c));
+  return positions.some(({x,y})=>stepToward(b,x,y,time));
+ }
  function update(b,time,stepToward){
   if(!checkOwner())return false;
   if(b.fp.social==='leaving'){
@@ -154,23 +164,34 @@ const NpcSocial=(()=>{
   if(b.step||b.action&&time<b.action.end)return true;
   if(CharacterActions.dead)return true;
   const f=b.fp;
-  const valid=t=>t?.hp&&!t.spawn.bot&&!t.spawn.ally&&!t.spawn.resident&&(t.spawn.mapId||0)===map()&&
-   !safe(worldX,worldY)&&!safe(b.x,b.y)&&!safe(t.x,t.y)&&distance(t,player())<=16;
-  const focus=window.ClassBuffs?.focusTarget?.()||IslandMonsters.target;
-  const target=valid(f.partyTarget)?f.partyTarget:valid(focus)?focus:null;
+  const valid=t=>t?.hp&&!t.spawn.ally&&!t.spawn.resident&&(t.spawn.mapId||0)===map()&&
+   !safe(worldX,worldY)&&!safe(b.x,b.y)&&!safe(t.x,t.y)&&distance(t,player())<=16&&
+   (!t.spawn.bot||FakePlayers.canPartyAttack(t));
+  const blocked=f.partyBlocked??=new WeakMap();
+  const available=t=>valid(t)&&!(blocked.get(t)>time);
+  const selected=IslandMonsters.target;
+  const red=IslandMonsters.botList.find(t=>t.fp?.red&&t.fp.pk&&available(t));
+  const target=[red,selected,window.ClassBuffs?.focusTarget?.(),f.partyTarget].find(available)||
+   IslandMonsters.nearest?.(8,t=>available(t)&&t.alert&&(!t.botEnemy||party.has(t.botEnemy)));
   f.partyTarget=target;
   if(target){
-   b.fp.partyTarget=target;const reach=b.spawn.npc.ranged||1;
-   if(distance(b,target)>reach||!IslandCombat.clearShot(b.x,b.y,target.x,target.y)){stepToward(b,target.x,target.y,time);return true;}
+   const reach=b.spawn.npc.ranged||1;
+   if(distance(b,target)>reach||!IslandCombat.clearShot(b.x,b.y,target.x,target.y)){
+    if(approach(b,target,time,stepToward))return true;
+    blocked.set(target,time+1500);f.partyTarget=null;
+    if(distance(b,player())>3)stepToward(b,worldX,worldY,time);
+    return true;
+   }
    if(time<(b.fp.ready||0))return true;
    const duration=b.fp.look.attackMs,teamOwner=owner,teamMap=map();b.fp.ready=time+duration+200;
    const dx=Math.sign(target.x-b.x),dy=Math.sign(target.y-b.y),heading=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([x,y])=>x===dx&&y===dy);if(heading>=0)b.heading=heading;
    b.action={clip:'attack',start:time,end:time+duration};
    setTimeout(()=>{
-    if(owner!==teamOwner||map()!==teamMap||!party.has(b)||!usable(b)||b.fp.retreatUntil||CharacterActions.dead||!target.hp||distance(b,target)>reach||safe(b.x,b.y)||safe(target.x,target.y)||safe(worldX,worldY)||!IslandCombat.clearShot(b.x,b.y,target.x,target.y))return;
+    if(owner!==teamOwner||window.activeCharacterId!==teamOwner||map()!==teamMap||!party.has(b)||!usable(b)||b.fp.retreatUntil||CharacterActions.dead||!valid(target)||distance(b,target)>reach||!IslandCombat.clearShot(b.x,b.y,target.x,target.y))return;
     const amount=FakePlayers.attackDamage(b,target);
     if(!amount){target.rangedMissUntil=now()+650;return;}
-    if(IslandMonsters.botHit(target,amount,{party:true,attacker:b})&&!target.hp)b.fp.partyTarget=null;
+    if(target.spawn.bot)FakePlayers.partyHit(target,window.ClassBuffs?.allyOut?.(b,amount)??amount);
+    else if(IslandMonsters.botHit(target,amount,{party:true,attacker:b})&&!target.hp)b.fp.partyTarget=null;
    },duration*.45);return true;
   }
   if(distance(b,player())>3)stepToward(b,worldX,worldY,time);return true;

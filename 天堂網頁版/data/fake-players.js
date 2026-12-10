@@ -161,6 +161,10 @@ const FakePlayers=(()=>{
  function canFight(mob){return !!mob?.fp&&!mob.fp.hidden&&!mob.fp.vanish&&!mob.fp.stall&&mob.fp.partyOwner!==window.activeCharacterId&&mob.hp>0&&(mob.spawn.mapId||0)===(window.activeMapId||0)&&!safe(worldX,worldY)&&!(typeof movementTween!=='undefined'&&movementAnimating()&&safe(movementTween.fromTileX,movementTween.fromTileY))&&!safe(mob.x,mob.y)&&(!mob.step||!safe(mob.step.x,mob.step.y));}
  // 手動強制攻擊和掛機反擊都受安全區保護。
  function canAttack(mob){return (window.ForceAttack?.on||IslandCombat.canRetaliate(mob))&&canFight(mob);}
+ function canPartyAttack(mob){
+  return !!mob?.fp?.red&&canFight(mob)&&
+   (mob.fp.pk&&mob.fp.enemyId===window.activeCharacterId||IslandMonsters.target===mob&&canAttack(mob));
+ }
 
  const gearPools=new Map();
  function combatProfile(mob){
@@ -324,7 +328,9 @@ const FakePlayers=(()=>{
   return false;}
  function monsterHurt(mob,amount,now=movementTime(),attacker=null){const f=mob?.fp;if(!f||f.hidden||!mob.hp)return;amount=window.ClassBuffs?.allyIn?.(mob,amount)??amount;if(!(amount>0))return;if(!f.red&&!f.stall){combatProfile(mob);amount*=1-Math.min(.45,Math.max(0,10-mob.spawn.npc.ac)*.012);}mob.hp=Math.max(0,mob.hp-Math.max(1,Math.floor(amount)));f.hpShow=now+3000;window.CombatSound?.monsterHit?.(mob);window.FakePlayerAutonomy?.remember(mob,'hurt',attacker,now);if(mob.hp)return;window.FakePlayerAutonomy?.remember(mob,'death',attacker||f.target,now);claimed.delete(f.target);f.target=f.partyTarget=null;f.pk=false;f.goal=f.route=null;f.hidden=true;f.vanish=now+60000;mob.hp=mob.spawn.npc.hp;mob.step=mob.action=null;mob.bubble=null;if(IslandMonsters.target===mob){IslandMonsters.setTarget(null);IslandCombat.stop();}}
  // 玩家開啟強制攻擊後打到假人：被打就反擊；打倒得金幣，消失一分鐘
- function hurt(mob,amount){const f=mob.fp;if(!f||!canAttack(mob))return;mob.hp=Math.max(0,mob.hp-Math.max(1,Math.floor(amount)));f.hpShow=movementTime()+3000;window.CombatSound?.monsterHit?.(mob);
+ function hurt(mob,amount){if(canAttack(mob))applyPkDamage(mob,amount);}
+ function partyHit(mob,amount){if(amount>0&&canPartyAttack(mob))applyPkDamage(mob,amount);}
+ function applyPkDamage(mob,amount){const f=mob.fp;mob.hp=Math.max(0,mob.hp-Math.max(1,Math.floor(amount)));f.hpShow=movementTime()+3000;window.CombatSound?.monsterHit?.(mob);
   if(!f.pk&&!f.retreatUntil&&mob.hp>0&&!CharacterActions.dead){f.pk=true;f.enemyId=window.activeCharacterId;claimed.delete(f.target);f.target=null;f.goal=null;f.route=null;say(mob,pick(['你敢打我?','找死','來啊']));}
   if(mob.hp>0)return;
   window.ClassBuffs?.clearTarget?.(mob);
@@ -504,5 +510,5 @@ const FakePlayers=(()=>{
   const reply=whisperReply(b,text);if(reply)setTimeout(()=>window.GameChat?.say('[密語] '+to+'：'+reply,'whisper'),rnd(1500,4000));});
  function setEnabled(on){enabled=!!on;maintain();}
  function setRed(on){redOn=!!on;maintain();}
- return {hireBot,canFight,combatProfile,attackDamage,partyPotion,canAttack,update,label,hurt,monsterHurt,drawShots,openStall,get stalls(){stallInit();return stalls;},sampleStall:()=>genStall().items.map(i=>itemById.get(i.id)?.name),setRed,get redOn(){return redOn;},get count(){return bots().length;},get enabled(){return enabled;},setEnabled,looks};
+ return {hireBot,canFight,canPartyAttack,partyHit,combatProfile,attackDamage,partyPotion,canAttack,update,label,hurt,monsterHurt,drawShots,openStall,get stalls(){stallInit();return stalls;},sampleStall:()=>genStall().items.map(i=>itemById.get(i.id)?.name),setRed,get redOn(){return redOn;},get count(){return bots().length;},get enabled(){return enabled;},setEnabled,looks};
 })();window.FakePlayers=FakePlayers;

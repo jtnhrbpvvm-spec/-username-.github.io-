@@ -19,6 +19,8 @@ function fixture(){
    playEffect:(...args)=>effects.push(args),transferBot(b,map,x,y){transfers.push({b,map,x,y});b.spawn.mapId=map;b.x=b.homeX=x;b.y=b.homeY=y;b.step=null;b.fp.route=null;},
    botHit:(...args)=>hits.push(args)}
  };
+ c.FakePlayers={attackDamage:()=>10,canPartyAttack:t=>t.fp.red&&t.fp.pk&&t.fp.enemyId===c.window.activeCharacterId&&!t.fp.hidden,
+  partyHit:(...args)=>hits.push(args)};
  c.window.GameChat={say:(text,kind)=>messages.push({text,kind})};
  vm.createContext(c);vm.runInContext(source,c);
  const social=c.window.NpcSocial;
@@ -57,11 +59,34 @@ test('NPC 先邀請，玩家接受才入隊；隊友跟隨跨圖且只幫打野�
  const f=fixture(),b=f.bot();f.social.onSpeech(b,'組隊打怪，缺補');assert.equal(f.social.party.length,0);assert.ok(f.messages.some(m=>m.text.includes('邀請')||m.text.includes('組隊')));
  f.social.handleWhisper('小雨點','好，組隊');assert.equal(f.social.party.length,1);
  f.c.window.activeMapId=4;f.c.worldX=33080;f.c.worldY=33395;f.tick();assert.equal(b.spawn.mapId,4);
- b.x=f.c.worldX+1;b.y=f.c.worldY;const target={x:b.x+1,y:b.y,hp:20,spawn:{npc:{level:2}}};f.c.IslandMonsters.target=target;
+ b.x=f.c.worldX+1;b.y=f.c.worldY;const target={x:b.x+1,y:b.y,hp:20,spawn:{mapId:4,npc:{level:2}}};f.c.IslandMonsters.target=target;
  f.social.update(b,f.c.movementTime(),()=>true);assert.equal(f.timeouts.length,0,'村莊內不發動攻擊');
  f.c.tile=()=>1;f.social.update(b,f.c.movementTime(),()=>true);assert.equal(f.timeouts.length,1);f.timeouts[0]();assert.equal(f.hits.length,1);assert.equal(f.hits[0][2].party,true);
  f.advance(2000);f.social.update(b,f.c.movementTime(),()=>true);f.c.tile=()=>16;f.timeouts[1]();assert.equal(f.hits.length,1,'進村後取消延遲傷害');
  f.social.handleWhisper('小雨點','離隊');assert.equal(f.social.party.length,0);
+});
+test('隊友繞到目標旁，走不到時改打威脅隊伍的附近怪物',()=>{
+ const f=fixture(),b=f.bot();f.social.adopt(b);f.c.tile=()=>1;
+ const blocked={x:b.x+4,y:b.y,hp:20,spawn:{}},nearby={x:b.x-1,y:b.y,hp:20,alert:true,spawn:{}};
+ f.c.IslandMonsters.target=blocked;
+ f.c.IslandMonsters.nearest=(_range,test)=>test(nearby)?nearby:null;
+ const attempted=[];
+ f.social.update(b,f.c.movementTime(),(_b,x,y)=>{attempted.push([x,y]);return false;});
+ assert.ok(attempted.some(([x,y])=>Math.max(Math.abs(x-blocked.x),Math.abs(y-blocked.y))===1));
+ assert.ok(!attempted.some(([x,y])=>x===blocked.x&&y===blocked.y));
+ f.advance(100);f.social.update(b,f.c.movementTime(),()=>false);
+ f.timeouts[0]();assert.equal(f.hits[0][0],nearby);
+});
+test('NPC 與傭兵反擊正在攻擊玩家的紅名，進安全區後取消延遲傷害',()=>{
+ const f=fixture(),npc=f.bot(),merc=f.bot('傭兵'),red=f.bot('紅名');
+ merc.fp.merc='contract';red.x=npc.x+1;red.spawn.bot=true;
+ Object.assign(red.fp,{red:true,pk:true,enemyId:'hero'});
+ f.c.tile=()=>1;
+ for(const ally of [npc,merc]){f.social.adopt(ally);f.social.update(ally,f.c.movementTime(),()=>false);}
+ assert.equal(f.timeouts.length,2);
+ f.timeouts[0]();assert.equal(f.hits[0][0],red);
+ f.c.tile=(x,y)=>x===red.x&&y===red.y?16:1;
+ f.timeouts[1]();assert.equal(f.hits.length,1);
 });
 test('社交視窗呈現交易確認、數量、總金額、隊伍與附近玩家',()=>{
  const f=fixture();negotiate(f);f.social.open();const text=node=>[node.textContent||'',...(node.children||[]).map(text)].join(' ');const rendered=text(f.game);
