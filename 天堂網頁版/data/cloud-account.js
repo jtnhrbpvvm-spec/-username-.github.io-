@@ -459,6 +459,11 @@ const TmCloud=(()=>{
  function css(){
   if(document.querySelector('#tm-cloud-css'))return;
   const s=document.createElement('style');s.id='tm-cloud-css';s.textContent=`
+  .tm-gm-marquee{position:absolute;z-index:80;top:calc(var(--ui-top,12px) + 8px);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;box-sizing:border-box;width:min(680px,calc(100% - 24px));max-width:90%;overflow:hidden;pointer-events:none;border:1px solid #ad8b4e;border-radius:6px;background:#1b1711f2;color:#ffebae;box-shadow:0 4px 14px #0009;font-size:clamp(13px,1.45vw,17px)}
+  .tm-gm-marquee-label{flex:none;padding:6px 9px;background:#5d411a;color:#ffe6a2}
+  .tm-gm-marquee-track{flex:1;min-width:0;overflow:hidden;padding:6px 0}
+  .tm-gm-marquee-text{display:block;width:max-content;white-space:nowrap;padding:0 9px}
+  .tm-gm-marquee-static .tm-gm-marquee-text{width:auto;white-space:normal;overflow-wrap:anywhere}
   .tm-cloud-mask{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;background:rgba(0,0,0,.62);padding:16px}
   .tm-cloud-box{width:min(360px,100%);max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;padding:16px 18px;background:linear-gradient(#26221c,#15130f);border:1px solid #9b8150;border-radius:6px;color:#efe1bd;box-shadow:0 10px 40px #000a;font-size:14px}
   .tm-cloud-box h2{margin:0 0 10px;font-size:17px;text-align:center;color:#f4d991;letter-spacing:2px}
@@ -625,20 +630,53 @@ const TmCloud=(()=>{
    window.dispatchEvent(new CustomEvent('tianmo-wallet-changed',{detail:{characterId}}));
  }
  if(config.gmBroadcastsEnabled===true){
-  let receiving=false;
+  let receiving=false,showing=false;
   const displayed=new Set();
+  const queue=[];
+  function showBroadcast(){
+   if(showing)return;
+   const stage=document.querySelector('.game');
+   if(!stage){queue.length=0;return;}
+   let next;
+   while((next=queue.shift())){
+    if(signedInCharacter()&&user===next.account&&window.activeCharacterId===next.characterId)break;
+   }
+   if(!next)return;
+   showing=true;
+   const banner=el('div','tm-gm-marquee');
+   banner.setAttribute('role','status');
+   banner.setAttribute('aria-atomic','true');
+   const label=el('strong','tm-gm-marquee-label','GM 廣播');
+   const track=el('div','tm-gm-marquee-track');
+   const content=el('span','tm-gm-marquee-text');
+   track.append(content);banner.append(label,track);stage.append(banner);
+   content.textContent=next.message;
+   const finish=()=>{banner.remove();showing=false;showBroadcast();};
+   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||!content.animate){
+    banner.classList.add('tm-gm-marquee-static');
+    setTimeout(finish,Math.max(5000,next.message.length*150));
+    return;
+   }
+   const viewport=track.clientWidth,textWidth=content.offsetWidth;
+   const distance=viewport+textWidth;
+   content.animate([
+    {transform:'translateX('+viewport+'px)'},
+    {transform:'translateX(-'+textWidth+'px)'}
+   ],{duration:Math.max(6500,distance*13),easing:'linear',fill:'both'}).finished.then(finish,finish);
+  }
   setInterval(async()=>{
    if(receiving||!signedInCharacter())return;
-   const account=user.id,characterId=window.activeCharacterId;
+   const account=user,characterId=window.activeCharacterId;
    receiving=true;
    try{
     const messages=await rpc('tm_get_gm_broadcasts',{p_character_id:characterId});
-    if(user?.id!==account||window.activeCharacterId!==characterId||!window.GameChat?.say)return;
+    if(!signedInCharacter()||user!==account||window.activeCharacterId!==characterId)return;
     for(const entry of messages){
-     if(displayed.has(entry.id))continue;
+     if(displayed.has(entry.id)||typeof entry.message!=='string'||!entry.message.trim())continue;
      displayed.add(entry.id);
-     window.GameChat.say('【GM 廣播】'+entry.message,'system');
+     queue.push({account,characterId,message:entry.message});
     }
+    showBroadcast();
     while(displayed.size>200)displayed.delete(displayed.values().next().value);
    }catch{
     // A failed poll can be retried at the next interval.
