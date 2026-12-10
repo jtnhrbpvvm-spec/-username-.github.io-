@@ -398,9 +398,16 @@ revoke all on function public.tm_trade_account_allowed(uuid),public.tm_merc_acto
 revoke all on function public.tm_register_paid_merc(text,integer,jsonb) from public,anon,authenticated;
 grant execute on function public.tm_my_trade_access(),public.tm_gm_account_trade_restriction(uuid,text,text),
  public.tm_register_paid_merc(text,integer,jsonb) to authenticated;
-revoke execute on function public.tm_get_paid_merc_board(text),
- public.tm_hire_merc_listing(text,uuid,integer,integer,uuid),
- public.tm_hire_paid_merc(text,uuid,text,integer,integer,uuid)
- from public,anon,authenticated;
+do $$
+declare legacy regprocedure;
+begin
+ for legacy in
+  select p.oid::regprocedure from pg_catalog.pg_proc p
+  where p.pronamespace='public'::regnamespace and p.prokind='f'
+   and p.proname in ('tm_get_paid_merc_board','tm_hire_merc_listing','tm_hire_paid_merc')
+ loop
+  execute format('revoke execute on function %s from public,anon,authenticated',legacy);
+ end loop;
+end; $$;
 notify pgrst,'reload schema';
 commit;
