@@ -125,14 +125,15 @@ async function build() {
     const lineageSrc = path.join(ROOT, '天堂網頁版');
     const lineageOut = path.join(OUT, '天堂網頁版');
     const lineageHtml = read('天堂網頁版/index.html');
-    copyStatic(lineageSrc, lineageOut, ['manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js'], []);
+    const lineageGmHtml = read('天堂網頁版/gm.html');
+    copyStatic(lineageSrc, lineageOut, ['gm.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js'], []);
     fs.writeFileSync(path.join(lineageOut, 'index.html'), read('天堂網頁版/asset-storage-entry.html'));
     fs.writeFileSync(path.join(lineageOut, 'game.html'), lineageHtml);
 
     // HTML 載入的程式、樣式，另加程式動態使用的背景 Worker 與資料表。
     const lineageData = path.join(lineageSrc, 'data');
     const lineageDataOut = path.join(lineageOut, 'data');
-    const lineageClientFiles = new Set([...lineageHtml.matchAll(/(?:src|href)="data\/([^"\/?]+\.(?:js|css))(?=[?" ])/g)]
+    const lineageClientFiles = new Set([...(lineageHtml + lineageGmHtml).matchAll(/(?:src|href)="data\/([^"\/?]+\.(?:js|css))(?=[?" ])/g)]
         .map(match => match[1]));
     for (const file of ['background-clock.js', 'entry-updates.json']) lineageClientFiles.add(file);
     copyStatic(lineageData, lineageDataOut, lineageClientFiles, ['database']);
