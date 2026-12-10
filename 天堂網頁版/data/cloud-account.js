@@ -16,6 +16,8 @@ const TmCloud=(()=>{
  const validEmail=email=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
  const validPassword=password=>typeof password==='string'&&password.length>=8&&new TextEncoder().encode(password).length<=72;
  let sdkLoad,user=null,revision=0,acknowledged='',pending=null,saving=null,inFlight=null,timer=null,authBusy=false,recoveryOpen=false;
+ let offlineOnly=false;
+ const offlineOnlyMessage='此帳號已由系統永久停用網路功能，目前只能使用這台裝置的單機存檔。';
  const progressEnabled=config.progressEnabled===true;
  const checkpointEnabled=progressEnabled&&config.checkpointEnabled===true;
  const assetsEnabled=config.assetsSyncEnabled===true;
@@ -46,8 +48,25 @@ const TmCloud=(()=>{
     .catch(error=>{sdkLoad=null;throw error;});
   return sdkLoad;
  }
+ function enterOfflineOnly(){
+  if(offlineOnly)return;
+  offlineOnly=true;
+  user=null;pending=null;assetBaseline=null;progressQueue.clear();
+  clearTimeout(timer);clearTimeout(progressTimer);progressTimer=null;
+  message('.selection-bottom small',offlineOnlyMessage);
+  window.Mercenary?.close();
+  window.DiamondCommerce?.close();
+  window.LocalServerClient?.closeLiveConnection?.();
+  if(window.gameFlowState==='playing')window.toast?.(offlineOnlyMessage);
+  else selectionMessage(offlineOnlyMessage);
+ }
  async function rpc(name,args){
+  const actor=user;
   const {data,error}=await (await sdk()).rpc(name,args);
+  if(actor&&user===actor&&(error?.message==='TM_ACCOUNT_OFFLINE_ONLY'||data?.error==='TM_ACCOUNT_OFFLINE_ONLY')){
+   enterOfflineOnly();
+   throw Error('TM_ACCOUNT_OFFLINE_ONLY');
+  }
   if(error)throw error;
   return data;
  }
@@ -237,6 +256,7 @@ const TmCloud=(()=>{
     acknowledged=send.serialized;
     selectionMessage('角色名冊已同步。');
    }catch(error){
+    if(!user)throw error;
     pending??=send;
     if(String(error.message).includes('TM_CONFLICT')){
      const latest=await rpc('tm_load_roster');
@@ -327,6 +347,7 @@ const TmCloud=(()=>{
   }
  }
  function enterAfterSync(){
+  if(offlineOnly)return enter();
   if(pending||inFlight||progressEnabled||assetsEnabled||config.economyEnabled===true){
    if(enterSyncing)return false;
    const slot=entrySelectedSlot,id=entryCharacters[slot]?.id;
@@ -346,7 +367,7 @@ const TmCloud=(()=>{
      enter();
     }
    }).catch(error=>{
-    selectionMessage(error.message==='TM_CHARACTER_DISABLED'?'此角色已停用，請聯絡 GM。':error.message==='TM_FORMAT'?'本次角色存檔未通過驗證，請聯絡 GM。':'無法同步角色資料，請確認網路後重試。');
+    selectionMessage(offlineOnly?offlineOnlyMessage:error.message==='TM_CHARACTER_DISABLED'?'此角色已停用，請聯絡 GM。':error.message==='TM_FORMAT'?'本次角色存檔未通過驗證，請聯絡 GM。':'無法同步角色資料，請確認網路後重試。');
    })
     .finally(()=>{enterSyncing=false;});
    return false;
@@ -372,8 +393,17 @@ const TmCloud=(()=>{
  }
  async function openAccount(account,email){
   if(!account?.email_confirmed_at)throw Error('請先到信箱完成驗證。');
+  offlineOnly=false;
+  message('.selection-bottom small',cloudSelectionMessage);
   user=account;
+  const key=accountKey();
+  function openLocalSave(){
+   enterOfflineOnly();
+   if(!enterLoginAccount(key))throw Error('無法讀取這台裝置的單機存檔。');
+   selectionMessage(offlineOnlyMessage);
+  }
   try{
+   if(await myTradeAccess()===false){openLocalSave();return;}
    install(await rpc('tm_load_roster'));
    if(progressEnabled){
     for(const character of CharacterStore.load(accountKey()))if(character)progressQueue.add(character.id);
@@ -383,6 +413,7 @@ const TmCloud=(()=>{
    if(document.querySelector('#login-remember')?.checked){try{localStorage.setItem(rememberedLoginAccountKey,email);}catch{}}
    if(!enterLoginAccount(accountKey()))throw Error('無法開啟角色名冊。');
   }catch(error){
+   if(offlineOnly&&error.message==='TM_ACCOUNT_OFFLINE_ONLY'){openLocalSave();return;}
    user=null;
    progressQueue.clear();
    assetBaseline=null;
@@ -391,6 +422,7 @@ const TmCloud=(()=>{
   }
  }
  async function logout(){
+  if(offlineOnly){offlineOnly=false;return prevLogout();}
   if(!user)return prevLogout();
   if(authBusy)return;
   authBusy=true;
@@ -841,7 +873,8 @@ const TmCloud=(()=>{
  const assetMessage=config.economyEnabled===true
   ?'裝備、背包、倉庫與收藏會同步到雲端。鑽石由雲端錢包結算。'
   :'裝備、背包、倉庫、鑽石與收藏會同步到雲端測試存檔。';
- message('.selection-bottom small',assetsEnabled?assetMessage:progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
+ const cloudSelectionMessage=assetsEnabled?assetMessage:progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。';
+ message('.selection-bottom small',cloudSelectionMessage);
  const form=document.querySelector('#login-form'),links=el('div','tm-cloud-links');
  css();
  for(const [label,action] of [['註冊帳號',openRegister],['忘記密碼',openForgot]]){
@@ -865,9 +898,15 @@ const TmCloud=(()=>{
  if(checkpointEnabled)setInterval(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();
  },10000);
+ setInterval(()=>{
+  const actor=user;
+  if(!actor)return;
+  myTradeAccess().then(allowed=>{if(user===actor&&allowed===false)enterOfflineOnly();}).catch(()=>{});
+ },30000);
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
-  get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
+  get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
+  myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

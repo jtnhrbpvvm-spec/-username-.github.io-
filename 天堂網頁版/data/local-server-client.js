@@ -3,6 +3,7 @@ const LocalServerClient=(()=>{
  const originalSave=CharacterStore.save,originalLogin=loginLocally,originalLogout=logoutLocally;
  const message=text=>document.querySelector('#log').textContent=text;
  async function request(route,options={}){
+  if(window.TmCloud?.offlineOnly)throw Error(window.TmCloud.tradeRestrictionMessage);
   const response=await fetch(route,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...options.headers}});
   const data=await response.json();if(!response.ok){const e=Error(data.error||'伺服器未完成操作。');e.status=response.status;throw e;}return data;
  }
@@ -257,6 +258,6 @@ const LocalServerClient=(()=>{
   }catch{}
  }
  init();
- return {flush,open,act,call,get party(){return window.gameFlowState==='playing'&&partyOwner===window.activeCharacterId?partyMembers:[];},async market(){await flush();return request('/api/social?characterId='+encodeURIComponent(window.activeCharacterId));},get online(){return online;}};
+ return {flush,open,act,call,closeLiveConnection(){source?.close();source=null;},get party(){return window.gameFlowState==='playing'&&partyOwner===window.activeCharacterId?partyMembers:[];},async market(){await flush();return request('/api/social?characterId='+encodeURIComponent(window.activeCharacterId));},get online(){return online&&!window.TmCloud?.offlineOnly;}};
 })();
 window.LocalServerClient=LocalServerClient;

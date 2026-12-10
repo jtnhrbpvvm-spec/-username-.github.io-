@@ -95,8 +95,9 @@ begin
  return (select coalesce(jsonb_agg(e order by e->>'slot'),'[]'::jsonb) from jsonb_array_elements(equipment) e);
 end; $$;
 
+drop function if exists public.tm_register_paid_merc(text,integer,jsonb);
 create or replace function public.tm_register_paid_merc(p_character_id text,p_hourly_price integer,p_snapshot jsonb)
-returns void language plpgsql security definer set search_path='' as $$
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  actor uuid:=public.tm_merc_actor(p_character_id);
  profile jsonb;
@@ -142,6 +143,7 @@ begin
   'maxHp',p_snapshot->'maxHp','maxMp',p_snapshot->'maxMp','combat',p_snapshot->'combat','equipment',equipment),true)
  on conflict(user_id,character_id) do update set hourly_price=excluded.hourly_price,
   snapshot=excluded.snapshot,verified=true;
+ return jsonb_build_object('registered',true);
 end; $$;
 
 
@@ -393,7 +395,9 @@ revoke all on function public.tm_trade_account_allowed(uuid),public.tm_merc_acto
  public.tm_merc_listing_allowed(uuid,text),public.tm_merc_equipment_snapshot(jsonb,boolean),
  public.tm_my_trade_access(),public.tm_gm_account_trade_restriction(uuid,text,text)
  from public,anon,authenticated;
-grant execute on function public.tm_my_trade_access(),public.tm_gm_account_trade_restriction(uuid,text,text) to authenticated;
+revoke all on function public.tm_register_paid_merc(text,integer,jsonb) from public,anon,authenticated;
+grant execute on function public.tm_my_trade_access(),public.tm_gm_account_trade_restriction(uuid,text,text),
+ public.tm_register_paid_merc(text,integer,jsonb) to authenticated;
 revoke execute on function public.tm_get_paid_merc_board(text),
  public.tm_hire_merc_listing(text,uuid,integer,integer,uuid),
  public.tm_hire_paid_merc(text,uuid,text,integer,integer,uuid)

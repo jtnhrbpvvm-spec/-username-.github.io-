@@ -65,6 +65,8 @@ select public.tm_credit_wallet(
 
 ## 傭兵登記驗證與永久交易限制
 
-在既有天堂角色安全、雲端資產、傭兵登記、天幣招募與傭兵任務 SQL 都已套用的資料庫，最後執行 [tianmo-account-trade-safety.sql](tianmo-account-trade-safety.sql)，再發布前端。若日後重跑舊版傭兵或經濟來源 SQL，須最後重跑這份檔案，恢復最新的 RPC 權限與檢查。
+在既有天堂角色安全、雲端資產、傭兵登記、天幣招募與傭兵任務 SQL 都已套用的資料庫，先執行 [tianmo-account-trade-safety.sql](tianmo-account-trade-safety.sql)（已套用者可略過），最後執行 [tianmo-online-account-safety.sql](tianmo-online-account-safety.sql)，再發布前端。若日後重跑舊版相關 SQL，依此順序重新套用兩份安全設定。
 
-舊傭兵公告保留資料，玩家重新登記並通過驗證後才會再次出現在招募與任務分派名單。GM 確認異常後，可在查詢到的角色頁填寫原因，將其帳號永久標記。標記套用到同帳號所有角色，並獨立於角色停用與解鎖。雲端鑽石交易所尚未開放，前端會先讀取帳號限制狀態。未來開放雲端交易時，買賣 RPC 必須同時檢查買方與賣方的 `tm_trade_account_allowed`。
+舊傭兵公告保留資料，玩家重新登記並通過驗證後才會再次進入名單。後端收到確定超過硬性上限的裝備、經驗或素質資料時，自動永久停用該帳號所有角色的網路功能。登記資料和雲端的數值不一致時會拒絕登記，版本衝突按原流程同步。GM 可查閱封鎖原因及時間。受限帳號完成身分驗證後，只會讀取該裝置的本機存檔。
+
+雲端鑽石交易所尚未開放。未來開放雲端交易時，買賣 RPC 必須同時檢查買方與賣方的 `tm_trade_account_allowed`。

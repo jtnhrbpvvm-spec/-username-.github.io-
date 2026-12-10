@@ -20,7 +20,7 @@ const Mercenary=(()=>{
  const following=new Map();
  const cloudContracts=()=>cloudOwner===window.activeCharacterId?cloudBoard?.contracts||[]:[];
  const contract=()=>cloudEconomy()?cloudContracts().find(k=>k.until>Date.now())||null:me()?.mercContract||null;
- const online=()=>!!window.LocalServerClient?.online;
+ const online=()=>!window.TmCloud?.offlineOnly&&!!window.LocalServerClient?.online;
  const fmtTime=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000);return (h?h+' 小時 ':'')+(h||m?m+' 分 ':'')+(h?'':s+' 秒');};
  const itemOf=key=>INTERFACE_CATALOG.items.find(i=>i.kind+':'+i.id===key);
  function close(){generation++;armed=null;win?.remove();win=null;}
@@ -36,7 +36,7 @@ const Mercenary=(()=>{
   const x=button('✕',close);x.className='dc-close';x.setAttribute('aria-label','關閉傭兵團');head.append(x);win.append(head);
   const nav=el('nav','dc-tabs');for(const [i,label]of TABS.entries()){const b=button(label,()=>selectTab(i));b.classList.toggle('selected',i===tab);nav.append(b);}win.append(nav);
   const body=el('div','dc-body merc-body');win.append(body);
-  if(cloudEconomy()&&restrictedOwner===window.activeCharacterId)body.append(el('p','dc-empty',window.TmCloud.tradeRestrictionMessage));
+  if(window.TmCloud?.offlineOnly||cloudEconomy()&&restrictedOwner===window.activeCharacterId)body.append(el('p','dc-empty',window.TmCloud.tradeRestrictionMessage));
   else if(tab===3&&cloudEconomy())cloudShopView(body);
   else if(cloudEconomy())cloudMercView(body);
   else if(tab===4)missionView(body);
@@ -343,7 +343,7 @@ const Mercenary=(()=>{
   body.append(grid);
  }
  async function load(){if(!online()||window.gameFlowState!=='playing')return;const token=generation;try{const r=await LocalServerClient.call('/api/merc/board');if(win&&token===generation){board=r.board;mine=r.mine;render();}}catch(e){if(win&&token===generation){notice=e.message;board=[];render();}}}
- async function run(route,data,ok,reload=false){if(busy)return;busy=true;render();try{await LocalServerClient.act(route,data);notice=ok;}catch(e){notice=e.message;}finally{busy=false;}reopen();if(reload||tab===0||tab===4)load();}
+ async function run(route,data,ok,reload=false){if(busy||!online())return;busy=true;render();try{await LocalServerClient.act(route,data);notice=ok;}catch(e){notice=e.message;}finally{busy=false;}reopen();if(reload||tab===0||tab===4)load();}
  // act() 會重新安裝存檔並重進遊戲，視窗要重新掛回畫面
  function reopen(){if(window.gameFlowState!=='playing'){close();return;}if(!win||!document.body.contains(win)){win=null;open(tab,true);}else render();}
  async function claimReward(){if(busy)return;busy=true;render();try{const r=await LocalServerClient.act('/api/merc/claim',{});const reward=r.reward||{experience:0,gold:0};if(reward.experience&&window.OwnedInventory)OwnedInventory.reward(reward.experience,[]);notice='任務完成：經驗 +'+reward.experience.toLocaleString()+'、金幣 +'+reward.gold.toLocaleString()+'。';window.GameChat?.say('傭兵任務完成，獲得經驗 '+reward.experience.toLocaleString()+'、金幣 '+reward.gold.toLocaleString()+'。','system');}catch(e){notice=e.message;}finally{busy=false;}reopen();}
@@ -369,7 +369,7 @@ const Mercenary=(()=>{
    claim.textContent=remaining>0?'剩餘 '+fmtTime(remaining):'領取獎勵';
    claim.disabled=busy||remaining>0;
   }
-  const contracts=cloudEconomy()?cloudContracts():[contract()].filter(Boolean);
+  const contracts=window.TmCloud?.offlineOnly?[]:cloudEconomy()?cloudContracts():[contract()].filter(Boolean);
   if(window.gameFlowState!=='playing'||!window.FakePlayers?.hireBot||!window.NpcSocial?.adopt){following.clear();return;}
   for(const k of contracts)notifyExpired(k);
   const active=contracts.filter(k=>k.mode==='follow'&&k.until>Date.now());

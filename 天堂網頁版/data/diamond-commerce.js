@@ -199,6 +199,7 @@ const DiamondCommerce=(()=>{
   gachaView(body,'style');
  }
  function exchange(body){
+  if(window.TmCloud?.offlineOnly){body.append(el('p','dc-empty',window.TmCloud.tradeRestrictionMessage));return;}
   if(window.TmCloud?.signedIn){
    const message=cloudTradeAccess===null?'確認交易權限中…':cloudTradeAccess===false?
     window.TmCloud.tradeRestrictionMessage:cloudTradeAccess==='error'?'暫時無法確認交易權限。':'雲端鑽石交易所尚未開放。';
@@ -216,8 +217,8 @@ const DiamondCommerce=(()=>{
   if(!market){body.append(el('p','','讀取商品中…'));return;}if(!rows.length)grid.append(el('div','dc-empty','目前沒有上架商品。'));
   for(const a of rows){const item=INTERFACE_CATALOG.items.find(i=>i.kind+':'+i.id===a.item.key),card=el('article','dc-product');card.append(icon('bag'),el('h3','',(item?.name||a.item.key)+' × '+a.item.count),el('span','dc-price',a.currency==='diamond'?'💎 '+a.price.toLocaleString():'舊版天幣商品｜請下架重售'));const own=a.character_id===window.activeCharacterId,b=button(own?'下架':busy?'處理中…':'購買',()=>{if(confirm(own?'下架並由郵件取回商品？':'花費 '+a.price+' 鑽石購買此商品？'))act(own?'/api/auction/cancel':'/api/auction/buy',{auctionId:a.id});});b.disabled=busy||!own&&a.price>balance();card.append(b);grid.append(card);}body.append(grid);
  }
- async function load(){const token=generation;try{const result=await LocalServerClient.market();if(win&&token===generation){market=result;render();}}catch(e){if(win&&token===generation){notice=e.message;market={auctions:[]};render();}}}
- async function act(route,data){if(busy||level()<30||window.TmCloud?.signedIn)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
+ async function load(){if(window.TmCloud?.offlineOnly)return;const token=generation;try{const result=await LocalServerClient.market();if(win&&token===generation){market=result;render();}}catch(e){if(win&&token===generation){notice=e.message;market={auctions:[]};render();}}}
+ async function act(route,data){if(busy||level()<30||window.TmCloud?.signedIn||window.TmCloud?.offlineOnly)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
  async function loadTradeAccess(token){
   let allowed;
   try{allowed=await window.TmCloud.myTradeAccess();}catch{allowed='error';}

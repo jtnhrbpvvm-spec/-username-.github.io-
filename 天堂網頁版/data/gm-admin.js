@@ -58,25 +58,19 @@ function characterSafety(player,row){
  const reason=document.createElement('input');
  const action=document.createElement('button');
  const accountStatus=document.createElement('p');
- const restrict=document.createElement('button');
  const labels={rejected:'拒絕',corrected:'修正',disabled:'停用',unlocked:'解鎖'};
  reason.placeholder='填寫處置原因';reason.setAttribute('aria-label','處置原因');reason.maxLength=250;
  action.type='button';action.disabled=true;
- restrict.type='button';restrict.disabled=true;restrict.textContent='永久標記異常帳號';
  let state,loaded=false;
- async function accountRestriction(mark=false){
-  restrict.disabled=true;
+ async function accountRestriction(){
   try{
    const restriction=await rpc('tm_gm_account_trade_restriction',{p_user:player.userId,
-    p_character:player.characterId,p_reason:mark?reason.value.trim():null});
+    p_character:player.characterId,p_reason:null});
    accountStatus.textContent=restriction.restricted?
-    '帳號永久停用鑽石交易與傭兵系統｜'+restriction.reason+
+    '帳號永久停用網路功能｜'+restriction.reason+
     '｜'+new Date(restriction.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):
-    '帳號的鑽石交易與傭兵系統可使用';
-   restrict.hidden=restriction.restricted;
-   restrict.disabled=restriction.restricted;
-   if(mark)reason.value='';
-  }catch(error){accountStatus.textContent=error.message;restrict.disabled=!mark;}
+    '帳號的網路功能可使用';
+  }catch(error){accountStatus.textContent=error.message;}
  }
  async function update(command){
   status.textContent='讀取角色狀態…';action.disabled=true;
@@ -101,12 +95,8 @@ function characterSafety(player,row){
   if(!reason.value.trim()){status.textContent='請填寫處置原因。';reason.focus();return;}
   if(window.confirm('確定要'+(command==='disable'?'停用':'解鎖')+'角色「'+player.name+'」？'))update(command);
  };
- restrict.onclick=()=>{
-  if(!reason.value.trim()){accountStatus.textContent='請填寫處置原因。';reason.focus();return;}
-  if(window.confirm('永久停用此帳號所有角色的鑽石交易與傭兵系統？這項標記無法從 GM 後台解除。'))accountRestriction(true);
- };
  row.addEventListener('toggle',()=>{if(row.open&&!loaded){update('read');accountRestriction();}});
- section.append(status,reason,action,logs,accountStatus,restrict);
+ section.append(status,reason,action,logs,accountStatus);
  return section;
  }
 const search=document.querySelector('#player-search');
