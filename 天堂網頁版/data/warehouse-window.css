@@ -67,14 +67,26 @@
 .warehouse-hint, .warehouse-feedback { font-size: 12px; }
 .warehouse-feedback { min-height: 17px; color: #9bd4c3; }
 .warehouse-feedback.is-error { color: #ffa999; }
-.warehouse-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; flex: 1 1 260px; min-height: 154px; }
+.warehouse-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); gap: 12px; flex: 1 1 260px; min-height: 154px; }
 .warehouse-column { display: flex; flex-direction: column; min-height: 0; }
 .warehouse-column-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
 .warehouse-column-heading h3 { font-size: 14px; }
 .warehouse-column-heading span { color: #afa99f; font-size: 12px; }
 .warehouse-bag h3 { color: #93dbe2; }
 .warehouse-store h3 { color: #ecc37c; }
-.warehouse-list { display: grid; align-content: start; gap: 4px; min-height: 0; padding-right: 3px; overflow: auto; scrollbar-color: #826c50 #202024; }
+.warehouse-list {
+  display: grid;
+  align-content: start;
+  flex: 1 1 0;
+  gap: 4px;
+  min-height: 0;
+  padding-right: 3px;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  scrollbar-color: #826c50 #202024;
+}
+.shared-warehouse .warehouse-item { touch-action: pan-y; }
 .shared-warehouse .warehouse-item {
   display: grid;
   grid-template-columns: 24px minmax(0,1fr) auto;

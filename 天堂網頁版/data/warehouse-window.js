@@ -98,6 +98,9 @@ window.WarehouseWindow = (() => {
     function column(label,cls){
       const wrap=element('section','warehouse-column '+cls),bar=element('div','warehouse-column-heading');
       const count=element('span'),rows=element('div','warehouse-list');
+      rows.tabIndex=0;
+      rows.setAttribute('role','region');
+      rows.setAttribute('aria-label',label);
       bar.append(element('h3','',label),count);wrap.append(bar,rows);columns.append(wrap);
       return {rows,count};
     }
