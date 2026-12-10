@@ -10,7 +10,7 @@ window.ShopEconomy=(()=>{
   for(const row of rows){if(row[5]||!cheapest.has(row[0]))continue;const cap=Math.floor(cheapest.get(row[0]));if(row[4]>cap){changes.push({npc:+npc,item:row[0],old:row[4],price:cap});row[4]=cap;}}
  }
  for(const [id,price] of cheapest){const item=items.get(id);if(!item)continue;const key=item.kind+':'+id,cap=Math.floor(price);if(AUTO_SELL_DATA.prices[key]>cap)AUTO_SELL_DATA.prices[key]=cap;}
- const pricedBooks=new Set();
+ const pricedBooks=new Set(),classBookRoles=['幻術師','戰士','龍騎士'];
  for(const [npc,rows] of Object.entries(NATIVE_NPC_DIALOGS.shops)){
   if((NATIVE_NPC_DIALOGS.actions[npc]?.currency||40308)!==40308)continue;
   for(const [id,,,,price,enchant] of rows)if(!enchant&&price>0)pricedBooks.add(id);
@@ -19,9 +19,12 @@ window.ShopEconomy=(()=>{
   const {kind,id,type}=item,key=kind+':'+id;
   const rule=ITEM_USE_RULES.definitions[key];
   if(kind!=='etcitem'||(type!=='spellbook'&&!(rule?.useType==='book'&&rule.handler?.startsWith('skill.'))))continue;
-  if(AUTO_SELL_DATA.prices[key]>0||pricedBooks.has(id)||(cheapest.get(id)??Infinity)<5000)continue;
-  skillBookResale.set(id,5000);
-  AUTO_SELL_DATA.prices[key]=5000;
+  if((cheapest.get(id)??Infinity)<5000)continue;
+  const hasPrice=AUTO_SELL_DATA.prices[key]>0||pricedBooks.has(id);
+  const book=playerSkillData.books[id];
+  const isClassBook=book&&classBookRoles.some(role=>Object.hasOwn(book.min,role));
+  if(!hasPrice||isClassBook)skillBookResale.set(id,5000);
+  if(!hasPrice)AUTO_SELL_DATA.prices[key]=5000;
  }
  return {changes,skillBookResale,minimumBuy:id=>cheapest.get(Number(id))??null};
 })();

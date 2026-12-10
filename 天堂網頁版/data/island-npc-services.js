@@ -4,6 +4,7 @@ const IslandNpcServices = (() => {
   for(const item of INTERFACE_CATALOG.items)if(!item.icon&&iconOverrides[item.gfx])item.icon=iconOverrides[item.gfx];
   const content = document.querySelector('#panelContent');
   const catalog = new Map(INTERFACE_CATALOG.items.map(item=>[item.id,item]));
+  const etcCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='etcitem').map(item=>[item.id,item]));
   const dollCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='etcitem'&&DOLL_RESALE_PRICES.has(item.id)).map(item=>[item.id,item]));
   const button = (label,action) => {
     const control = uiElement('button','classic-use',label);
@@ -47,10 +48,10 @@ const IslandNpcServices = (() => {
       const rows=secondary?[
         ...shopRows.filter(row=>!bookPrices?.has(row[0])||row[4]>0||row[5]),
         ...Array.from(resale,([id,price])=>[id,0,-1,1,price,0])
-          .filter(([id])=>bookPrices?.has(id)||!shopRows.some(row=>row[0]===id&&row[4]>=0&&!row[5]))
+          .filter(([id])=>!shopRows.some(row=>row[0]===id&&!row[5]&&(bookPrices?.has(id)?row[4]>0:row[4]>=0)))
       ]:shopRows;
       for (const [itemId,,buy,pack,sell,enchant] of rows) {
-        const item = (secondary?dollCatalog.get(itemId):null)||catalog.get(itemId);
+        const item = (secondary?(bookPrices?.has(itemId)?etcCatalog.get(itemId):dollCatalog.get(itemId)):null)||catalog.get(itemId);
         const price = secondary?sell:buy, count = secondary?1:Math.max(1,pack);
         if (!item || price < 0 || enchant || secondary&&!OwnedInventory.items.some(e=>!e.slot&&e.item.id===itemId)) continue;
         const key=item.kind+':'+item.id;
