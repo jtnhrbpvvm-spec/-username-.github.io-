@@ -387,7 +387,8 @@ const TmCloud=(()=>{
   }catch(error){
    user=null;
    if(sdkLoad)await sdkLoad.then(client=>client.auth.signOut({scope:'local'})).catch(()=>{});
-   say(/not confirmed/i.test(error.message)?'請先到信箱完成驗證。':/invalid.*(credentials|login)/i.test(error.message)?'電子郵件或密碼錯誤。':'無法登入，請確認信箱已驗證、網路可用後重試。');
+   say(error.code==='PGRST202'?'已驗證帳號，但雲端角色同步功能尚未安裝完整。':
+    /not confirmed/i.test(error.message)?'請先到信箱完成驗證。':/invalid.*(credentials|login)/i.test(error.message)?'電子郵件或密碼錯誤。':'無法登入，請確認信箱已驗證、網路可用後重試。');
    return false;
   }finally{authBusy=false;}
  }
@@ -403,7 +404,6 @@ const TmCloud=(()=>{
    selectionMessage(offlineOnlyMessage);
   }
   try{
-   if(await myTradeAccess()===false){openLocalSave();return;}
    install(await rpc('tm_load_roster'));
    if(progressEnabled){
     for(const character of CharacterStore.load(accountKey()))if(character)progressQueue.add(character.id);
