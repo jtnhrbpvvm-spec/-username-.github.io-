@@ -61,14 +61,22 @@ search.onsubmit=async event=>{
   for (const player of players) {
    const row=document.createElement('details');
    const title=document.createElement('summary');
+   const vitals=document.createElement('pre');
    const equipment=document.createElement('pre');
    const pick=document.createElement('button');
    title.textContent=player.name+'｜'+player.role;
+   const labels={str:'力量',dex:'敏捷',con:'體質',wis:'精神',cha:'魅力',int:'智力'};
+   const attrs=Object.entries(labels).map(([key,label])=>label+' '+(player.attributes?.[key]??'—')).join('｜');
+   vitals.textContent=[
+    attrs,
+    '基礎 HP 上限 '+(player.baseMaxHp??'—')+'｜基礎 MP 上限 '+(player.baseMaxMp??'—'),
+    '存檔 HP '+(player.hp??'—')+' / '+(player.maxHp??'—')+'｜存檔 MP '+(player.mp??'—')+' / '+(player.maxMp??'—')
+   ].join('\n');
    equipment.textContent=player.equipment.map(item=>item.slot+' '+(catalog.get(item.key)||item.key)+' +'+(item.enchant||0)).join('\n')||'目前無已同步的穿戴裝備。';
    pick.type='button';
    pick.textContent='選為贈禮對象';
    pick.onclick=()=>{selected=player;document.querySelector('#target').textContent=player.name;};
-   row.append(title,equipment,pick);
+   row.append(title,vitals,equipment,pick);
    results.append(row);
   }
   statusLine.textContent='找到 '+players.length+' 名角色。';
