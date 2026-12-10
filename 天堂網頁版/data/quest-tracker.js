@@ -117,6 +117,9 @@ const QuestTracker=(()=>{
   }
   if(lv.length)parts.push(section('等級任務',lv));if(merc.length)parts.push(section('傭兵任務',merc));content.replaceChildren(...parts);content.scrollTop=scroll;
  }
+ window.addEventListener('tianmo-wallet-changed',()=>{
+  if(formal()&&expanded)refreshWallet();
+ });
  setExpanded(false);new ResizeObserver(()=>{if(!root.hidden)position();}).observe(game);
  setInterval(tick,1000);return {refresh:tick,toggle:()=>setExpanded(!expanded),get expanded(){return expanded;}};
 })();window.QuestTracker=QuestTracker;

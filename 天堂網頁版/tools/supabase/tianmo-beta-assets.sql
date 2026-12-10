@@ -22,6 +22,8 @@ declare
  stale boolean;
  item_count integer;
  distinct_count integer;
+ skill_state jsonb;
+ cloud_with_imports jsonb;
 begin
  if actor is null or not exists(
   select 1 from auth.users where id=actor and email_confirmed_at is not null
@@ -48,7 +50,7 @@ begin
    then raise exception 'TM_CHARACTER'; end if;
   if jsonb_typeof(entry) is distinct from 'object'
    or not (entry ?& array['inventory','diamonds','collection','cards','tdj','bossEnchant'])
-   or entry-array['inventory','diamonds','collection','cards','tdj','bossEnchant'] <> '{}'::jsonb
+   or entry-array['inventory','diamonds','collection','cards','tdj','bossEnchant','skills'] <> '{}'::jsonb
    or jsonb_typeof(entry->'inventory') is distinct from 'array'
    or jsonb_typeof(entry->'collection') is distinct from 'array'
    or jsonb_typeof(entry->'diamonds') is distinct from 'number'
@@ -59,6 +61,21 @@ begin
    or jsonb_typeof(entry->'bossEnchant') not in ('object','null')
    then raise exception 'TM_FORMAT'; end if;
   if jsonb_array_length(entry->'inventory')>200 then raise exception 'TM_FORMAT'; end if;
+  if entry ? 'skills' then
+   skill_state:=entry->'skills';
+   if jsonb_typeof(skill_state) is distinct from 'object'
+    or jsonb_typeof(skill_state->'ids') is distinct from 'array'
+    or jsonb_typeof(skill_state->'element') is distinct from 'string'
+    or (skill_state->>'element') not in ('','地','風','水','火')
+    or skill_state-array['ids','element','resets']<>'{}'::jsonb
+    or (skill_state ? 'resets' and (jsonb_typeof(skill_state->'resets')<>'number'
+     or skill_state->>'resets' !~ '^[0-9]{1,9}$')) then raise exception 'TM_FORMAT'; end if;
+   if jsonb_array_length(skill_state->'ids')>1000
+    or exists(select 1 from jsonb_array_elements(skill_state->'ids') id
+      where jsonb_typeof(id)<>'number' or id::text !~ '^[1-9][0-9]{0,8}$')
+    or (select count(distinct id) from jsonb_array_elements(skill_state->'ids') id)
+       <>jsonb_array_length(skill_state->'ids') then raise exception 'TM_FORMAT'; end if;
+  end if;
   bag:=bag||(entry->'inventory');
  end loop;
  -- 同一件裝備不能同時出現在兩個角色背包或共用倉庫。
@@ -72,10 +89,31 @@ begin
 
  insert into public.tm_beta_account_assets(user_id,snapshot) values(actor,p_snapshot) on conflict do nothing;
  select * into assets from public.tm_beta_account_assets where user_id=actor for update;
+ for cid,entry in select key,value from jsonb_each(p_snapshot->'characters') loop
+  skill_state:=assets.snapshot #> array['characters',cid,'skills'];
+  if skill_state is not null and not (entry ? 'skills') then
+   p_snapshot:=jsonb_set(p_snapshot,array['characters',cid,'skills'],skill_state);
+  end if;
+ end loop;
  stale:=assets.snapshot<>p_snapshot and p_revision is distinct from assets.revision;
  if not stale and assets.snapshot<>p_snapshot then
   update public.tm_beta_account_assets set snapshot=p_snapshot,revision=revision+1,updated_at=now()
   where user_id=actor returning * into assets;
+ elsif stale then
+  -- An older device may be the sole copy of learned skills. Import that field
+  -- once without accepting its stale inventory, equipment or warehouse.
+  cloud_with_imports:=assets.snapshot;
+  for cid,entry in select key,value from jsonb_each(p_snapshot->'characters') loop
+   if entry ? 'skills' and cloud_with_imports #> array['characters',cid] is not null
+    and cloud_with_imports #> array['characters',cid,'skills'] is null
+    and (entry->'skills'->'ids'<>'[]'::jsonb or entry->'skills'->>'element'<>'') then
+    cloud_with_imports:=jsonb_set(cloud_with_imports,array['characters',cid,'skills'],entry->'skills');
+   end if;
+  end loop;
+  if cloud_with_imports<>assets.snapshot then
+   update public.tm_beta_account_assets set snapshot=cloud_with_imports,revision=revision+1,updated_at=now()
+   where user_id=actor returning * into assets;
+  end if;
  end if;
  return jsonb_build_object('revision',assets.revision,'snapshot',assets.snapshot,'conflict',stale);
 end; $$;

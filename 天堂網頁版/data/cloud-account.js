@@ -116,16 +116,27 @@ const TmCloud=(()=>{
   cards:'lineage-web-transform-cards-v1:'+id,
   tdj:'lineage-web-tdj-systems-v1:'+id
  });
- function readAssets(row){
+ const linkedSkills=new Set();
+ function readAssets(row,account){
   const keys=assetKeys(row.id);
+  const skills=row.skills;
+  let syncSkills=false;
+  if(Array.isArray(skills?.ids)){
+   syncSkills=linkedSkills.has(account+':'+row.id)||!!(skills.element||skills.resets);
+   if(!syncSkills&&skills.ids.length){
+    const automatic=DBGameRules.automaticSkills(row.role,row.level||1).ids;
+    syncSkills=skills.ids.some(id=>!automatic.includes(id));
+   }
+  }
   return {
    inventory:row.inventory||[],diamonds:row.diamonds||0,collection:row.collection||[],
    cards:JSON.parse(localStorage.getItem(keys.cards)||'null'),
-   tdj:JSON.parse(localStorage.getItem(keys.tdj)||'null'),bossEnchant:row.bossEnchant||null
+   tdj:JSON.parse(localStorage.getItem(keys.tdj)||'null'),bossEnchant:row.bossEnchant||null,
+   ...(syncSkills?{skills}:{}),
   };
  }
  function accountAssets(key,rows=CharacterStore.load(key)){
-  return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,readAssets(row)])),
+  return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,readAssets(row,key)])),
    warehouse:CharacterStore.warehouse(key)};
  }
  async function syncAssets(force){
@@ -140,13 +151,16 @@ const TmCloud=(()=>{
   const rows=CharacterStore.load(key),latest=accountAssets(key,rows);
   const changed=JSON.stringify(latest)!==sent;
   const restore=data.conflict===true||(!changed&&force);
+  for(const [id,asset] of Object.entries(data.snapshot.characters))
+   if(asset.skills)linkedSkills.add(key+':'+id);
   if(restore){
    const remote=data.snapshot;
    if(data.conflict)localStorage.setItem('lineage-cloud-account-assets-backup:'+key,JSON.stringify(latest));
    const saved=prevSave(key,rows.map(row=>{
     if(!row||!Object.hasOwn(remote.characters,row.id))return row;
     const asset=remote.characters[row.id];
-    return {...row,inventory:asset.inventory,diamonds:asset.diamonds,collection:asset.collection,bossEnchant:asset.bossEnchant};
+    return {...row,inventory:asset.inventory,diamonds:asset.diamonds,collection:asset.collection,bossEnchant:asset.bossEnchant,
+     ...(asset.skills?{skills:asset.skills}:{})};
    }),remote.warehouse);
    for(const row of saved){
     if(!row||!Object.hasOwn(remote.characters,row.id))continue;
@@ -166,7 +180,7 @@ const TmCloud=(()=>{
      entrySelectedSlot=saved.findIndex(row=>row?.id===window.activeCharacterId);
      setEntryScreen('selection');
      updateEntrySelection();
-     selectionMessage('另一個裝置已更新裝備、背包或倉庫，已讀取雲端存檔。');
+     selectionMessage('已讀取另一個裝置同步的裝備、背包、倉庫或技能。');
     }
    }
   }else assetBaseline=sent;

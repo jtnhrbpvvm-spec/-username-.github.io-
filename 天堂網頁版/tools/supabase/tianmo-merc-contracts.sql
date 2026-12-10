@@ -123,6 +123,9 @@ begin
   if exists(select 1 from public.tm_daily_gameplay_goals g where g.user_id=actor
    and g.character_id=p_character_id and g.task_day=contract_day) then
    perform public.tm_record_gameplay_wallet_event(actor,p_character_id,p_request_id,'merc','{}'::jsonb);
+  else
+   -- The first online hire is the server-verified daily mercenary task in slot 5.
+   perform public.tm_record_daily_wallet_task(actor,p_character_id,contract_day,5,p_request_id);
   end if;
  end if;
  return jsonb_build_object('contractId',receipt.contract_id,'cost',receipt.cost,'fee',receipt.fee,'snapshot',receipt.snapshot,
