@@ -15,6 +15,8 @@ window.WarehouseWindow = (() => {
   const movable = entry => !entry.slot&&!entry.locked;
   const coinCount = rows => rows.reduce((sum,entry)=>sum+(entry.key===COINS&&movable(entry)?entry.count:0),0);
 
+  let refreshGift=null;
+  window.addEventListener('tianmo-gm-warehouse-delivered',()=>refreshGift?.());
   function open(fee){
     const overlay=document.querySelector('#panel'), content=document.querySelector('#panelContent');
     const closeControl=overlay.querySelector('#close');
@@ -147,6 +149,10 @@ window.WarehouseWindow = (() => {
       render();
     }
     kind.onchange=updateTypes;type.onchange=wearable.onchange=search.oninput=()=>render();
+    refreshGift=()=>{
+      if(!host.isConnected||overlay.hidden)return;
+      render('GM 禮物已送達帳號倉庫。');
+    };
     selectWarehouse(false);close.focus({preventScroll:true});
     return true;
   }

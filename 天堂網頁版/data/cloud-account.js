@@ -139,12 +139,44 @@ const TmCloud=(()=>{
   return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,readAssets(row,key)])),
    warehouse:CharacterStore.warehouse(key)};
  }
+ let lastGiftCheck=0, lastGiftAccount='', giftWarehouseLock=null;
+ async function syncLiveGmWarehouse(key,revisionKey){
+  const characterId=window.activeCharacterId,previous=localStorage.getItem(revisionKey);
+  const inventory=window.OwnedInventory;
+  if(previous===null||entryAccount!==key||window.gameFlowState!=='playing'||inventory?.owner!==characterId)return;
+  const now=Date.now();
+  if(lastGiftAccount===key&&now-lastGiftCheck<24000)return;
+  const warehouse=inventory.warehouse;
+  giftWarehouseLock=characterId;
+  try{
+   const result=await rpc('tm_sync_live_gm_warehouse',{p_character_id:characterId,p_revision:Number(previous),p_warehouse:warehouse});
+   lastGiftCheck=now;lastGiftAccount=key;
+   if(!result||!user||accountKey()!==key||inventory.owner!==characterId)return;
+   if(inventory.validateWarehouse(result.warehouse))throw Error('雲端倉庫資料有誤。');
+   const saved=prevSave(key,CharacterStore.load(key),result.warehouse);
+   if(entryAccount===key)entryCharacters=saved;
+   inventory.installCloudWarehouse(result.warehouse);
+   localStorage.setItem(revisionKey,String(result.revision));
+   if(assetBaseline!==null){
+    const acknowledged=JSON.parse(assetBaseline);
+    acknowledged.warehouse=CharacterStore.warehouse(key);
+    assetBaseline=JSON.stringify(acknowledged);
+   }
+   window.dispatchEvent(new Event('tianmo-gm-warehouse-delivered'));
+   window.GameChat?.say('GM 禮物已送達帳號倉庫。','system');
+  }catch(error){
+   if(error.code!=='PGRST202')throw error;
+   lastGiftCheck=now;lastGiftAccount=key;
+  }finally{giftWarehouseLock=null;}
+ }
  async function syncAssets(force){
-  const key=accountKey(),payload=accountAssets(key);
+  const key=accountKey(),revisionKey='lineage-cloud-assets-revision:'+key;
+  await syncLiveGmWarehouse(key,revisionKey);
+  if(!user||accountKey()!==key)return;
+  const payload=accountAssets(key);
   if(revision===0&&!Object.keys(payload.characters).length&&!payload.warehouse.length)return;
   const sent=JSON.stringify(payload);
   if(!force&&assetBaseline===sent)return;
-  const revisionKey='lineage-cloud-assets-revision:'+key;
   const previous=localStorage.getItem(revisionKey);
   const data=await rpc('tm_sync_beta_account_assets',{p_revision:previous===null?null:Number(previous),p_snapshot:payload});
   if(!user||accountKey()!==key)return;
@@ -817,7 +849,7 @@ const TmCloud=(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();
  },10000);
  handleEmailLink();
- return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},
+ return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
