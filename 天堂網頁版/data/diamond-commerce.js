@@ -30,25 +30,27 @@ const DiamondCommerce=(()=>{
   const status=el('p','dc-notice',notice);status.setAttribute('role','status');win.append(status);
  }
  function shop(body){
-  if(usesCloudWallet()){body.append(el('p','dc-empty','雲端商城購買尚未開放。'));return;}
   if(tab){body.append(el('div','dc-empty',shopTabs[tab]+'商品準備中｜使用貨幣：鑽石'));return;}
   const grid=el('div','dc-products');
   for(const product of DIAMOND_SHOP_PRODUCTS){
    const item=INTERFACE_CATALOG.items.find(i=>i.kind==='etcitem'&&i.id===product.itemId);
    if(!item)continue;
    const card=el('article','dc-product');
-   const buy=button(busy?'處理中…':'購買',()=>buyProduct(product,item.name));
-   buy.disabled=busy||balance()<product.cost;
+   const pending=usesCloudWallet()?window.TmCloud.pendingDiamondShopItem():null;
+   const retry=pending===product.itemId;
+   const buy=button(busy?'處理中…':retry?'確認上次購買':'購買',()=>buyProduct(product,item.name,retry));
+   buy.disabled=busy||(!retry&&(pending!==null||balance()<product.cost));
    card.append(itemIcon(item),el('h3','',item.name+' × '+product.count),el('span','dc-price','💎 '+product.cost+' 鑽石'),buy);
    grid.append(card);
   }
   body.append(grid);
  }
- async function buyProduct(product,name){
-  if(usesCloudWallet()||busy||window.gameFlowState!=='playing'||!confirm('花費 '+product.cost+' 鑽石購買 '+name+' × '+product.count+'？'))return;
+ async function buyProduct(product,name,retry=false){
+  if(busy||window.gameFlowState!=='playing'||(!retry&&!confirm('花費 '+product.cost+' 鑽石購買 '+name+' × '+product.count+'？')))return;
   busy=true;notice='';render();
   try{
-   if(window.LocalServerClient?.online)await LocalServerClient.act('/api/shop/diamond',{itemId:product.itemId});
+   if(usesCloudWallet()){await TmCloud.buyDiamondShopItem(product.itemId);await loadCloudGacha();}
+   else if(window.LocalServerClient?.online)await LocalServerClient.act('/api/shop/diamond',{itemId:product.itemId});
    else GameEntry.buyDiamondProduct(product.itemId);
    notice='已購買 '+name+' × '+product.count+'。';
   }catch(error){notice=error.message;}finally{busy=false;render();}
@@ -209,5 +211,8 @@ const DiamondCommerce=(()=>{
  async function act(route,data){if(busy||level()<30)return;busy=true;render();try{await LocalServerClient.act(route,data);notice='操作完成。';await load();}catch(e){notice=e.message;}finally{busy=false;render();}}
  function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;render();if(usesCloudWallet())loadCloudGacha();else if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
+ window.addEventListener('tianmo-wallet-changed',()=>{
+  if(win&&usesCloudWallet()&&!busy)loadCloudGacha();
+ });
  return {open,close,get balance(){return balance();}};
 })();window.DiamondCommerce=DiamondCommerce;

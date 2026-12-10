@@ -12,6 +12,9 @@ const Mercenary=(()=>{
  let cloudPoints=null;
  let cloudBoard=null,cloudOwner=null;
  const cloudEconomy=()=>!!window.TmCloud?.mercenaryEnabled;
+ window.addEventListener('tianmo-wallet-changed',()=>{
+  if(win&&cloudEconomy()&&!busy)loadCloudBoard();
+ });
  const me=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)||null;
  const contract=()=>cloudEconomy()?(cloudOwner===window.activeCharacterId?cloudBoard?.contract||null:null):me()?.mercContract||null;
  const online=()=>!!window.LocalServerClient?.online;

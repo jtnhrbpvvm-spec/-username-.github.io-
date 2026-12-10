@@ -18,7 +18,7 @@ const TmCloud=(()=>{
  let sdkLoad,user=null,revision=0,acknowledged='',pending=null,saving=null,inFlight=null,timer=null,authBusy=false,recoveryOpen=false;
  const progressEnabled=config.progressEnabled===true;
  const checkpointEnabled=progressEnabled&&config.checkpointEnabled===true;
- const assetsEnabled=config.assetsSyncEnabled===true&&config.economyEnabled!==true;
+ const assetsEnabled=config.assetsSyncEnabled===true;
  let assetBaseline=null;
  let assetFlight=null;
  const progressQueue=new Set();
@@ -501,6 +501,10 @@ const TmCloud=(()=>{
   });
  }
  const signedInCharacter=()=>!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ function notifyDiamondWalletChanged(characterId){
+  if(signedInCharacter()&&window.activeCharacterId===characterId)
+   window.dispatchEvent(new CustomEvent('tianmo-wallet-changed',{detail:{characterId}}));
+ }
  if(config.gmBroadcastsEnabled===true){
   let receiving=false;
   const displayed=new Set();
@@ -549,6 +553,39 @@ const TmCloud=(()=>{
   if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
   return loadGachaEconomy(window.activeCharacterId);
  }
+ const mallPurchaseKey=()=> 'lineage-cloud-mall:'+user.id+':'+window.activeCharacterId;
+ function pendingDiamondShopItem(){
+  if(!economyEnabled())return null;
+  try{return JSON.parse(localStorage.getItem(mallPurchaseKey())||'null')?.itemId??null;}
+  catch{return null;}
+ }
+ async function buyDiamondShopItem(itemId){
+  if(!economyEnabled()||!assetsEnabled)throw Error('雲端商城購買尚未開放。');
+  const account=user.id,characterId=window.activeCharacterId;
+  const key=mallPurchaseKey();
+  const pending=JSON.parse(localStorage.getItem(key)||'null')||{itemId,id:crypto.randomUUID()};
+  if(pending.itemId!==itemId)throw Error('請先確認上一筆購買。');
+  if(!saveActiveCharacter())throw Error('目前無法儲存背包。');
+  await flush();
+  if(user?.id!==account||!economyEnabled()||window.activeCharacterId!==characterId)
+   throw Error('角色已更換，請重新購買。');
+  localStorage.setItem(key,JSON.stringify(pending));
+  let receipt;
+  try{
+   receipt=await rpc('tm_buy_diamond_shop_item',{p_character_id:characterId,p_item_id:itemId,p_request_id:pending.id});
+  }catch(error){
+   const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
+   const messages={TM_NO_DIAMONDS:'鑽石不足。',TM_SHOP_BAG_FULL:'背包已滿。',TM_SHOP_SYNC:'請先同步背包。',TM_FORMAT:'商品資料有誤。'};
+   if(messages[code]){localStorage.removeItem(key);throw Error(messages[code]);}
+   throw Error('購買結果尚未確認，請重試同一項商品。');
+  }
+  localStorage.removeItem(key);
+  if(user?.id===account){
+   notifyDiamondWalletChanged(characterId);
+   await flushAssets(true).catch(()=>{});
+  }
+  return receipt;
+ }
  async function getMercShopPoints(){
   if(!mercenaryEnabled())throw Error('雲端傭兵點數商店尚未開放。');
   return rpc('tm_get_merc_shop_points',{p_character_id:window.activeCharacterId});
@@ -567,6 +604,7 @@ const TmCloud=(()=>{
  }
  const registerMerc=(price,snapshot)=>cloudMercRpc('tm_register_paid_merc',{p_hourly_price:price,p_snapshot:snapshot});
  async function hireMerc(merc,hours){
+  const characterId=window.activeCharacterId;
   const key=mercHireKey();
   const quote=JSON.stringify([merc.listingId,hours,merc.price]);
   const pending=JSON.parse(localStorage.getItem(key)||'null');
@@ -577,6 +615,7 @@ const TmCloud=(()=>{
    const result=await cloudMercRpc('tm_hire_merc_listing',{p_listing_id:merc.listingId,
     p_hours:hours,p_hourly_price:merc.price,p_request_id:id});
    if(JSON.parse(localStorage.getItem(key)||'null')?.id===id)localStorage.removeItem(key);
+   notifyDiamondWalletChanged(characterId);
    return result;
   }catch(error){
    if(/\bTM_(NO_DIAMONDS|QUOTE_CHANGED|MERC_BUSY|MERC_UNAVAILABLE|FORMAT)\b/.test(error.message))
@@ -622,6 +661,7 @@ const TmCloud=(()=>{
    const data=await rpc('tm_draw_gacha',{p_character_id:characterId,p_request_id:pending.id,
     p_kind:kind,p_count:count,p_expected_tickets:expectedTickets});
    if(localStorage.getItem(key)===JSON.stringify(pending))localStorage.removeItem(key);
+   notifyDiamondWalletChanged(characterId);
    return rememberPrizes(account,characterId,data);
   }catch(error){
    const code=/\bTM_[A-Z_]+\b/.exec(error.message||'')?.[0];
@@ -644,7 +684,10 @@ const TmCloud=(()=>{
  Object.assign(loginInput,{type:'email',maxLength:254,placeholder:'輸入已驗證的電子郵件'});
  Object.assign(passwordInput,{autocomplete:'current-password',placeholder:'輸入密碼'});
  message('.entry-note','以電子郵件和密碼登入。雲端目前同步角色名冊。');
- message('.selection-bottom small',assetsEnabled?'裝備、背包、倉庫、鑽石與收藏會同步到雲端測試存檔。':progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
+ const assetMessage=config.economyEnabled===true
+  ?'裝備、背包、倉庫與收藏會同步到雲端。鑽石由雲端錢包結算。'
+  :'裝備、背包、倉庫、鑽石與收藏會同步到雲端測試存檔。';
+ message('.selection-bottom small',assetsEnabled?assetMessage:progressEnabled?'角色名冊、等級與經驗會同步到雲端。':'角色名冊會同步到雲端。此階段的遊戲進度保存在本機。');
  const form=document.querySelector('#login-form'),links=el('div','tm-cloud-links');
  css();
  for(const [label,action] of [['註冊帳號',openRegister],['忘記密碼',openForgot]]){
@@ -672,5 +715,5 @@ const TmCloud=(()=>{
  return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
-  getMercBoard,registerMerc,hireMerc};
+  getMercBoard,registerMerc,hireMerc,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;
