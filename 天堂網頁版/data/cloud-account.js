@@ -22,6 +22,7 @@ const TmCloud=(()=>{
  const checkpointEnabled=progressEnabled&&config.checkpointEnabled===true;
  const assetsEnabled=config.assetsSyncEnabled===true;
  let assetBaseline=null;
+ let verifiedVitalStamp=null;
  let assetFlight=null;
  const progressQueue=new Set();
  let progressTimer=null,progressFlight=null,enterSyncing=false;
@@ -130,6 +131,11 @@ const TmCloud=(()=>{
  };
  async function flush(){
   await flushRoster();
+  if(user&&checkpointEnabled&&entryAccount===accountKey()&&window.gameFlowState==='playing'){
+   const active=CharacterStore.load(accountKey()).find(row=>row?.id===window.activeCharacterId);
+   const proof=vitalAssetProof(active,checkpointOf(active));
+   if(proof&&proof.stamp!==verifiedVitalStamp)progressQueue.add(active.id);
+  }
   await flushProgress();
   await flushAssets();
  }
@@ -159,6 +165,18 @@ const TmCloud=(()=>{
  function accountAssets(key,rows=CharacterStore.load(key)){
   return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,readAssets(row,key)])),
    warehouse:CharacterStore.warehouse(key)};
+ }
+ function vitalAssetProof(character,checkpoint){
+  if(!user||!assetsEnabled||!assetBaseline||!checkpoint||window.gameFlowState!=='playing'||
+   entryAccount!==accountKey()||character.id!==window.activeCharacterId||
+   checkpoint.maxHp!==maxHp||checkpoint.maxMp!==maxMp)return null;
+  const key=accountKey(),revision=Number(localStorage.getItem('lineage-cloud-assets-revision:'+key));
+  if(!Number.isSafeInteger(revision)||revision<1)return null;
+  const saved=JSON.parse(assetBaseline).characters[character.id];
+  const current=readAssets(character,key);
+  const fields=['inventory','collection','tdj'];
+  if(!saved||fields.some(field=>JSON.stringify(saved[field])!==JSON.stringify(current[field])))return null;
+  return {revision,stamp:JSON.stringify([key,character.id,revision,checkpoint,character.experience])};
  }
  let lastGiftCheck=0, lastGiftAccount='', giftWarehouseLock=null;
  async function syncLiveGmWarehouse(key,revisionKey){
@@ -277,9 +295,10 @@ const TmCloud=(()=>{
   if(!character)return;
   const sent=PlayerProgression.initialExperience(character);
   const sentCheckpoint=checkpointEnabled?checkpointOf(character):null;
+  const proof=vitalAssetProof(character,sentCheckpoint);
   const remote=await rpc(checkpointEnabled?'tm_sync_character_checkpoint':'tm_sync_experience',{
    p_character_id:id,p_experience:sent,p_revision:character.cloudProgress?.revision??null,
-   ...(checkpointEnabled?{p_checkpoint:sentCheckpoint}:{})
+   ...(checkpointEnabled?{p_checkpoint:proof?{...sentCheckpoint,vitalsAssetRevision:proof.revision}:sentCheckpoint}:{})
   });
   if(!user||accountKey()!==key)return;
   if(remote.error==='TM_CHARACTER_DISABLED'||remote.error==='TM_FORMAT'){
@@ -299,6 +318,7 @@ const TmCloud=(()=>{
   if(!Number.isSafeInteger(remote.experience)||!Number.isSafeInteger(remote.revision)||
    remote.experience<0||remote.experience>PlayerProgression.maxExperience||remote.revision<0)
    throw Error('雲端經驗資料有誤。');
+  if(proof)verifiedVitalStamp=proof.stamp;
   const current=CharacterStore.load(key),slot=current.findIndex(row=>row?.id===id);
   if(slot<0)return;
   const latest=PlayerProgression.initialExperience(current[slot]);
