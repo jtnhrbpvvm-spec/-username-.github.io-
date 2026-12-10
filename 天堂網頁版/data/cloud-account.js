@@ -610,30 +610,41 @@ const TmCloud=(()=>{
  }
  const mercHireKey=()=> 'lineage-cloud-merc-hire:'+user.id+':'+window.activeCharacterId;
  async function getMercBoard(){
-  const key=mercHireKey();
-  const result=await cloudMercRpc('tm_get_paid_merc_board');
-  const pending=JSON.parse(localStorage.getItem(key)||'null');
-  if(pending&&pending.id===result.contract?.contractId)localStorage.removeItem(key);
-  return result;
+  return cloudMercRpc('tm_get_random_merc_board');
  }
- const registerMerc=(price,snapshot)=>cloudMercRpc('tm_register_paid_merc',{p_hourly_price:price,p_snapshot:snapshot});
- async function hireMerc(merc,hours){
-  const characterId=window.activeCharacterId;
-  const key=mercHireKey();
-  const quote=JSON.stringify([merc.listingId,hours,merc.price]);
-  const pending=JSON.parse(localStorage.getItem(key)||'null');
-  if(pending&&pending.quote!==quote)throw Error('請先重試上一筆相同傭兵和時數的招募。');
+ const registerMerc=snapshot=>cloudMercRpc('tm_register_paid_merc',{p_hourly_price:1,p_snapshot:snapshot});
+ function pendingMercHire(){
+  if(!mercenaryEnabled())return null;
+  try{return JSON.parse(localStorage.getItem(mercHireKey()+':gold')||'null');}catch{return null;}
+ }
+ async function hireMerc(hours){
+  const characterId=window.activeCharacterId,account=accountKey();
+  if(!assetsEnabled||!saveActiveCharacter())throw Error('請先同步角色背包。');
+  await flush();
+  if(!mercenaryEnabled()||accountKey()!==account||window.activeCharacterId!==characterId)
+   throw Error('角色已變更，請重新操作。');
+  const revisionKey='lineage-cloud-assets-revision:'+account;
+  const before=JSON.stringify(OwnedInventory.snapshot);
+  const key=mercHireKey()+':gold';
+  const pending=pendingMercHire();
+  if(pending&&pending.hours!==hours)throw Error('請先確認上一筆招募。');
   const id=pending?.id||crypto.randomUUID();
-  localStorage.setItem(key,JSON.stringify({quote,id}));
+  localStorage.setItem(key,JSON.stringify({hours,id}));
   try{
-   const result=await cloudMercRpc('tm_hire_merc_listing',{p_listing_id:merc.listingId,
-    p_hours:hours,p_hourly_price:merc.price,p_request_id:id});
-   if(JSON.parse(localStorage.getItem(key)||'null')?.id===id)localStorage.removeItem(key);
-   notifyDiamondWalletChanged(characterId);
+   const result=await cloudMercRpc('tm_hire_random_merc',{p_hours:hours,p_request_id:id,
+    p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+   if(pendingMercHire()?.id===id)localStorage.removeItem(key);
+   if(user&&accountKey()===account&&window.activeCharacterId===characterId){
+    if(Array.isArray(result.inventory)&&JSON.stringify(OwnedInventory.snapshot)===before&&OwnedInventory.applyChange(result.inventory))
+     localStorage.setItem(revisionKey,String(result.assetsRevision));
+    else await flushAssets(true).catch(()=>{});
+   }
    return result;
   }catch(error){
-   if(/\bTM_(NO_DIAMONDS|QUOTE_CHANGED|MERC_BUSY|MERC_UNAVAILABLE|FORMAT)\b/.test(error.message))
-    localStorage.removeItem(key);
+   const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
+   const messages={TM_NO_GOLD:'天幣不足。',TM_MERC_LIMIT:'最多同時雇用三名傭兵。',TM_MERC_UNAVAILABLE:'目前沒有可招募的傭兵。',
+    TM_MERC_SYNC:'背包版本已變更，請重新招募。',TM_FORMAT:'招募資料不正確。',TM_MERC_RECIPIENT_BAG:'傭兵背包已滿，請重新招募。'};
+   if(messages[code]){localStorage.removeItem(key);throw Error(messages[code]);}
    throw error;
   }
  }
@@ -729,5 +740,5 @@ const TmCloud=(()=>{
  return {enabled:true,openRegister,openForgot,flush,get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
-  getMercBoard,registerMerc,hireMerc,buyDiamondShopItem,pendingDiamondShopItem};
+  getMercBoard,registerMerc,hireMerc,pendingMercHire,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

@@ -6,6 +6,8 @@
  const rules={
   feeRate:.2,
   registrationLevel:30,
+  recruitGoldPerHour:100000,
+  followLimit:3,
   freeMissions:10,
   missionTokenKey:'etcitem:990102',
   // 臺灣時間每天 05:00 重置，與伺服器的時區設定無關。
