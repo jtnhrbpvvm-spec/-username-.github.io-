@@ -88,6 +88,16 @@ const Mercenary=(()=>{
   image.decoding='async';
   return image;
  }
+ function mercStats(contract){
+  const list=el('dl','merc-hired-stats');
+  const values=[['等級',contract.level],['生命',contract.maxHp],['魔力',contract.maxMp],['防禦',contract.combat?.ac]];
+  for(const [label,value] of values){
+   const stat=el('div','');
+   stat.append(el('dt','',label),el('dd','',Number.isFinite(value)?value.toLocaleString('zh-TW'):'—'));
+   list.append(stat);
+  }
+  return list;
+ }
  async function cloudAction(action,success){
   if(busy)return;
   const id=window.activeCharacterId;
@@ -120,7 +130,7 @@ const Mercenary=(()=>{
     const id=el('p','merc-meta merc-hired-id','玩家 ID '+k.playerId);
     const time=el('p','merc-meta','剩餘 '+fmtTime(k.until-Date.now()));
     time.dataset.mercEnds=String(k.until);
-    card.append(el('h3','',k.name),el('p','merc-meta',k.role),id,time);
+    card.append(el('h3','',k.name),el('p','merc-meta',k.role),mercStats(k),id,time);
     grid.append(card);
    }
    if(hired.length)body.append(grid);
@@ -316,7 +326,7 @@ const Mercenary=(()=>{
    if(image)box.append(image);
   }
   box.append(el('h3','',k.name+'｜'+k.role+'｜Lv.'+k.level),el('p','merc-meta',k.mode==='follow'?'跟隨打怪':'任務：'+(mission?.name||'')+(mission?'（'+mission.note+'）':'')),el('p','merc-meta','雇用 '+k.hours+' 小時，支付 '+(k.mode==='mission'&&k.cost===0?'傭兵任務令牌 ×1':'💎 '+k.cost)));
-  if(k.mode==='follow'){box.append(el('p','merc-meta',k.until>now?'剩餘 '+fmtTime(k.until-now):'合約已到期'));const end=button('解約',()=>run('/api/merc/dismiss',{},'已解約，傭兵離開了。'));end.disabled=busy;box.append(end);}
+  if(k.mode==='follow'){box.append(mercStats(k),el('p','merc-meta',k.until>now?'剩餘 '+fmtTime(k.until-now):'合約已到期'));const end=button('解約',()=>run('/api/merc/dismiss',{},'已解約，傭兵離開了。'));end.disabled=busy;box.append(end);}
   else{
    const reward=R.missionReward(k.level,k.hours,k.missionId),done=k.until<=now,bar=el('div','merc-bar'),fill=el('span');fill.style.width=Math.min(100,Math.round((now-k.start)/(k.until-k.start)*100))+'%';bar.append(fill);
    box.append(bar,el('p','merc-meta',done?'任務完成！':'剩餘 '+fmtTime(k.until-now)),el('p','merc-meta','獎勵：經驗 +'+reward.experience.toLocaleString()+'、金幣 +'+reward.gold.toLocaleString()));
@@ -428,10 +438,13 @@ const Mercenary=(()=>{
   .mercenary-window .merc-body{container-type:inline-size}
  .merc-hired-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
  .merc-hired-card{min-width:0;padding:10px 12px 14px;text-align:center;border:1px solid #796037;border-radius:8px;background:linear-gradient(#171e21,#100f0e)}
- .merc-portrait{display:block;width:100%;height:clamp(148px,32dvh,290px);object-fit:contain;object-position:center bottom}
+ .merc-portrait{display:block;width:100%;height:clamp(105px,22dvh,210px);object-fit:contain;object-position:center bottom}
  .merc-hired-card h3{margin:8px 0 4px;color:#f3dfa6}
  .merc-hired-card p{margin:4px 0}
  .merc-hired-id{overflow-wrap:anywhere}
+ .merc-hired-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:8px 0;padding:6px 0;border-block:1px solid #59462b;text-align:center;font-size:13px}
+ .merc-hired-stats dt{color:#bda580}
+ .merc-hired-stats dd{margin:2px 0 0;color:#f3dfa6;font-weight:600;font-variant-numeric:tabular-nums}
   .mercenary-window .merc-board-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .merc-board-grid .merc-card{min-width:0}
   .merc-board-grid .dc-button{max-width:100%;white-space:normal}
