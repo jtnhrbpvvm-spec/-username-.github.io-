@@ -70,7 +70,18 @@ const LocalServerClient=(()=>{
   saveActiveCharacter();await flush();busy=true;
   try{
    const result=await request(route,{method:'POST',body:JSON.stringify({...data,characterId:window.activeCharacterId})});
-   pending=null;if(result.state)installState(result.state,true);
+   pending=null;
+   if(result.state){
+    const liveClaim=route==='/api/merc/claim'&&window.gameFlowState==='playing'&&OwnedInventory.owner===window.activeCharacterId;
+    installState(result.state,!liveClaim);
+    if(liveClaim){
+     const next=OwnedInventory.snapshot,gold=result.reward?.gold||0;
+     if((!gold||DBGameRules.addItem(next,'etcitem:40308',gold))&&
+      OwnedInventory.applyChange(next,{skipAutoSell:true}))return result;
+     const character=result.state.characters.find(row=>row?.id===window.activeCharacterId);
+     if(character?.inventory)OwnedInventory.applyChange(character.inventory,{skipAutoSell:true});
+    }
+   }
    return result;
   }finally{busy=false;}
  }

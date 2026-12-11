@@ -22,6 +22,8 @@ const TmCloud=(()=>{
  const checkpointEnabled=progressEnabled&&config.checkpointEnabled===true;
  const assetsEnabled=config.assetsSyncEnabled===true;
  let assetBaseline=null;
+ let settlingMercMission=false;
+ const mercMissionRewards=new Map();
  let verifiedVitalStamp=null;
  let assetFlight=null;
  const progressQueue=new Set();
@@ -130,6 +132,7 @@ const TmCloud=(()=>{
   return result;
  };
  async function flush(){
+  if(settlingMercMission)return;
   await flushRoster();
   if(user&&checkpointEnabled&&entryAccount===accountKey()&&window.gameFlowState==='playing'){
    const active=CharacterStore.load(accountKey()).find(row=>row?.id===window.activeCharacterId);
@@ -224,6 +227,7 @@ const TmCloud=(()=>{
   const restore=data.conflict===true||(!changed&&force);
   for(const [id,asset] of Object.entries(data.snapshot.characters))
    if(asset.skills)linkedSkills.add(key+':'+id);
+  if(data.conflict&&applyLiveGoldCredit(key,revisionKey,data))return;
   if(restore){
    const remote=data.snapshot;
    if(data.conflict)localStorage.setItem('lineage-cloud-account-assets-backup:'+key,JSON.stringify(latest));
@@ -256,6 +260,33 @@ const TmCloud=(()=>{
    }
   }else assetBaseline=sent;
   localStorage.setItem(revisionKey,String(data.revision));
+ }
+ function canonicalAsset(value){
+  if(Array.isArray(value))return value.map(canonicalAsset);
+  if(!value||typeof value!=='object')return value;
+  return Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonicalAsset(value[key])]));
+ }
+ function applyLiveGoldCredit(key,revisionKey,data){
+  const id=window.activeCharacterId,inventory=window.OwnedInventory;
+  if(!assetBaseline||window.gameFlowState!=='playing'||entryAccount!==key||inventory?.owner!==id)return false;
+  const previous=JSON.parse(assetBaseline),after=data.snapshot;
+  if(!previous.characters[id]||!after.characters[id])return false;
+  const isGold=row=>row.key==='etcitem:40308'&&!row.slot;
+  const sumGold=rows=>rows.filter(isGold).reduce((total,row)=>total+row.count,0);
+  const withoutGold=snapshot=>({...snapshot,characters:{...snapshot.characters,[id]:{
+   ...snapshot.characters[id],inventory:snapshot.characters[id].inventory.filter(row=>!isGold(row))
+  }}});
+  const equivalent=(a,b)=>JSON.stringify(canonicalAsset(a))===JSON.stringify(canonicalAsset(b));
+  const oldBag=previous.characters[id].inventory,newBag=after.characters[id].inventory;
+  const increase=sumGold(newBag)-sumGold(oldBag);
+  if(increase<=0||!equivalent(withoutGold(previous),withoutGold(after)))return false;
+  const localBag=inventory.snapshot;
+  const unchanged=equivalent(localBag,oldBag);
+  if(!unchanged&&!DBGameRules.addItem(localBag,'etcitem:40308',increase))return true;
+  if(!inventory.applyChange(unchanged?newBag:localBag,{skipAutoSell:true}))return true;
+  localStorage.setItem(revisionKey,String(data.revision));
+  assetBaseline=JSON.stringify(unchanged?accountAssets(key):after);
+  return true;
  }
  async function flushAssets(force=false){
   if(!assetsEnabled||!user)return;
@@ -325,6 +356,24 @@ const TmCloud=(()=>{
   const checkpointChanged=checkpointEnabled&&checkpointStamp(current[slot])!==JSON.stringify(sentCheckpoint);
   const cloudCheckpoint=checkpointEnabled?checkpointOf(remote.checkpoint):null;
   const active=entryAccount===key&&window.gameFlowState==='playing'&&window.activeCharacterId===id;
+  const missionKey=key+':'+id,reward=mercMissionRewards.get(missionKey);
+  const oldProgress=character.cloudProgress;
+  const liveReward=active&&remote.conflict&&reward>0&&oldProgress&&remote.revision===oldProgress.revision+1&&
+   remote.experience===Math.min(PlayerProgression.maxExperience,oldProgress.experience+reward)&&
+   (!checkpointEnabled||JSON.stringify(cloudCheckpoint)===(oldProgress.checkpointStamp??'null'));
+  if(reward)mercMissionRewards.delete(missionKey);
+  if(liveReward){
+   const delta=remote.experience-oldProgress.experience;
+   window.activeCharacterExperience=Math.max(0,Math.min(PlayerProgression.maxExperience,window.activeCharacterExperience+delta));
+   window.activeCharacterLevel=PlayerProgression.levelFor(window.activeCharacterExperience);
+   PlayerGrowth.advance(window.activeCharacterLevel);
+   current[slot].cloudProgress={experience:remote.experience,revision:remote.revision,
+    ...(checkpointEnabled?{checkpointStamp:JSON.stringify(cloudCheckpoint)}:{})};
+   entryCharacters=current;
+   const skills=DBGameRules.automaticSkills(job,window.activeCharacterLevel,OwnedInventory.skills);
+   if(!OwnedInventory.applyChange(OwnedInventory.snapshot,{skills,skipAutoSell:true}))saveActiveCharacter();
+   return;
+  }
   const experience=!remote.conflict&&latest!==sent?latest:remote.experience;
   current[slot]={
    ...current[slot],...(remote.conflict||!checkpointChanged?cloudCheckpoint:null),
@@ -837,6 +886,7 @@ const TmCloud=(()=>{
    localStorage.setItem(key,JSON.stringify(request));
   }
   let result;
+  if(action==='claim')settlingMercMission=true;
   try{
    result=await cloudMercRpc('tm_merc_mission',{p_action:action,p_id:id,p_mission:mission,p_use_token:useToken,
     p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
@@ -852,12 +902,15 @@ const TmCloud=(()=>{
     throw Error(messages[code]);
    }
    throw Error('任務結果尚未確認，請重試同一項操作。');
-  }
+  }finally{if(action==='claim')settlingMercMission=false;}
   if(action==='start')localStorage.removeItem(key);
   if(accountKey()===account&&window.activeCharacterId===characterId){
    if(action==='claim'){
+    const experience=result.result?.experience;
+    if(Number.isSafeInteger(experience)&&experience>0)mercMissionRewards.set(account+':'+characterId,experience);
     await flushAssets(true);
-    await syncCharacterProgress(characterId);
+    progressQueue.add(characterId);
+    await flushProgress();
    }else if(action==='start'&&useToken){
     if(Array.isArray(result.inventory)&&JSON.stringify(OwnedInventory.snapshot)===before&&
        OwnedInventory.applyChange(result.inventory,{skipAutoSell:true}))
