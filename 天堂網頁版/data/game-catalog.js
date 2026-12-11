@@ -1849,9 +1849,10 @@ function openGameCatalog(type) {
       detail.append(info);
       const owned = TdjSystems.dolls.owned(row.id), active = String(TdjSystems.dolls.active) === String(row.id);
       detail.append(uiElement('p', '', owned ? '擁有 ' + owned + ' 隻' + (active ? ' · 召喚中' : '') : '尚未擁有'));
+      const used=window.AccountCollections.reserved('dolls',row.id);
       const action = active ? catalogButton('解除召喚', () => { TdjSystems.dolls.dismiss(); refreshCards(); }, 'game-catalog-action')
-        : catalogButton(owned ? '召喚' : '擁有才能召喚', () => { if (TdjSystems.dolls.summon(row.id)) refreshCards(); }, 'game-catalog-action');
-      action.disabled = !owned;
+        : catalogButton(used ? '使用中' : owned ? '召喚' : '擁有才能召喚', () => { if (TdjSystems.dolls.summon(row.id)) refreshCards(); }, 'game-catalog-action');
+      action.disabled = !owned || (!active && used);
       detail.append(action);
       // 2026-11-22 娃娃進化／分解（使用者定案規則見 tdj-systems.js）
       const evo = TdjSystems.dolls.evolveInfo(row.id), potions = TdjSystems.dolls.potions(), free = owned - (active ? 1 : 0);
@@ -1877,9 +1878,10 @@ function openGameCatalog(type) {
       detail.append(action);
     } else if (type === 'wuhun') {
       const w = row.w, owned = TdjSystems.wuhun.owned(w.id), active = String(TdjSystems.wuhun.active) === String(w.id);
+      const used=window.AccountCollections.reserved('wuhun',w.id);
       soulStage.querySelector('.wuhun-stage-summary')?.remove();
       const summary=uiElement('div','wuhun-stage-summary'),badge=uiElement('span','wuhun-stage-badge',active?'目前已裝備':owned?'選取 · 已擁有 ×'+owned:'選取 · 尚未擁有');
-      const stageAction=catalogButton(active?'卸下武魂':owned?'裝備武魂':'尚未取得武魂',()=>{if(active)TdjSystems.wuhun.unequip();else TdjSystems.wuhun.equip(w.id);refreshCards();},'wuhun-stage-equip');stageAction.disabled=!active&&(!owned||SoulRings.need(w.id).length>0);
+      const stageAction=catalogButton(active?'卸下武魂':used?'使用中':owned?'裝備武魂':'尚未取得武魂',()=>{if(active)TdjSystems.wuhun.unequip();else TdjSystems.wuhun.equip(w.id);refreshCards();},'wuhun-stage-equip');stageAction.disabled=!active&&(used||!owned||SoulRings.need(w.id).length>0);
       summary.append(badge,uiElement('h3','',w.name),stageAction);soulStage.append(summary);
 
       detail.append(uiElement('strong', '', w.tier + (w.desc ? ' · ' + w.desc : '')), uiElement('p', '', owned ? '擁有' + (active ? ' · 裝備中' : '') : '尚未擁有'), uiElement('h4', '', '武魂能力'));
@@ -1902,11 +1904,12 @@ function openGameCatalog(type) {
       collection.append(picker,uiElement('small','wuhun-ring-note','魂環放入魂槽後啟動、不能拿回；魂槽只當升階門檻，不加能力。'));
       detail.append(collection);
       const action = active ? catalogButton('卸下武魂', () => { TdjSystems.wuhun.unequip(); refreshCards(); }, 'game-catalog-action')
-        : catalogButton(owned ? '裝備武魂' : '擁有才能裝備', () => { if (TdjSystems.wuhun.equip(w.id)) refreshCards(); }, 'game-catalog-action');
-      action.disabled = !active && (!owned || SoulRings.need(w.id).length > 0);
+        : catalogButton(used ? '使用中' : owned ? '裝備武魂' : '擁有才能裝備', () => { if (TdjSystems.wuhun.equip(w.id)) refreshCards(); }, 'game-catalog-action');
+      action.disabled = !active && (used || !owned || SoulRings.need(w.id).length > 0);
       detail.append(action);
     } else {
       const card = row.card, owned = TransformCards.owned(row.name), active = TransformCards.active === row.name;
+      const used=window.AccountCollections.reserved('cards',row.name);
       const rule = TransformCards.rules(card);
       detail.append(uiElement('strong', '', lineageWGrades[row.grade][0] + (rule ? ' · 等級 ' + rule.level + ' 以上' : ' · 建議等級 ' + card.lv)),
         uiElement('p', '', owned ? '已收集 ' + owned + ' 張' + (active ? ' · 變身中' : '') : '尚未收集'),
@@ -1927,8 +1930,8 @@ function openGameCatalog(type) {
         detail.append(uiElement('small', '', '天地劫天堂變身表：' + rule.en));
       } else detail.append(uiElement('small', '', '天地劫天堂變身表沒有這個變身，不限等級與裝備'));
       const action = active ? catalogButton('解除變身', () => { TransformCards.deactivate(); refreshCards(); }, 'game-catalog-action')
-        : catalogButton(card.unavailable?'原始素材待補':owned ? '變身' : '收集到才能變身', () => { if (TransformCards.activate(row.name)) refreshCards(); }, 'game-catalog-action');
-      action.disabled = !owned || !!card.unavailable;
+        : catalogButton(used?'使用中':card.unavailable?'原始素材待補':owned ? '變身' : '收集到才能變身', () => { if (TransformCards.activate(row.name)) refreshCards(); }, 'game-catalog-action');
+      action.disabled = !owned || (!active && (used || !!card.unavailable));
       detail.append(action);
     }
   }

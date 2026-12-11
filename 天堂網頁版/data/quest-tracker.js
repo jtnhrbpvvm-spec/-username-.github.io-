@@ -45,7 +45,7 @@ const QuestTracker=(()=>{
   }finally{
    if(session===walletSession){
     walletPending=false;
-    walletPollAt=Date.now()+15000;
+    walletPollAt=Date.now()+60000;
     tick();
    }
   }
@@ -100,7 +100,7 @@ const QuestTracker=(()=>{
   }
   if(!id){root.hidden=true;return;}
   const usesWallet=formal();
-  if(usesWallet&&expanded&&Date.now()>=walletPollAt)refreshWallet();
+  if(usesWallet&&expanded&&!document.hidden&&Date.now()>=walletPollAt)refreshWallet();
   const daily=usesWallet?walletQuests():dailyQuests(),lv=levelQuests(),merc=mercQuest();
   const completed=walletStatus?.completedSlots.length;
   const key=JSON.stringify([usesWallet,completed,daily.map(q=>[q.name,q.lines]),lv.map(q=>[q.name,q.lines]),merc.map(q=>[q.name,q.lines])]);

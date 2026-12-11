@@ -35,7 +35,7 @@ window.TransformCards = (() => {
   }
   function save() {
     if (!owner) return;
-    try { localStorage.setItem(storageKey(owner), JSON.stringify(state)); } catch (error) { /* 私密模式等存不了時只在本次有效 */ }
+    try { window.AccountCollections.save('cards',owner,state); } catch (error) { /* 私密模式等存不了時只在本次有效 */ }
   }
   function pickCard() {
     const total = Object.values(gradeWeights).reduce((a, b) => a + b, 0);
@@ -50,9 +50,9 @@ window.TransformCards = (() => {
     const got = [], next = {...state, owned:{...state.owned}};
     for (let i = 0; i < times; i++) { const card = pickCard(); next.owned[card.n] = (next.owned[card.n] || 0) + 1; got.push(card); }
     if(serverDraws!==undefined)next.serverDraws=serverDraws;
-    localStorage.setItem(storageKey(owner),JSON.stringify(next));
+    window.AccountCollections.save('cards',owner,next);
     if(commit&&!commit()){
-      localStorage.setItem(storageKey(owner),JSON.stringify(state));
+      window.AccountCollections.save('cards',owner,state);
       return [];
     }
     state=next;
@@ -64,7 +64,7 @@ window.TransformCards = (() => {
     const rate = fusionRates[tier], grade = tier + 1;
     if (!Number.isInteger(tier) || !rate || !ensure() || !fusionPool(grade + 1).length) return null;
     const candidates = fusionPool(grade).map(card => ({
-      card, count: (state.owned[card.n] || 0) - (card.n === state.active ? 1 : 0)
+      card, count: (state.owned[card.n] || 0) - (card.n === state.active || window.AccountCollections.reserved('cards',card.n) ? 1 : 0)
     })).filter(row => row.count > 0).sort((a, b) => b.count - a.count);
     const available = candidates.reduce((sum, row) => sum + row.count, 0);
     const materials = [];
@@ -95,7 +95,7 @@ window.TransformCards = (() => {
     }
     owned[reward.n] = (owned[reward.n] || 0) + 1;
     const next = {...state, owned};
-    try { localStorage.setItem(storageKey(owner), JSON.stringify(next)); }
+    try { window.AccountCollections.save('cards',owner,next); }
     catch { toast('儲存失敗，合成材料未消耗。'); return false; }
     state = next;
     toast('變身卡合成' + (success ? '成功' : '失敗') + '：獲得 ' + label(reward.n) + ' ×1');
@@ -164,6 +164,7 @@ window.TransformCards = (() => {
     if (!ensure()) { toast('請先進入遊戲角色。'); return false; }
     const card = byName.get(name);
     if (!card || !ownedCount(name)) { toast('還沒收集到這張變身卡。'); return false; }
+    if(window.AccountCollections.reserved('cards',name)){toast('此變身正被同帳號的其他角色使用。');return false;}
     if(card.unavailable){toast('這個原始造型尚缺客戶端素材，暫時不能變身。');return false;}
     const level = Number(window.activeCharacterLevel) || 1;
     if (card.p && level < card.p.lv) { toast('等級 ' + card.p.lv + ' 以上才能變身為 ' + label(name) + '。'); return false; }

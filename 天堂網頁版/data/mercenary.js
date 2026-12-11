@@ -426,8 +426,8 @@ const Mercenary=(()=>{
  function tick(){
   const owner=cloudEconomy()?window.activeCharacterId:null;
   if(owner!==cloudOwner){cloudOwner=owner;cloudBoard=null;restrictedOwner=null;nextBoardCheck=0;}
-  if(owner&&Date.now()>=nextBoardCheck&&(nextBoardCheck===0||win||following.size)){
-   nextBoardCheck=Date.now()+30000;loadCloudBoard();
+  if(owner&&!document.hidden&&Date.now()>=nextBoardCheck&&(nextBoardCheck===0||(win&&tab<3)||following.size)){
+   nextBoardCheck=Date.now()+90000;loadCloudBoard();
   }
   if(win&&tab===2&&cloudEconomy()){
    for(const time of win.querySelectorAll('[data-merc-ends]')){

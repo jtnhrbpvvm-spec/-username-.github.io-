@@ -50,7 +50,7 @@ window.TdjSystems = (() => {
     queueMicrotask(render);
     return true;
   }
-  function save() { if (owner) try { localStorage.setItem(key(owner), JSON.stringify(state)); } catch (error) { /* 存不了只在本次有效 */ } }
+  function save() { if (owner) try { window.AccountCollections.save('tdj',owner,state); } catch (error) { /* 存不了只在本次有效 */ } }
   const playing = () => window.gameFlowState === 'playing' && ensure();
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const dollImage = d => d && (catalogPortraits['dolls-' + d.id]?.[0] || d.img) ? 'assets/interface/catalog-portraits/' + (catalogPortraits['dolls-' + d.id]?.[0] || d.img) : null;
@@ -838,6 +838,7 @@ window.TdjSystems = (() => {
   function summon(id) {
     if (!playing()) return false;
     const d = dollById.get(+id); if (!d || !dollOwned(id)) { toast('還沒有這隻魔法娃娃。'); return false; }
+    if (window.AccountCollections.reserved('dolls',id)) { toast('此娃娃正被同帳號的其他角色使用。'); return false; }
     if (d.materials?.length && !payDoll(d)) { toast('召喚需要 ' + matText(d) + '，材料不足（魔法結晶體可向雜貨商購買）。'); return false; }
     state.dolls.active = String(id); state.dolls.magicBarrierSpent=false; state.dolls.until = Date.now() + (d.time || 1800) * 1000; save(); refreshSoulStats(); render();
     toast('召喚 ' + d.name.replace(/^.*：/, '') + '（' + (d.effects.slice(0, 3).join('、') || '無能力') + '）'); return true;
@@ -875,7 +876,7 @@ window.TdjSystems = (() => {
     return (SPLIT_POTIONS[tier] || 1) + Math.floor(EVOLVE_COST.slice(0, k).reduce((a, b) => a + b, 0) / 2);
   }
   const potionCount = () => (window.OwnedInventory?.items || []).filter(e => e.key === POTION_KEY && !e.slot).reduce((n, e) => n + e.count, 0);
-  const freeDolls = id => (state.dolls.owned[id] || 0) - (String(state.dolls.active) === String(id) ? 1 : 0);
+  const freeDolls = id => (state.dolls.owned[id] || 0) - (String(state.dolls.active) === String(id) || window.AccountCollections.reserved('dolls',id) ? 1 : 0);
   const DOLL_FUSION_RATES = [60, 40, 25, 12, 5, 1];
   const DOLL_FUSION_COST = 4;
   function dollFusionPool(tier) {
@@ -915,7 +916,7 @@ window.TdjSystems = (() => {
     }
     owned[reward.id] = (owned[reward.id] || 0)+1;
     const next = {...state,dolls:{...state.dolls,owned}};
-    try { localStorage.setItem(key(owner),JSON.stringify(next)); }
+    try { window.AccountCollections.save('tdj',owner,next); }
     catch { toast('儲存失敗，合成材料未消耗。'); return false; }
     state = next;
     toast('娃娃合成'+(success?'成功':'失敗')+'：獲得 '+reward.name+' ×1');
@@ -946,7 +947,7 @@ window.TdjSystems = (() => {
   function splitDoll(id) {
     if (!playing()) return false;
     const d = dollById.get(+id); if (!d) return false;
-    if ((state.dolls.owned[d.id] || 0) < 2) { toast('每種娃娃至少要保留 1 隻才能分解。'); return false; }
+    if (freeDolls(d.id) < 1 || (state.dolls.owned[d.id] || 0) < 2) { toast('每種娃娃至少要保留 1 隻才能分解。'); return false; }
     const n = splitPotions(d.id);
     state.dolls.owned[d.id]--;
     if (!OwnedInventory.receive('etcitem', DOLL_POTION, n)) { state.dolls.owned[d.id]++; toast('背包空間不足或儲存失敗，娃娃未分解。'); return false; }
@@ -1120,7 +1121,7 @@ window.TdjSystems = (() => {
   // 武魂提煉（2026-11-17 使用者設計）：同品階武魂（不必同一種）湊滿數量提煉成一個該色魂環；魂環放進對應魂槽才點亮。
   //  下品3→白、上品3→綠、極品5→藍、千年5→紅、萬年8→紫、上古10→金。裝備中的那隻不會被拿去提煉。原本直接獻祭武魂的方式取消。
   const RING_COST=[3,3,5,5,8,10],RING_COLOR=['白色','綠色','藍色','紅色','紫色','金色'];
-  function spareOf(t){const tier=WUHUN_TIERS[t];return wuhunData.filter(w=>w.tier===tier).map(w=>({w,n:(state.wuhun.owned[w.id]||0)-(String(state.wuhun.active)===String(w.id)?1:0)})).filter(x=>x.n>0);}
+  function spareOf(t){const tier=WUHUN_TIERS[t];return wuhunData.filter(w=>w.tier===tier).map(w=>({w,n:(state.wuhun.owned[w.id]||0)-(String(state.wuhun.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id)?1:0)})).filter(x=>x.n>0);}
   function fuseRing(t){
     if(!playing()||window.CharacterActions?.dead||!(t>=0&&t<6))return false;
     const need=RING_COST[t],list=spareOf(t).sort((a,b)=>b.n-a.n),total=list.reduce((n,x)=>n+x.n,0);
@@ -1128,7 +1129,7 @@ window.TdjSystems = (() => {
     const old=JSON.parse(JSON.stringify(state));let left=need;
     for(const {w,n} of list){const take=Math.min(n,left);state.wuhun.owned[w.id]-=take;if(!state.wuhun.owned[w.id])delete state.wuhun.owned[w.id];left-=take;if(!left)break;}
     state.wuhun.rings[t]=(state.wuhun.rings[t]||0)+1;
-    try{localStorage.setItem(key(owner),JSON.stringify(state));}catch(error){state=old;toast('儲存失敗，提煉未完成。');return false;}
+    try{window.AccountCollections.save('tdj',owner,state);}catch(error){state=old;toast('儲存失敗，提煉未完成。');return false;}
     toast('武魂提煉成功：獲得'+RING_COLOR[t]+'魂環');render();return true;
   }
   // 五個同階武魂融合為隨機下一階；失敗消耗材料，裝備中的一個保留。
@@ -1141,7 +1142,7 @@ window.TdjSystems = (() => {
     for(const {w,n} of list){const take=Math.min(n,left);state.wuhun.owned[w.id]-=take;if(!state.wuhun.owned[w.id])delete state.wuhun.owned[w.id];left-=take;if(!left)break;}
     const success=Math.random()*100<SOUL_FUSION_RATES[t],reward=success?pick(pool):null;
     if(reward){const count=state.wuhun.owned[reward.id]||0;if(count>=2147483647){state=old;toast('武魂數量已達上限，融合取消。');return false;}state.wuhun.owned[reward.id]=count+1;}
-    try{localStorage.setItem(key(owner),JSON.stringify(state));}catch(error){state=old;toast('儲存失敗，武魂融合取消，材料未消耗。');return false;}
+    try{window.AccountCollections.save('tdj',owner,state);}catch(error){state=old;toast('儲存失敗，武魂融合取消，材料未消耗。');return false;}
     toast(success?'武魂融合成功：獲得'+reward.name:'武魂融合失敗：消耗 5 個'+WUHUN_TIERS[t]+'武魂，未獲得武魂。');render();return {success,reward:reward?.id||null};
   }
   function placeRing(slot){
@@ -1151,7 +1152,7 @@ window.TdjSystems = (() => {
     if(!(s.rings[slot]>0)){toast('沒有'+RING_COLOR[slot]+'魂環，請先用 '+RING_COST[slot]+' 個'+WUHUN_TIERS[slot]+'武魂提煉。');return false;}
     const old=JSON.parse(JSON.stringify(state));s.rings[slot]--;if(!s.rings[slot])delete s.rings[slot];
     s.ringSlots[slot]=wuhunData.find(w=>w.tier===WUHUN_TIERS[slot])?.id??null; // 魂槽記一隻該品階武魂當外觀代表（光圈顏色用）
-    try{localStorage.setItem(key(owner),JSON.stringify(state));}catch(error){state=old;toast('儲存失敗，魂槽未變更。');return false;}
+    try{window.AccountCollections.save('tdj',owner,state);}catch(error){state=old;toast('儲存失敗，魂槽未變更。');return false;}
     toast(RING_COLOR[slot]+'魂環放入第 '+(slot+1)+' 魂槽，魂槽啟動！');refreshSoulStats();render();return true;
   }
   function changeRings(kind,id){
@@ -1160,11 +1161,11 @@ window.TdjSystems = (() => {
     const w=wuhunById.get(+id),s=state.wuhun,slot=WUHUN_TIERS.indexOf(w?.tier);
     if(!w||slot<0||slot>=6){toast('四神獸武魂不能當祭品。');return false;}
     for(let i=0;i<slot;i++)if(s.ringSlots[i]==null){toast('要先在第 '+(i+1)+' 槽獻祭'+WUHUN_TIERS[i]+'武魂。');return false;}
-    const spare=(s.owned[w.id]||0)-(String(s.active)===String(w.id)?1:0);
+    const spare=(s.owned[w.id]||0)-(String(s.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id)?1:0);
     if(spare<1){toast(String(s.active)===String(w.id)?'裝備中的這隻不能獻祭，請先卸下或再取得一隻。':'沒有可獻祭的'+w.name+'。');return false;}
     const old=JSON.parse(JSON.stringify(state));
     s.owned[w.id]--;if(!s.owned[w.id])delete s.owned[w.id];s.ringSlots[slot]=w.id;
-    try{localStorage.setItem(key(owner),JSON.stringify(state));}catch(error){state=old;toast('儲存失敗，魂槽未變更。');return false;}
+    try{window.AccountCollections.save('tdj',owner,state);}catch(error){state=old;toast('儲存失敗，魂槽未變更。');return false;}
     toast('獻祭 '+w.name+'，第 '+(slot+1)+' 魂槽點亮（'+w.tier+'）');
     refreshSoulStats();render();return true; // render：腳底魂環光圈跟著換
   }
@@ -1176,6 +1177,7 @@ window.TdjSystems = (() => {
   function equipWuhun(id) {
     if (!playing()) return false;
     const w = wuhunById.get(+id); if (!w || !soulOwned(id)) { toast('還沒有這個武魂。'); return false; }
+    if (window.AccountCollections.reserved('wuhun',id)) { toast('此武魂正被同帳號的其他角色使用。'); return false; }
     const missing = ringMissing(w); if (missing.length) { toast('裝備' + w.tier + '武魂前，要先在魂槽放入：' + missing.map(t => RING_COLOR[WUHUN_TIERS.indexOf(t)]).join('、') + '魂環（武魂提煉取得）。'); return false; }
     state.wuhun.active = String(id); save(); refreshSoulStats();render(); flash(wuhunImage(w),{skipOnMobile:true});
     window.dispatchEvent?.(new Event('wuhun-equipment-change'));

@@ -125,7 +125,7 @@ const TmCloud=(()=>{
       progressQueue.add(character.id);
     }
     if(progressQueue.size&&progressTimer===null){
-     progressTimer=setTimeout(()=>{progressTimer=null;flush().catch(()=>{});},3000);
+     progressTimer=setTimeout(()=>{progressTimer=null;flush().catch(()=>{});},15000);
     }
    }
   }
@@ -166,7 +166,8 @@ const TmCloud=(()=>{
   };
  }
  function accountAssets(key,rows=CharacterStore.load(key)){
-  return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,readAssets(row,key)])),
+  const collection=window.AccountCollections.collection(rows);
+  return {characters:Object.fromEntries(rows.filter(Boolean).map(row=>[row.id,{...readAssets(row,key),collection}])),
    warehouse:CharacterStore.warehouse(key)};
  }
  function vitalAssetProof(character,checkpoint){
@@ -187,12 +188,12 @@ const TmCloud=(()=>{
   const inventory=window.OwnedInventory;
   if(previous===null||entryAccount!==key||window.gameFlowState!=='playing'||inventory?.owner!==characterId)return;
   const now=Date.now();
-  if(lastGiftAccount===key&&now-lastGiftCheck<24000)return;
+  if(lastGiftAccount===key&&now-lastGiftCheck<90000)return;
+  lastGiftCheck=now;lastGiftAccount=key;
   const warehouse=inventory.warehouse;
   giftWarehouseLock=characterId;
   try{
    const result=await rpc('tm_sync_live_gm_warehouse',{p_character_id:characterId,p_revision:Number(previous),p_warehouse:warehouse});
-   lastGiftCheck=now;lastGiftAccount=key;
    if(!result||!user||accountKey()!==key||inventory.owner!==characterId)return;
    if(inventory.validateWarehouse(result.warehouse))throw Error('雲端倉庫資料有誤。');
    const saved=prevSave(key,CharacterStore.load(key),result.warehouse);
@@ -208,7 +209,6 @@ const TmCloud=(()=>{
    window.GameChat?.say('GM 禮物已送達帳號倉庫。','system');
   }catch(error){
    if(error.code!=='PGRST202')throw error;
-   lastGiftCheck=now;lastGiftAccount=key;
   }finally{giftWarehouseLock=null;}
  }
  async function syncAssets(force){
@@ -224,7 +224,11 @@ const TmCloud=(()=>{
   if(!user||accountKey()!==key)return;
   const rows=CharacterStore.load(key),latest=accountAssets(key,rows);
   const changed=JSON.stringify(latest)!==sent;
-  const restore=data.conflict===true||(!changed&&force);
+  const restoredArchive=Object.entries(data.snapshot.characters).some(([id,remote])=>{
+   const local=payload.characters[id];
+   return local&&((!local.cards&&remote.cards)||(!local.tdj&&remote.tdj)||(!local.collection.length&&remote.collection?.length));
+  });
+  const restore=data.conflict===true||(!changed&&(force||restoredArchive));
   for(const [id,asset] of Object.entries(data.snapshot.characters))
    if(asset.skills)linkedSkills.add(key+':'+id);
   if(data.conflict&&applyLiveGoldCredit(key,revisionKey,data))return;
@@ -248,8 +252,11 @@ const TmCloud=(()=>{
     window.TdjSystems?.invalidateSavedState(row.id);
    }
    assetBaseline=JSON.stringify(accountAssets(key,saved));
+   const shared=window.AccountCollections.reconcile(saved,key);
+   prevSave(key,shared,remote.warehouse);
+   if(shared.some(Boolean))window.AccountCollections.finishRestore(key);
    if(entryAccount===key){
-    entryCharacters=saved;
+    entryCharacters=shared;
     if(data.conflict&&window.gameFlowState==='playing'){
      window.DiamondCommerce?.close();
      entrySelectedSlot=saved.findIndex(row=>row?.id===window.activeCharacterId);
@@ -714,7 +721,7 @@ const TmCloud=(()=>{
    ],{duration:Math.max(6500,distance*13),easing:'linear',fill:'both'}).finished.then(finish,finish);
   }
   setInterval(async()=>{
-   if(receiving||!signedInCharacter())return;
+   if(document.hidden||receiving||!signedInCharacter())return;
    const account=user,characterId=window.activeCharacterId;
    receiving=true;
    try{
@@ -730,7 +737,7 @@ const TmCloud=(()=>{
    }catch{
     // A failed poll can be retried at the next interval.
    }finally{receiving=false;}
-  },15000);
+  },45000);
  }
  const economyEnabled=()=>config.economyEnabled===true&&signedInCharacter();
  const mercenaryEnabled=()=>config.mercenaryEnabled===true&&signedInCharacter();
@@ -895,7 +902,7 @@ const TmCloud=(()=>{
    const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
    const messages={TM_TRADE_RESTRICTED:tradeRestrictionMessage,TM_FORMAT:'任務資料有誤。',TM_MISSION_ACTIVE:'已有一項傭兵任務，請先領獎或放棄。',TM_MISSION_QUOTA:'免費次數已變更，請重新確認。',
     TM_MISSION_TOKEN:'傭兵任務令牌不足。',TM_MERC_UNAVAILABLE:'目前沒有已登記的傭兵可派遣。',
-    TM_MISSION_WAIT:'任務還在進行中。',TM_MISSION_MISSING:'這項任務已結束或不屬於目前角色。',
+    TM_MISSION_WAIT:'任務還在進行中。',TM_MISSION_MISSING:'這項任務已結束或不屬於目前帳號。',
     TM_MISSION_BAG:'背包已滿，請整理後再領獎。',TM_MERC_SYNC:'雲端背包已變更，請同步後重試。'};
    if(messages[code]){
     if(action==='start')localStorage.removeItem(key);
@@ -1006,15 +1013,15 @@ const TmCloud=(()=>{
  });
  if(assetsEnabled)setInterval(()=>{
   if(user&&window.gameFlowState==='playing')flush().catch(()=>{});
- },8000);
+ },20000);
  if(checkpointEnabled)setInterval(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();
- },10000);
+ },30000);
  setInterval(()=>{
   const actor=user;
-  if(!actor)return;
+  if(!actor||document.hidden)return;
   myTradeAccess().then(allowed=>{if(user===actor&&allowed===false)enterOfflineOnly();}).catch(()=>{});
- },30000);
+ },120000);
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
