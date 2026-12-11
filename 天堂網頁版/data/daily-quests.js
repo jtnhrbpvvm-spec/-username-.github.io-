@@ -7,8 +7,7 @@
 //  傭兵＝LocalServerClient.act('/api/merc/hire')。都是包一層物件方法，不改原本流程。載入順序：上述系統之後。
 const DailyQuests=(()=>{
  const CHEST=990101,TOKEN=990102,DIAMOND_PER=10,RESET_HOUR=5;
- const FISH_TARGETS=new Set([46048,46049,46050,46051,46052]);
- const SHARK_TARGET=45160,SHARK_MAP=63,SHARK_LABEL='擊殺 伊娃王國海底的鯊魚';
+ const SHARK_TARGET=45160,SHARK_MAP=63;
  const EVA_STARFISH=new Set([45195,45934]),EVA_STARFISH_LABEL='擊殺 伊娃王國海底的海星';
  const CHEST_ITEMS=[
   ['etcitem:49138',20,'巧克力蛋糕'],
@@ -21,18 +20,43 @@ const DailyQuests=(()=>{
  const playing=()=>window.gameFlowState==='playing'&&!!window.activeCharacterId&&window.OwnedInventory?.owner===window.activeCharacterId;
  let state=null,owner='',pendingDiamonds=0;
  const isBoss=spawn=>!!(spawn.boss||/BOSS/i.test((spawn.npc||islandMonsterTemplates[spawn.npcId])?.name||''));
- const bossHuntTargets=new Set(islandMonsterSpawns.filter(isBoss).map(spawn=>spawn.npcId));
+ const excludedMap=id=>id===1700||/傲慢之塔|遺忘之島/.test(window.NATIVE_DUNGEON_MAPS?.[id]?.name||'');
+ const eligibleSpawn=s=>!s.resident&&!s.quest&&!s.decoration&&!isBoss(s)&&!excludedMap(s.mapId)&&
+  (s.npc||islandMonsterTemplates[s.npcId])?.kind==='L1Monster';
  // 固定亂數：同一天、同一角色結果相同
  function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
  function huntPool(level){
-  const seen=new Map();for(const s of islandMonsterSpawns){const n=s.npc||islandMonsterTemplates[s.npcId];if(!n||n.kind!=='L1Monster'||s.resident||s.quest||!(n.level>0))continue;if(![...seen.values()].some(x=>x.name===n.name))seen.set(s.npcId,n);} // 同名怪只留一種（任務以名稱顯示）
-  const all=[...seen].map(([id,n])=>({id,name:n.name,level:n.level}));
-  let near=all.filter(m=>m.level>=level-5&&m.level<=level+3);if(near.length<8)near=all.sort((a,b)=>Math.abs(a.level-level)-Math.abs(b.level-level)||a.id-b.id).slice(0,12);return near.sort((a,b)=>a.id-b.id);
+  const seen=new Map();
+  for(const spawn of islandMonsterSpawns){
+   if(!eligibleSpawn(spawn))continue;
+   const npc=spawn.npc||islandMonsterTemplates[spawn.npcId];
+   if(npc.level>0&&!seen.has(npc.name))seen.set(npc.name,{id:spawn.npcId,name:npc.name,level:npc.level,spawn});
+  }
+  const all=[...seen.values()];
+  let near=all.filter(m=>m.level>=level-5&&m.level<=level+3);
+  if(near.length<8)near=all.sort((a,b)=>Math.abs(a.level-level)-Math.abs(b.level-level)||a.id-b.id).slice(0,12);
+  return near.sort((a,b)=>a.id-b.id);
+ }
+ const huntLabel=m=>EVA_STARFISH.has(m.id)?EVA_STARFISH_LABEL:'擊殺 '+m.name;
+ function dropTask(order,pick){
+  const candidates=[];
+  for(const m of order){
+   const seen=new Set();
+   for(const drop of PlayerProgression.dropInfo({spawn:m.spawn})){
+    if(drop.source!=='monster'||drop.id===40308||drop.baseChance<10000||drop.max<1||seen.has(drop.key))continue;
+    seen.add(drop.key);
+    candidates.push({type:'drop',target:m.id,itemKey:drop.key,count:1,label:'從 '+m.name+' 取得 '+drop.name});
+   }
+  }
+  return candidates.length?pick(candidates):{type:'kill',count:1000,label:'累計擊殺 1,000 隻怪物'};
  }
  function generate(){
-  const L=lv(),r=rng(dayKey()+'|'+window.activeCharacterId),pick=a=>a[Math.floor(r()*a.length)],pool=huntPool(L),killN=L<30?50:L<50?100:150;
-  const order=pool.map(m=>[r(),m]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);let hi=0;const hunt=()=>{const m=order[hi++%order.length];const count=20+Math.floor(r()*3)*10;return FISH_TARGETS.has(m.id)?{type:'hunt',target:SHARK_TARGET,count,label:SHARK_LABEL}:{type:'hunt',target:m.id,count:bossHuntTargets.has(m.id)?1:count,label:EVA_STARFISH.has(m.id)?EVA_STARFISH_LABEL:'擊殺 '+m.name};};
-  const tasks=[{type:'kill',count:killN,label:'擊殺任意怪物'},hunt(),hunt(),
+  const L=lv(),r=rng(dayKey()+'|'+window.activeCharacterId),pick=a=>a[Math.floor(r()*a.length)],pool=huntPool(L);
+  const order=pool.map(m=>[r(),m]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  let hi=0;
+  const hunt=()=>{const m=order[hi++%order.length];return m?{type:'hunt',target:m.id,count:20+Math.floor(r()*3)*10,label:huntLabel(m)}:{type:'kill',count:50,label:'擊殺任意怪物'};};
+  const killN=pick([1000,5000]);
+  const tasks=[{type:'kill',count:killN,label:'累計擊殺 '+killN.toLocaleString('en-US')+' 隻怪物'},hunt(),dropTask(order,pick),
    L>=20?{type:'dungeon',count:30,label:'在地監擊殺怪物'}:hunt(),
    {type:'strong',count:10,label:'擊殺比自己等級高的怪物'},
    window.LocalServerClient?.online?{type:'merc',count:1,label:'雇用傭兵或派傭兵任務'}:hunt(),
@@ -42,29 +66,23 @@ const DailyQuests=(()=>{
    {type:'food',count:3,label:'吃食物'}];
   return {day:dayKey(),tasks:tasks.map((t,i)=>({id:i,progress:0,done:false,...t})),chest:false,claimed:0};
  }
- function updateFishHunts(){
+ function updateSavedHunts(){
+  const allowedIds=new Set(islandMonsterSpawns.filter(eligibleSpawn).map(s=>s.npcId));
   let changed=false;
   for(const task of state.tasks){
    if(task.type!=='hunt'||task.done)continue;
-   if(FISH_TARGETS.has(task.target)){
-    Object.assign(task,{target:SHARK_TARGET,label:SHARK_LABEL,progress:0});changed=true;
+   if(!allowedIds.has(task.target)){
+    Object.assign(task,{type:'kill',label:'擊殺任意怪物',count:Math.max(20,task.count),progress:0});
+    delete task.target;changed=true;
    }else if(EVA_STARFISH.has(task.target)&&task.label!==EVA_STARFISH_LABEL){
     task.label=EVA_STARFISH_LABEL;changed=true;
    }
   }
   if(changed)window.GameEntry?.saveActive();
  }
- function updateBossHunts(){
-  const updated=state.tasks.filter(task=>task.type==='hunt'&&bossHuntTargets.has(task.target)&&task.count>1);
-  if(!updated.length)return;
-  for(const task of updated){task.count=1;task.progress=task.progress>=1?1:0;}
-  const ready=new Set(updated.filter(task=>!task.done&&task.progress===1));
-  if(ready.size)bump('hunt',0,task=>ready.has(task));
-  else window.GameEntry?.saveActive();
- }
  function ensure(){
   if(!playing())return false;
-  if(owner!==window.activeCharacterId){owner=window.activeCharacterId;const c=window.GameEntry?.characters.find(x=>x?.id===owner);state=c?.daily&&c.daily.day===dayKey()&&Array.isArray(c.daily.tasks)?c.daily:null;pendingDiamonds=0;if(state){updateFishHunts();updateBossHunts();}}
+  if(owner!==window.activeCharacterId){owner=window.activeCharacterId;const c=window.GameEntry?.characters.find(x=>x?.id===owner);state=c?.daily&&c.daily.day===dayKey()&&Array.isArray(c.daily.tasks)?c.daily:null;pendingDiamonds=0;if(state)updateSavedHunts();}
   if(!state||state.day!==dayKey()){state=generate();window.GameEntry?.saveActive();if(typeof toast==='function')toast('每日任務已更新（共 10 個，清晨 5 點重置）');}
   return true;
  }
@@ -85,10 +103,18 @@ const DailyQuests=(()=>{
  function matchesHunt(target,spawn){
   if(target===SHARK_TARGET)return spawn.mapId===SHARK_MAP&&spawn.npcId===SHARK_TARGET;
   if(EVA_STARFISH.has(target))return spawn.mapId===SHARK_MAP&&EVA_STARFISH.has(spawn.npcId);
-  return (!bossHuntTargets.has(target)||isBoss(spawn))&&
-   (target===spawn.npcId||islandMonsterTemplates[target]?.name===spawn.npc.name);
+  return target===spawn.npcId||islandMonsterTemplates[target]?.name===spawn.npc.name;
  }
- PlayerProgression.award=function(mob){const ok=award(mob);if(ok){const level=mob.spawn.npc.level||0;bump('kill');bump('hunt',1,t=>matchesHunt(t.target,mob.spawn));if((window.activeMapId||0)!==0&&(window.activeMapId||0)!==4)bump('dungeon');if(level>lv())bump('strong');}return ok;};
+ PlayerProgression.award=function(mob){
+  const alreadyClaimed=mob?.reward?.claimed,ok=award(mob);
+  if(!ok||alreadyClaimed||!eligibleSpawn(mob.spawn))return ok;
+  bump('kill');
+  bump('hunt',1,t=>matchesHunt(t.target,mob.spawn));
+  for(const item of mob.reward.loot)bump('drop',item.count,t=>t.target===mob.spawn.npcId&&t.itemKey===item.key);
+  if((window.activeMapId||0)!==0&&(window.activeMapId||0)!==4)bump('dungeon');
+  if(mob.spawn.npc.level>lv())bump('strong');
+  return ok;
+ };
  // 製作
  const craft=DBGameRules.craft.bind(DBGameRules);DBGameRules.craft=function(...a){const msg=craft(...a);if(msg==='製作成功。'||msg==='製作失敗。')bump('craft');return msg;};
  // 使用道具：治癒藥水、食物、每日獎勵箱

@@ -293,17 +293,11 @@ const ClassBuffs=(()=>{
   }
   if(e.dot)dots.push({mob,until:t+dur,next:t+e.dot[1],every:e.dot[1],dmg:e.dot[0]});
  }
- // Random passable cell within 200 (same rule as the teleport scroll), honouring the map's teleportable flag.
- function landing(){
-  const rule=TeleportMapRules[window.activeMapId||0];if(rule&&!rule.teleportable)return null;
-  const l=Math.max(island.startX,worldX-200),r=Math.min(island.startX+island.width-1,worldX+200),tp=Math.max(island.startY,worldY-200),b=Math.min(island.startY+island.height-1,worldY+200);
-  for(let i=0;i<1024;i++){const x=l+Math.floor(Math.random()*(r-l+1)),y=tp+Math.floor(Math.random()*(b-tp+1));if(TeleportScrolls.canLand(x,y))return {x,y};}
-  return null;
- }
  function utility(id,skill,{pay,stoneTier,onStone}={}){
   const kind=UTIL[id];
   if(['resurrect','clan','enchant'].includes(kind))return say('技能模組尚未載入，請重新整理；未消耗資源。');
-  if(kind==='teleport'&&!landing())return say('這個地區無法使用瞬間移動。');
+  const teleportPosition=kind==='teleport'?TeleportScrolls.landing():null;
+  if(kind==='teleport'&&!teleportPosition)return say('附近沒有可抵達的瞬移位置。');
   const summon=['summon','tame','zombie','elemental','greater','release'].includes(kind)?window.Summons?.prepare(kind,skill):null;
   if(typeof summon==='string')return say(summon);
   if(summon?.menu)return true;
@@ -319,7 +313,7 @@ const ClassBuffs=(()=>{
   if(!CharacterActions.play('skill'))return false;
   const t=now();cooldowns.set(id,t+(skill.reuse||0));invisible=kind==='invisible';
   IslandMonsters.playEffect(skill.gfx,mob?mob.x:worldX,mob?mob.y:worldY,t);
-  if(kind==='teleport'){const p=landing();if(p&&OwnedInventory.applyChange(OwnedInventory.snapshot,{position:p})){WorldMaps.arrived();window.DungeonPortals?.settle();IslandMonsters.playEffect(169,worldX,worldY,now());}}
+  if(kind==='teleport'){if(OwnedInventory.applyChange(OwnedInventory.snapshot,{position:teleportPosition})){WorldMaps.arrived();window.DungeonPortals?.settle();IslandMonsters.playEffect(169,worldX,worldY,now());}}
   if(kind==='mother')WorldMaps.travel(4,33051,32337).then(ok=>{if(ok)window.DungeonPortals?.settle();});
   if(kind==='cure'||kind==='purify'){window.IslandNpcAi?.curePoison?.();if(window.playerItemState){delete playerItemState.poison;delete playerItemState.poisoned;}if(id===37)window.IslandNpcAi?.cureStone?.();}
   if(kind==='sense')say(mob.spawn.npc.name+'　體力 '+mob.hp+' / '+mob.spawn.npc.hp+'　等級 '+mob.spawn.npc.level);

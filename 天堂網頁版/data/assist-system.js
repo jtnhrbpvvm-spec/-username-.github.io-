@@ -169,7 +169,7 @@ const AssistSystem=(()=>{
   const spot={mapId:window.activeMapId||0,x:worldX,y:worldY},wasAuto=IslandCombat.mode==='auto';const r=tsUse(uid,...rest);
   if(r&&home&&wasAuto&&state.returnOn&&!fullHome&&owner===window.activeCharacterId){IslandCombat.stop();save({returnSpot:spot});returnAt=movementTime()+4000;}
   return r;};
- const canReturnTo=id=>WorldMaps.has(id)&&!!(TeleportMapRules[id]?.markable||TeleportMapRules[id]?.teleportable);
+ const canReturnTo=id=>WorldMaps.has(id);
  function goBack(now){
   const s=state.returnSpot;if(!canReturnTo(s.mapId)){toast('掛機地點（'+WorldMaps.name(s.mapId)+'）不能用卷軸傳回，請自己走回去。');save({returnSpot:null});return false;}
   const sc=teleportScrolls()[0];if(!sc){say('回原地需要瞬間移動卷軸（可開「補給 → 自動購買」）。',now);return false;}
@@ -397,7 +397,7 @@ const AssistSystem=(()=>{
    row('🎒','負重 '+state.fullWeight+'% 以上或背包剩 '+state.fullSlots+' 格以下時處理','目前負重 '+w+'%、背包 '+OwnedInventory.items.length+'/'+BAG_MAX+'（剩 '+left+' 格）。這種回村不會自動回原地',act,switcher(state.fullOn,on=>save({fullOn:on}),'背包快滿處理')),
    row('⚖️','負重門檻 '+state.fullWeight+'%',null,slider(state.fullWeight,30,100,v=>save({fullWeight:v})&&void render(),'%','負重門檻')),
    row('📦','剩 '+state.fullSlots+' 格以下',null,slider(state.fullSlots,0,60,v=>save({fullSlots:v})&&void render(),' 格','背包剩餘格數'))),
-   el('p','assist-note','AUTO 尋路會避開樓梯與傳送入口。瞬間移動卷軸不能用的地區不會瞬移。'));return p;}
+   el('p','assist-note','AUTO 尋路會避開樓梯與傳送入口。瞬移會選擇可通行的地點。'));return p;}
 
  function stoneSupplyRows(){
   const key='etcitem:40321',offer=SHOP.get(40321),qty=el('select'),buy=el('button','act','購買');
