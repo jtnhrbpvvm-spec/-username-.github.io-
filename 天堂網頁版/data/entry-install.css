@@ -1,0 +1,8 @@
+.entry-install{position:absolute;z-index:10;top:calc(env(safe-area-inset-top,0px) + 12px);left:calc(env(safe-area-inset-left,0px) + 12px);max-width:min(19rem,calc(100% - 24px));color:#f5e2aa;font:14px/1.5 system-ui}
+.entry-install summary,.entry-install-content{border:1px solid #a88b46;border-radius:6px;background:#20190fee}
+.entry-install summary{width:max-content;padding:8px 12px;cursor:pointer}
+.entry-install-content{padding:12px;margin-top:6px}
+.entry-install a{color:inherit}
+.entry-install-content p{margin:0}
+.entry-install-windows:not([hidden])+.entry-install-mobile:not([hidden]){margin-top:8px}
+.entry-install :focus-visible{outline:2px solid #f8d48c;outline-offset:2px}

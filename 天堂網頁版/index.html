@@ -6,8 +6,18 @@
 .boss-notice span{display:block;width:max-content;min-width:100%;padding:6px 12px;text-align:center;animation:boss-notice-scroll 6s linear both}
 @keyframes boss-notice-scroll{0%{transform:translateX(100%)}20%,75%{transform:translateX(0)}100%{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){.boss-notice span{animation:none;width:auto}}
-</style><link rel="stylesheet" href="data/area-loot.css?v=1"><link rel="stylesheet" href="data/portable-teleport.css?v=auto-left-position3"><link rel="stylesheet" href="data/party-hud.css?v=2-drawers1"><link rel="stylesheet" href="data/diamond-commerce.css?v=style-video-cards74-ticket-priority1"><link rel="stylesheet" href="data/reference-ui.css?v=item-detail-picture1-discard-quantity1" data-reference-ui><link rel="stylesheet" href="data/warehouse-window.css?v=1-warehouse-tabs1-list-scroll1"><link rel="stylesheet" href="rpg-hud.css" data-hud-style><style>header{display:none!important}.game{height:100dvh!important;min-height:0!important}.grid,.path,#scene-fallback{display:none!important}[hidden]{display:none!important}</style><section id="login-screen" class="entry-screen" aria-label="帳號登入">
+</style><link rel="stylesheet" href="data/entry-install.css?v=1"><script defer src="data/entry-install.js?v=1"></script><link rel="stylesheet" href="data/area-loot.css?v=1"><link rel="stylesheet" href="data/portable-teleport.css?v=auto-left-position3"><link rel="stylesheet" href="data/party-hud.css?v=2-drawers1"><link rel="stylesheet" href="data/diamond-commerce.css?v=style-video-cards74-ticket-priority1"><link rel="stylesheet" href="data/reference-ui.css?v=item-detail-picture1-discard-quantity1" data-reference-ui><link rel="stylesheet" href="data/warehouse-window.css?v=1-warehouse-tabs1-list-scroll1"><link rel="stylesheet" href="rpg-hud.css" data-hud-style><style>header{display:none!important}.game{height:100dvh!important;min-height:0!important}.grid,.path,#scene-fallback{display:none!important}[hidden]{display:none!important}</style><section id="login-screen" class="entry-screen" aria-label="帳號登入">
   <div class="entry-stage login-stage">
+    <details class="entry-install" hidden>
+      <summary>下載／安裝遊戲</summary>
+      <div class="entry-install-content">
+        <p class="entry-install-windows"><a href="downloads/TianmoLauncher.exe" download>下載 Windows 桌面登入器</a></p>
+        <div class="entry-install-mobile">
+          <button type="button" class="entry-install-prompt" hidden>安裝天堂網頁版</button>
+          <p class="entry-install-guidance"></p>
+        </div>
+      </div>
+    </details>
     <video class="login-video" poster="assets/entry/login-clean-background.jpg?v=1" src="assets/entry/login-video-v2.mp4?v=1" autoplay muted playsinline preload="auto" aria-hidden="true"></video>
     <form id="login-form" class="login-card">
       <h1 class="entry-title">天堂網頁版</h1>

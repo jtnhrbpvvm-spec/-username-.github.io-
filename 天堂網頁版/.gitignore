@@ -4,3 +4,4 @@
 /data/server/server-error.log
 /assets/**
 !/assets/**/
+/tools/windows-launcher/TianmoLauncher.exe
