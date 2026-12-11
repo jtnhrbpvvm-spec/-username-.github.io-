@@ -77,6 +77,17 @@ const Mercenary=(()=>{
   const stats=Object.fromEntries(['str','dex','con','wis','cha','int'].map(key=>[key,window.playerAttributes?.[key]]));
   return {level,maxHp,maxMp,stats,equipment,combat:{ac:NativeCombatRules.armorClass(),meleeBonus,meleeHitBonus,rangedBonus,rangedHitBonus}};
  }
+ function mercPortrait(contract){
+  const role=CreationRules.classes[contract.role];
+  const gender=role?.gender??(Number(contract.gender)===1?1:0);
+  const art=role?.selectionArt||role?.art?.[gender]||role?.portraits?.[gender];
+  if(!art)return null;
+  const image=el('img','merc-portrait');
+  image.src='assets/entry/'+art;
+  image.alt=contract.role+'立繪';
+  image.decoding='async';
+  return image;
+ }
  async function cloudAction(action,success){
   if(busy)return;
   const id=window.activeCharacterId;
@@ -101,7 +112,18 @@ const Mercenary=(()=>{
   if(tab===2){
    const hired=cloudContracts().filter(k=>k.until>Date.now());
    if(!hired.length)body.append(el('p','merc-meta','目前沒有招募傭兵。'));
-   for(const k of hired)body.append(el('p','merc-meta',k.name+'｜玩家 ID '+k.playerId+'｜剩餘 '+fmtTime(k.until-Date.now())));
+   const grid=el('div','merc-hired-grid');
+   for(const k of hired){
+    const card=el('article','merc-hired-card');
+    const image=mercPortrait(k);
+    if(image)card.append(image);
+    const id=el('p','merc-meta merc-hired-id','玩家 ID '+k.playerId);
+    const time=el('p','merc-meta','剩餘 '+fmtTime(k.until-Date.now()));
+    time.dataset.mercEnds=String(k.until);
+    card.append(el('h3','',k.name),el('p','merc-meta',k.role),id,time);
+    grid.append(card);
+   }
+   if(hired.length)body.append(grid);
    return;
   }
   if(tab===1){
@@ -289,6 +311,10 @@ const Mercenary=(()=>{
   const k=contract(),now=Date.now();
   if(!k){body.append(el('div','dc-empty','目前沒有雇用傭兵，到「傭兵公告板」挑一位吧。'));return;}
   const box=el('div','merc-register'),mission=R.missions.find(m=>m.id===k.missionId);
+  if(k.mode==='follow'){
+   const image=mercPortrait(k);
+   if(image)box.append(image);
+  }
   box.append(el('h3','',k.name+'｜'+k.role+'｜Lv.'+k.level),el('p','merc-meta',k.mode==='follow'?'跟隨打怪':'任務：'+(mission?.name||'')+(mission?'（'+mission.note+'）':'')),el('p','merc-meta','雇用 '+k.hours+' 小時，支付 '+(k.mode==='mission'&&k.cost===0?'傭兵任務令牌 ×1':'💎 '+k.cost)));
   if(k.mode==='follow'){box.append(el('p','merc-meta',k.until>now?'剩餘 '+fmtTime(k.until-now):'合約已到期'));const end=button('解約',()=>run('/api/merc/dismiss',{},'已解約，傭兵離開了。'));end.disabled=busy;box.append(end);}
   else{
@@ -362,7 +388,13 @@ const Mercenary=(()=>{
   if(owner&&Date.now()>=nextBoardCheck&&(nextBoardCheck===0||win||following.size)){
    nextBoardCheck=Date.now()+30000;loadCloudBoard();
   }
-  if(win&&(tab===2||tab===4&&contract()?.mode==='mission'))render();
+  if(win&&tab===2&&cloudEconomy()){
+   for(const time of win.querySelectorAll('[data-merc-ends]')){
+    const remaining=Number(time.dataset.mercEnds)-Date.now();
+    if(remaining<=0){render();break;}
+    time.textContent='剩餘 '+fmtTime(remaining);
+   }
+  }else if(win&&(tab===2||tab===4&&contract()?.mode==='mission'))render();
   const claim=win?.querySelector('[data-mission-claim]');
   if(claim){
    const remaining=Date.parse(claim.dataset.missionClaim)-Date.now();
@@ -394,6 +426,12 @@ const Mercenary=(()=>{
  const style=document.createElement('style');style.textContent='.dc-merc-points{color:#f0c674;margin-left:14px}.merc-body{overflow:auto}.merc-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.merc-card{min-height:0;gap:8px}.merc-mission-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%}.merc-mission-actions button{max-width:100%;white-space:normal}.merc-card h3{margin:0;color:#f3dfa6}.merc-meta{margin:0;color:#cbb88a;font-size:14px}.merc-select,.merc-input{width:100%;min-height:36px;background:#122431;color:#eee1b8;border:1px solid #8a8c6c;box-sizing:border-box}.merc-cost{margin:0;color:#99dffc;font-size:13px}.merc-register{display:flex;flex-direction:column;gap:10px;max-width:520px}.merc-price-row{display:flex;align-items:center;gap:8px;white-space:nowrap}.merc-bar{height:12px;background:#0b1116;border:1px solid #68522e;border-radius:6px;overflow:hidden}.merc-bar span{display:block;height:100%;background:linear-gradient(90deg,#b8862f,#f0c674)}.merc-item-icon{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}@media (max-width:700px){.merc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-merc-points{margin-left:8px}}';
  style.textContent+=`
   .mercenary-window .merc-body{container-type:inline-size}
+ .merc-hired-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+ .merc-hired-card{min-width:0;padding:10px 12px 14px;text-align:center;border:1px solid #796037;border-radius:8px;background:linear-gradient(#171e21,#100f0e)}
+ .merc-portrait{display:block;width:100%;height:clamp(148px,32dvh,290px);object-fit:contain;object-position:center bottom}
+ .merc-hired-card h3{margin:8px 0 4px;color:#f3dfa6}
+ .merc-hired-card p{margin:4px 0}
+ .merc-hired-id{overflow-wrap:anywhere}
   .mercenary-window .merc-board-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .merc-board-grid .merc-card{min-width:0}
   .merc-board-grid .dc-button{max-width:100%;white-space:normal}
