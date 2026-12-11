@@ -804,6 +804,7 @@ const TmCloud=(()=>{
  async function getMercBoard(){
   return cloudMercRpc('tm_get_random_merc_board');
  }
+ function getMyMercRegistration(){return cloudMercRpc('tm_get_my_merc_registration');}
  async function registerMerc(captureSnapshot){
   const account=accountKey(),id=window.activeCharacterId;
   if(!saveActiveCharacter())throw Error('請先同步角色與裝備。');
@@ -1019,5 +1020,5 @@ const TmCloud=(()=>{
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
   myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,getDailyWalletStatus,openDailyWalletChest,
-  getMercBoard,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
+  getMercBoard,getMyMercRegistration,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

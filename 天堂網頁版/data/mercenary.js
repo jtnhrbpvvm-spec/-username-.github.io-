@@ -11,7 +11,7 @@ const Mercenary=(()=>{
  let win=null,tab=0,notice='',board=null,mine=null,busy=false,generation=0,armed=null;
  let cloudPoints=null;
  let cloudBoard=null,cloudOwner=null,missionState=null,missionOwner=null,missionLoad=0;
- let restrictedOwner=null,nextBoardCheck=0;
+ let restrictedOwner=null,nextBoardCheck=0,boardRequest=0;
  const cloudEconomy=()=>!!window.TmCloud?.mercenaryEnabled;
  window.addEventListener('tianmo-wallet-changed',()=>{
   if(win&&cloudEconomy()&&!busy)loadCloudBoard();
@@ -56,14 +56,27 @@ const Mercenary=(()=>{
   return result?.snapshot?{...result.snapshot,id:result.contractId,playerId:result.playerId,until:Date.parse(result.endsAt),mode:'follow'}:null;
  }
  async function loadCloudBoard(){
-  const id=window.activeCharacterId;
+  const id=window.activeCharacterId,request=++boardRequest;
+  const current=()=>request===boardRequest&&cloudOwner===id&&window.activeCharacterId===id&&cloudEconomy();
   try{
    const result=await window.TmCloud.getMercBoard();
-   if(cloudOwner!==id||window.activeCharacterId!==id||!cloudEconomy())return;
+   if(!current())return;
    restrictedOwner=null;
-   cloudBoard={...result,contracts:(result.contracts||[]).map(applyCloudContract).filter(Boolean)};
+   const ownCard=cloudBoard?.ownCard;
+   cloudBoard={...result,ownCard:result.mine?ownCard:null,contracts:(result.contracts||[]).map(applyCloudContract).filter(Boolean)};
+   if(result.mine&&win&&tab===1){
+    try{
+     const saved=await window.TmCloud.getMyMercRegistration();
+     if(!current())return;
+     cloudBoard.ownCard=saved;
+    }catch(error){
+     if(!current())return;
+     if(error.message==='TM_TRADE_RESTRICTED')throw error;
+     cloudBoard.ownCardError='無法讀取已登記的人物卡，請重新開啟此頁再試。';
+    }
+   }
   }catch(error){
-   if(cloudOwner===id&&window.activeCharacterId===id){
+   if(current()){
     if(error.message==='TM_TRADE_RESTRICTED'){restrictedOwner=id;cloudBoard=null;notice='';}
     else notice=error.message;
    }
@@ -97,6 +110,15 @@ const Mercenary=(()=>{
    list.append(stat);
   }
   return list;
+ }
+ function registrationCard(snapshot){
+  const card=el('article','merc-hired-card');
+  const image=mercPortrait(snapshot);
+  if(image)card.append(image);
+  card.append(el('h3','',snapshot.name),el('p','merc-meta',snapshot.role),mercStats(snapshot));
+  const grid=el('div','merc-hired-grid');
+  grid.append(card);
+  return grid;
  }
  async function cloudAction(action,success){
   if(busy)return;
@@ -137,10 +159,16 @@ const Mercenary=(()=>{
    return;
   }
   if(tab===1){
-   const save=button('登記目前角色',()=>cloudAction(
+   if(cloudBoard.mine){
+    body.append(el('p','merc-meta','已登記傭兵'));
+    if(cloudBoard.ownCard)body.append(registrationCard(cloudBoard.ownCard));
+    else body.append(el('p','merc-meta',cloudBoard.ownCardError||'讀取已登記的人物卡…'));
+   }
+   const save=button(cloudBoard.mine?'更新登記資料':'登記目前角色',()=>cloudAction(
     ()=>window.TmCloud.registerMerc(captureSnapshot),'已儲存登記當下的角色資料。'));
    save.disabled=busy||(window.activeCharacterLevel||1)<R.registrationLevel;
-   body.append(el('p','merc-meta','30 等以上可登記傭兵'),save);
+   if(!cloudBoard.mine)body.append(el('p','merc-meta','30 等以上可登記傭兵'));
+   body.append(save);
    return;
   }
   const card=el('article','dc-product merc-card'),hours=el('select','merc-select'),cost=el('p','merc-cost');
@@ -302,6 +330,7 @@ const Mercenary=(()=>{
   body.append(el('p','dc-muted','把目前角色的資料（職業、等級、HP、武器）上傳到傭兵公告板。被雇用時由 AI 操控你的角色分身，你不用在線；雇主付的鑽石（扣除 '+Math.round(R.feeRate*100)+'% 手續費）和公會發的傭兵點數會直接進你的角色，信件會通知你。'));
   const box=el('div','merc-register');
   box.append(el('p','merc-meta','目前角色：'+c.name+'｜'+c.role+'｜Lv.'+(window.activeCharacterLevel||c.level||1)));
+  if(mine)box.append(registrationCard(mine));
   if(mine)box.append(el('p','merc-meta','已登記：每小時 💎 '+mine.price+'｜等級 '+mine.level+'｜被雇用 '+mine.hires+' 次'),...(mine.busyUntil?[el('p','merc-meta','目前被雇用中（合約到 '+new Date(mine.busyUntil).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'），期間不會出現在公告板，也不能撤下。')]:[]));else if(board)box.append(el('p','merc-meta','尚未登記傭兵。'));
   const price=el('input','merc-input');price.type='number';price.min=R.priceMin;price.max=R.priceMax;price.value=mine?.price||R.suggestPrice(window.activeCharacterLevel||1);price.setAttribute('aria-label','每小時鑽石價格');
   const row=el('label','merc-price-row');row.append('每小時價格 💎 ',price);box.append(row);
