@@ -8,6 +8,9 @@ const pixel=(c,x,y,m)=>{const a=c.x-m.startX,b=c.y-m.startY;return [(a+b+x-Math.
 function pagesFor(x,y,w=64,h=64){const pages=[];for(let py=Math.floor(y/SIZE);py<=Math.floor((y+h-1)/SIZE);py++)for(let px=Math.floor(x/SIZE);px<=Math.floor((x+w-1)/SIZE);px++)pages.push([px,py]);return pages;}
 function collect(id,m,readChunk){
  const pages=new Map(),groups=new Map(),cells=new Map();
+ // Dream Island's two cloud overlays produce opaque black and dithered blue artifacts.
+ const dreamCloud=id===303&&m.chunks.some(([, ,file])=>file==='7ffe8001')?
+  new Set((readChunk('7ffe8001').groups.find(([gid])=>gid===353)?.[1]||[]).filter((_,i)=>i%4===3)):null;
  const pageFor=(x,y)=>{const key=x+','+y;if(!pages.has(key))pages.set(key,{x:x*SIZE,y:y*SIZE,floors:[],objects:[]});return pages.get(key);};
  for(const [gx,gy,file]of m.chunks){
   const c=readChunk(file),chunk=id+':'+gx+','+gy;
@@ -17,7 +20,10 @@ function collect(id,m,readChunk){
   };
   for(let i=0;i<c.floor.length;i++)add(i%128,Math.floor(i/128),c.floor[i]);
   for(let i=0;i<c.extra.length;i+=3)add(c.extra[i],c.extra[i+1],c.extra[i+2]);
-  for(const [gid,pieces]of c.groups)for(let i=0;i<pieces.length;i+=4)add(pieces[i],pieces[i+1],pieces[i+3],pieces[i+2],gid);
+  for(const [gid,pieces]of c.groups){
+   if(dreamCloud&&pieces.length&&pieces.every((tile,i)=>i%4!==3||dreamCloud.has(tile)))continue;
+   for(let i=0;i<pieces.length;i+=4)add(pieces[i],pieces[i+1],pieces[i+3],pieces[i+2],gid);
+  }
   for(let i=0;i<c.events.length;i+=4){const key=(c.y+c.events[i+1])+','+(c.x+Math.floor(c.events[i]/2)),group=chunk+':'+c.events[i+2];
    if(!cells.has(key))cells.set(key,{hidden:[],cover:[]});const list=cells.get(key)[c.events[i+3]===1?'hidden':'cover'];if(!list.includes(group))list.push(group);
   }

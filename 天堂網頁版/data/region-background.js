@@ -1,6 +1,7 @@
 // Region backgrounds are pre-rendered lossless pictures. Collision and world coordinates stay native.
 const RegionBackground=(()=>{
  const base='assets/region-background/',index=window.REGION_BACKGROUND_INDEX,dataCache=new Map(),stateCache=new Map(),stateReceivers=new Map(),images=new Map(),queue=[],receivers=new Map();
+ const dreamCleanPages=new Set(['10_6','10_7','5_6','6_5','6_6','6_7','7_6','7_7','8_7','9_6','9_7']);
  let active=false,loading=false,current=null,currentId=null,viewNow=null,hidden=new Set(),cover=[],imageRevision=0,inFlight=0,warmKey='',lastForeground='',foregroundBox=null,originX=null,originY=null;
  const fill=document.createElement('div'),root=document.createElement('div'),front=document.createElement('canvas'),pen=front.getContext('2d');
  fill.className='region-background-fill';fill.style.cssText='position:absolute;inset:0;background:#101b17;pointer-events:none';
@@ -63,7 +64,10 @@ const RegionBackground=(()=>{
   entry.promise.catch(()=>{});return entry;
  }
  function stateAt(data,x,y){const cell=data.cells[Math.round(y)+','+Math.round(x)];return cell||{hidden:[],cover:[]};}
- function pageFile(data,page,mask){const key=page.groups.filter(group=>mask.has(group)).join('|');return data.id+'/'+(page.variants[key]||page.variants['']);}
+ function pageFile(data,page,mask){
+  const key=page.groups.filter(group=>mask.has(group)).join('|'),file=page.variants[key]||page.variants[''];
+  return data.id+'/'+(data.id===303&&dreamCleanPages.has(file.slice(5,-5))?'dream-clear-v1-'+file:file);
+ }
  function trim(keep){
   let bytes=0;for(const item of images.values())bytes+=item.bytes;
   if(images.size<=72&&bytes<=160*1024*1024)return;
@@ -71,16 +75,18 @@ const RegionBackground=(()=>{
   for(const item of candidates){if(images.size<=72&&bytes<=160*1024*1024)break;images.delete(item.file);bytes-=item.bytes;item.image.onload=item.image.onerror=null;item.image.src='';}
  }
  function prefetch(data,v,wx,wy){
-  const key=[data.id,Math.floor(v.px/512),Math.floor(v.py/512),wx,wy].join('|');if(key===warmKey)return;warmKey=key;
+  const areaKey=[data.id,Math.floor(v.px/512),Math.floor(v.py/512)];
+  const key=(data.id===303?areaKey:[...areaKey,wx,wy]).join('|');if(key===warmKey)return;warmKey=key;
   const keep=new Set(),denseForest=data.id===783;
   for(const page of visiblePages(data,v,512)){
    regionState(data,Math.floor(page.x/data.size)+','+Math.floor(page.y/data.size));
-   const file=data.id+'/'+page.variants[''];keep.add(file);image(file);
+   const file=data.id===303?pageFile(data,page,hidden):data.id+'/'+page.variants[''];keep.add(file);image(file);
    if(!denseForest)for(const file of page.coverFiles||[]){keep.add(data.id+'/'+file);image(data.id+'/'+file);}
   }
   if(denseForest)for(const group of stateAt(data,wx,wy).cover)for(const piece of data.groups[group]||[]){
    const file=data.id+'/'+piece.file;keep.add(file);image(file,true);
   }
+  if(data.id===303){trim(keep);return;}
   // Warm roof-free versions before reaching a doorway, without fetching every indoor variant in the region.
   const masks=new Map();for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){const state=stateAt(data,wx+dx,wy+dy);if(state.hidden.length)masks.set(state.hidden.join('|'),new Set(state.hidden));}
   for(const page of visiblePages(data,v,128))for(const mask of masks.values()){const file=pageFile(data,page,mask);keep.add(file);image(file);}
