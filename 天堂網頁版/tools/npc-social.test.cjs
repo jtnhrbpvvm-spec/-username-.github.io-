@@ -19,6 +19,8 @@ function fixture(){
    playEffect:(...args)=>effects.push(args),transferBot(b,map,x,y){transfers.push({b,map,x,y});b.spawn.mapId=map;b.x=b.homeX=x;b.y=b.homeY=y;b.step=null;b.fp.route=null;},
    botHit:(...args)=>hits.push(args)}
  };
+ c.WorldMaps={monsterSafe:(map,x,y)=>map===303?
+  Math.max(Math.abs(x-32634),Math.abs(y-32843))<=6:(c.tile(x,y)&48)===16};
  c.FakePlayers={attackDamage:()=>10,canPartyAttack:t=>t.fp.red&&t.fp.pk&&t.fp.enemyId===c.window.activeCharacterId&&!t.fp.hidden,
   partyHit:(...args)=>hits.push(args)};
  c.window.GameChat={say:(text,kind)=>messages.push({text,kind})};
@@ -64,6 +66,27 @@ test('NPC 先邀請，玩家接受才入隊；隊友跟隨跨圖且只幫打野�
  f.c.tile=()=>1;f.social.update(b,f.c.movementTime(),()=>true);assert.equal(f.timeouts.length,1);f.timeouts[0]();assert.equal(f.hits.length,1);assert.equal(f.hits[0][2].party,true);
  f.advance(2000);f.social.update(b,f.c.movementTime(),()=>true);f.c.tile=()=>16;f.timeouts[1]();assert.equal(f.hits.length,1,'進村後取消延遲傷害');
  f.social.handleWhisper('小雨點','離隊');assert.equal(f.social.party.length,0);
+});
+test('夢幻之島的隊友在狩獵區協戰，保護落點並遵守 PvP 安全地形',()=>{
+ const f=fixture(),{c,social}=f;
+ c.window.activeMapId=303;c.worldX=32634;c.worldY=32843;
+ const npc=f.bot(),merc=f.bot('傭兵');
+ merc.fp.merc='contract';social.adopt(npc);social.adopt(merc);
+ const monster={x:npc.x+1,y:npc.y,hp:100,spawn:{mapId:303}};
+ c.IslandMonsters.target=monster;
+ social.update(npc,c.movementTime(),()=>false);
+ assert.equal(f.timeouts.length,0,'抵達區域仍禁止隊友攻擊怪物');
+ for(const unit of [npc,merc])unit.x+=15;
+ c.worldX+=15;monster.x+=15;
+ for(const unit of [npc,merc])social.update(unit,c.movementTime(),()=>false);
+ assert.equal(f.timeouts.length,2);
+ for(const hit of f.timeouts)hit();
+ assert.equal(f.hits.length,2,'PvP 安全地形仍允許隊友打怪');
+ const red=f.bot('紅名');red.spawn.bot=true;Object.assign(red.fp,{red:true,pk:true,enemyId:'hero'});
+ c.IslandMonsters.target=red;monster.hp=0;
+ npc.action=null;npc.fp.ready=0;
+ social.update(npc,c.movementTime(),()=>false);
+ assert.equal(f.timeouts.length,2,'PvP 安全地形禁止反擊紅名');
 });
 test('隊友繞到目標旁，走不到時改打威脅隊伍的附近怪物',()=>{
  const f=fixture(),b=f.bot();f.social.adopt(b);f.c.tile=()=>1;

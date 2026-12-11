@@ -5,6 +5,7 @@ const NpcSocial=(()=>{
  const distance=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
  const player=()=>({x:worldX,y:worldY});
  const safe=(x,y)=>(tile(x,y)&48)===16;
+ const combatSafe=(target,x,y)=>target.spawn.bot?safe(x,y):WorldMaps.monsterSafe(map(),x,y);
  const usable=b=>b?.fp&&!b.fp.red&&!b.fp.stall&&!b.fp.hidden&&!b.fp.vanish&&b.hp>0;
  const items=()=>INTERFACE_CATALOG.items;
  const towns=[
@@ -143,7 +144,7 @@ const NpcSocial=(()=>{
   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
    if(!dx&&!dy)continue;
    const x=target.x+dx,y=target.y+dy;
-   if(!safe(x,y)&&TeleportScrolls.canLand(x,y)&&IslandCombat.clearShot(x,y,target.x,target.y))positions.push({x,y});
+   if(!combatSafe(target,x,y)&&TeleportScrolls.canLand(x,y)&&IslandCombat.clearShot(x,y,target.x,target.y))positions.push({x,y});
   }
   positions.sort((a,c)=>distance(b,a)-distance(b,c));
   return positions.some(({x,y})=>stepToward(b,x,y,time));
@@ -165,7 +166,7 @@ const NpcSocial=(()=>{
   if(CharacterActions.dead)return true;
   const f=b.fp;
   const valid=t=>t?.hp&&!t.spawn.ally&&!t.spawn.resident&&(t.spawn.mapId||0)===map()&&
-   !safe(worldX,worldY)&&!safe(b.x,b.y)&&!safe(t.x,t.y)&&distance(t,player())<=16&&
+   !combatSafe(t,worldX,worldY)&&!combatSafe(t,b.x,b.y)&&!combatSafe(t,t.x,t.y)&&distance(t,player())<=16&&
    (!t.spawn.bot||FakePlayers.canPartyAttack(t));
   const blocked=f.partyBlocked??=new WeakMap();
   const available=t=>valid(t)&&!(blocked.get(t)>time);
