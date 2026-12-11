@@ -1,7 +1,8 @@
 begin;
 
 create or replace function public.tm_get_my_merc_registration(p_character_id text)
-returns jsonb language plpgsql stable security definer set search_path='' as $$
+-- The account guard takes a row share lock, which requires a VOLATILE function.
+returns jsonb language plpgsql volatile security definer set search_path='' as $$
 declare actor uuid := public.tm_merc_actor(p_character_id);
 begin
  return (select jsonb_build_object(

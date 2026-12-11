@@ -72,7 +72,9 @@ const Mercenary=(()=>{
     }catch(error){
      if(!current())return;
      if(error.message==='TM_TRADE_RESTRICTED')throw error;
-     cloudBoard.ownCardError='無法讀取已登記的人物卡，請重新開啟此頁再試。';
+     const needsSql=error.code==='PGRST202'||error.code==='0A000';
+     cloudBoard.ownCardError=needsSql?'雲端人物卡讀取函式需要更新，請執行最新的傭兵登記人物卡 SQL。':
+      '無法讀取已登記的人物卡。'+(error.code?'錯誤代碼 '+error.code+'。':'請稍後再試。');
     }
    }
   }catch(error){
