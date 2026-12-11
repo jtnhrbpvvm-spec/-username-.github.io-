@@ -34,15 +34,25 @@ const FakePlayers=(()=>{
  const WEAPON={騎士:['sword1','sword2','blunt'],王族:['sword1','dagger'],法師:['wand','dagger'],妖精:['bow','dagger']};
  const RANGED={bow:6,wand:5};
  // ---- 外觀：每個角色＋武器做一組影格 ----
- const looks=[];let gfxId=990000;
- for(const [avatar,a] of Object.entries(A?.avatars||{})){
-  for(const weapon of WEAPON[a.role]||['sword1']){
-   const need=['idle','walk','attack'].map(k=>weapon+'_'+k);if(!need.every(c=>a.timelines?.[c]&&DIRS.every(d=>a.directions[d]?.[c])))continue;
+ const looks=[],avatarLooks=new Map();let gfxId=990000;
+ function avatarLook(avatar,a,weapon){
+   const key=avatar+'|'+weapon;
+   if(avatarLooks.has(key))return avatarLooks.get(key);
+   const need=['idle','walk','attack'].map(k=>weapon+'_'+k);
+   if(!need.every(c=>a.timelines?.[c]&&DIRS.every(d=>a.directions[d]?.[c])))return null;
    const [W,H]=a.size,foot=a.footY,sw=Math.min(170,W),sx=Math.round(W/2-sw/2),sy=Math.max(0,foot-100),sh=Math.min(H-sy,foot+22-sy);
    const frames={};
    DIRS.forEach((dir,d)=>{for(const key of ['idle','walk','attack']){const clip=weapon+'_'+key,count=a.directions[dir][clip];
     frames['d'+d+'/'+key]=a.timelines[clip].frames.filter(f=>f.frame<count).map(f=>['../character-actions/'+avatar+'/'+dir+'/'+clip+'_'+f.frame+'.png',sx-W/2,sy-foot,sw,sh,Math.max(1,f.ticks)*TICK,sx,sy,W]);}});
-   const id=gfxId++;islandMonsterFrames[id]=frames;looks.push({id,avatar,role:a.role,weapon,walkProfile:window.SPRITE_MOVEMENT?.profiles[a.role+':'+(a.gender?1:0)]?.actions[A.weapons[weapon].base],attackMs:a.timelines[weapon+'_attack'].frames.reduce((s,f)=>s+Math.max(1,f.ticks)*TICK,0)});
+   const id=gfxId++;islandMonsterFrames[id]=frames;
+   const look={id,avatar,role:a.role,weapon,walkProfile:window.SPRITE_MOVEMENT?.profiles[a.role+':'+(a.gender?1:0)]?.actions[A.weapons[weapon].base],attackMs:a.timelines[weapon+'_attack'].frames.reduce((s,f)=>s+Math.max(1,f.ticks)*TICK,0)};
+   avatarLooks.set(key,look);
+   return look;
+ }
+ for(const [avatar,a] of Object.entries(A?.avatars||{})){
+  for(const weapon of WEAPON[a.role]||['sword1']){
+   const look=avatarLook(avatar,a,weapon);
+   if(look)looks.push(look);
   }
  }
  // ---- 名字、血盟、台詞 ----
@@ -97,8 +107,24 @@ const FakePlayers=(()=>{
   if(!red)combatProfile(mob);
   preloadLook(look);IslandMonsters.addAlly(mob);remember(mob);return mob;}
  // 傭兵（2026-11-16，mercenary.js）：用雇用合約裡的玩家角色資料生成一個由 AI 操控的同伴，不進路人名單。
- const LOOK_ROLE={黑妖:'妖精',龍騎士:'騎士',戰士:'騎士',幻術師:'法師'};
- function hireBot(spec,x,y){if(!looks.length)return null;const role=LOOK_ROLE[spec.role]||spec.role,g=spec.gender?1:0,byRole=looks.filter(l=>l.role===role),same=byRole.filter(l=>(A.avatars[l.avatar]?.gender?1:0)===g);
+ function mercenaryLook(spec,item){
+  if(spec.role==='油傘女'){
+   const appearance=window.OilParasolAppearance;
+   const id=appearance?.p.gfx,frames=islandMonsterFrames[id];
+   if(!frames)return null;
+   const duration=clip=>frames['d0/'+clip].reduce((sum,frame)=>sum+frame[5],0);
+   return {id,role:spec.role,weapon:'unarmed',renderScale:appearance.renderScale,
+    walkProfile:{stepMs:duration('walk')},attackMs:duration('attack')};
+  }
+  const gender=Number(spec.gender)===1?1:0;
+  const match=Object.entries(A?.avatars||{}).find(([,a])=>a.role===spec.role&&Number(a.gender)===gender);
+  if(!match)return null;
+  const [avatar,a]=match;
+  const mode=['bow','singlebow'].includes(item?.type)?'bow':item?.mode;
+  const weapon=[mode,item?.type,/staff/.test(item?.type||'')?'blunt':null,'unarmed'].find(key=>a.weapons.includes(key));
+  return avatarLook(avatar,a,weapon)||avatarLook(avatar,a,'unarmed');
+ }
+ function hireBot(spec,x,y){
   const lv=Math.max(1,Math.min(100,spec.level|0||1));
   const rows=spec.equipment||(spec.weapon?[{...spec.weapon,slot:'weapon'}]:[]);
   const gear=rows.flatMap(row=>{
@@ -107,9 +133,8 @@ const FakePlayers=(()=>{
   });
   const weapon=gear.find(row=>row.slot==='weapon');
   const ranged=['bow','singlebow'].includes(weapon?.item.type)?RANGED.bow:1;
-  const choices=same.length?same:byRole.length?byRole:looks;
-  const matching=choices.filter(look=>look.weapon===(ranged>1?'bow':weapon?.item.mode||'unarmed'));
-  const look=pick(matching.length?matching:choices);
+  const look=mercenaryLook(spec,weapon?.item);
+  if(!look)return null;
   const attack=weapon?ItemProperties.attackModifiers(weapon.item,ranged>1):{hit:0,damage:0};
   const ac=spec.combat?.ac??(10+gear.reduce((sum,row)=>sum+(row.item.kind==='armor'?(row.item.ac||0)-row.enchant:0),0));
   const npc={name:spec.name,kind:'L1Bot',gfx:look.id,level:lv,hp:spec.maxHp>0?spec.maxHp:40+lv*14,mp:spec.maxMp||0,ac,walk:look.walkProfile?.stepMs||640,attack:look.attackMs,ranged,skills:[],regeneration:null,aggressive:false};

@@ -274,7 +274,7 @@ const IslandMonsters = (() => {
       Math.max(0,Math.min(.999,(now-action.start)/(action.end-action.start)))*total:(now+mob.phase)%total,index=0;
     while(index<frames.length-1&&time>=frames[index][5])time-=frames[index++][5];
     // 人物 PNG 內含位移，必須沿用真人的影格與位移抵消，否則每格會滑回原點。
-    if(mob.spawn.bot&&mob.step){
+    if(mob.spawn.bot&&mob.step&&mob.fp.look.avatar){
       const look=mob.fp.look,data=window.CHARACTER_ACTION_ASSETS.avatars[look.avatar],heading=directions[mob.heading],clip=look.weapon+'_walk',count=data.directions[heading][clip];
       const speed=mob.step.speed||1;
       const frame=look.walkProfile?walkFrameIndex((now-mob.step.start)/speed,(mob.step.end-mob.step.start)/speed,count,look.walkProfile):data.timelines[clip].frames[index].frame;
@@ -339,7 +339,7 @@ const IslandMonsters = (() => {
       let sheet=loadSheet(file);
       if(!sheet.complete||!sheet.naturalWidth||!decodedSheets.has(sheet)){if(!mob.lastDrawn)continue;({sheet,fx,fy,sw,sh,sx,sy,cx,cy}=mob.lastDrawn);}
       else mob.lastDrawn={sheet,fx,fy,sw,sh,sx,sy,cx,cy};
-      const spriteScale=scale*(mob.spawn.shadow?window.OilParasolAppearance.renderScale:1);
+      const spriteScale=scale*(mob.spawn.shadow?window.OilParasolAppearance.renderScale:mob.fp?.look?.renderScale??1);
       const left=x+(fx-cx)*spriteScale,top=y+(fy-cy)*spriteScale;
       const width=sw*spriteScale,height=sh*spriteScale;
       if(mob.hp)hitboxes.push({mob,left,top,width,height,sheet,sx:sx||0,sy:sy||0,sw,sh});
