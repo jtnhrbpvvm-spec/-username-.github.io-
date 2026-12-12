@@ -21,8 +21,9 @@ const DailyQuests=(()=>{
  let state=null,owner='',pendingDiamonds=0;
  const isBoss=spawn=>!!(spawn.boss||/BOSS/i.test((spawn.npc||islandMonsterTemplates[spawn.npcId])?.name||''));
  const excludedMap=id=>id===1700||/傲慢之塔|遺忘之島/.test(window.NATIVE_DUNGEON_MAPS?.[id]?.name||'');
- const eligibleSpawn=s=>!s.resident&&!s.quest&&!s.decoration&&!isBoss(s)&&!excludedMap(s.mapId)&&
+ const countsAsKill=s=>!s.resident&&!s.quest&&!s.decoration&&!isBoss(s)&&
   (s.npc||islandMonsterTemplates[s.npcId])?.kind==='L1Monster';
+ const eligibleSpawn=s=>countsAsKill(s)&&!excludedMap(s.mapId);
  // 固定亂數：同一天、同一角色結果相同
  function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
  function huntPool(level){
@@ -107,8 +108,9 @@ const DailyQuests=(()=>{
  }
  PlayerProgression.award=function(mob){
   const alreadyClaimed=mob?.reward?.claimed,ok=award(mob);
-  if(!ok||alreadyClaimed||!eligibleSpawn(mob.spawn))return ok;
+  if(!ok||alreadyClaimed||!countsAsKill(mob.spawn))return ok;
   bump('kill');
+  if(excludedMap(mob.spawn.mapId))return ok;
   bump('hunt',1,t=>matchesHunt(t.target,mob.spawn));
   for(const item of mob.reward.loot)bump('drop',item.count,t=>t.target===mob.spawn.npcId&&t.itemKey===item.key);
   if((window.activeMapId||0)!==0&&(window.activeMapId||0)!==4)bump('dungeon');
