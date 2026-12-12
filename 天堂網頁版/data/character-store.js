@@ -21,7 +21,8 @@ window.CharacterStore=(()=>{
     let previous;
     try{previous=warehouse==null?read(account):storedAccount(account);}catch(error){if(warehouse==null)throw error;}
     const storage=warehouse??previous.warehouse;
-    localStorage.setItem(key(account),JSON.stringify({characters,warehouse:storage,checkIn:checkIn??previous?.checkIn}));
+    const progress=Number.isInteger(checkIn?.days)&&typeof checkIn.lastDay==='string'?checkIn:previous?.checkIn;
+    localStorage.setItem(key(account),JSON.stringify({characters,warehouse:storage,checkIn:progress}));
     return clone(characters);
   }
   return {load:account=>read(account).characters,warehouse:account=>read(account).warehouse,checkIn:account=>storedAccount(account).checkIn,save,valid};
