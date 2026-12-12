@@ -5,6 +5,7 @@ const IslandNpcServices = (() => {
   const content = document.querySelector('#panelContent');
   const catalog = new Map(INTERFACE_CATALOG.items.map(item=>[item.id,item]));
   const etcCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='etcitem').map(item=>[item.id,item]));
+  const beltCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='armor'&&item.type==='belt').map(item=>[item.id,item]));
   const dollCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='etcitem'&&DOLL_RESALE_PRICES.has(item.id)).map(item=>[item.id,item]));
   const button = (label,action) => {
     const control = uiElement('button','classic-use',label);
@@ -44,16 +45,17 @@ const IslandNpcServices = (() => {
       other.setAttribute('aria-pressed',String(secondary));
       list.replaceChildren();
       const bookPrices=window.ShopEconomy?.skillBookResale;
-      const resale=secondary?new Map([...DOLL_RESALE_PRICES,...(bookPrices||[])]):null;
+      const beltPrices=window.ShopEconomy?.beltResale;
+      const resale=secondary?new Map([...DOLL_RESALE_PRICES,...(bookPrices||[]),...(beltPrices||[])]):null;
       const rows=secondary?[
-        ...shopRows.filter(row=>!bookPrices?.has(row[0])||row[4]>0||row[5]),
+        ...shopRows.filter(row=>!beltPrices?.has(row[0])&&(!bookPrices?.has(row[0])||row[4]>0||row[5])),
         ...Array.from(resale,([id,price])=>[id,0,-1,1,price,0])
-          .filter(([id])=>!shopRows.some(row=>row[0]===id&&!row[5]&&(bookPrices?.has(id)?row[4]>0:row[4]>=0)))
+          .filter(([id])=>beltPrices?.has(id)||!shopRows.some(row=>row[0]===id&&!row[5]&&(bookPrices?.has(id)?row[4]>0:row[4]>=0)))
       ]:shopRows;
       for (const [itemId,,buy,pack,sell,enchant] of rows) {
-        const item = (secondary?(bookPrices?.has(itemId)?etcCatalog.get(itemId):dollCatalog.get(itemId)):null)||catalog.get(itemId);
+        const item = (secondary?(beltPrices?.has(itemId)?beltCatalog.get(itemId):bookPrices?.has(itemId)?etcCatalog.get(itemId):dollCatalog.get(itemId)):null)||catalog.get(itemId);
         const price = secondary?sell:buy, count = secondary?1:Math.max(1,pack);
-        if (!item || price < 0 || enchant || secondary&&!OwnedInventory.items.some(e=>!e.slot&&e.item.id===itemId)) continue;
+        if (!item || price < 0 || enchant || secondary&&!OwnedInventory.items.some(e=>!e.slot&&e.key===item.kind+':'+item.id)) continue;
         const key=item.kind+':'+item.id;
         const row=uiElement('div','npc-shop-row'),product=uiElement('div','npc-shop-product'),image=itemIcon(item),info=uiElement('div','npc-shop-info'),name=uiElement('strong','',item.name),unit=uiElement('small','',count>1?'每組 '+count+' 個':'每個');
         row.dataset.itemId=String(item.id);product.append(image,info);info.append(name,unit);

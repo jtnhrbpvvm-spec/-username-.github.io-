@@ -1,6 +1,6 @@
 // 同一物品的 NPC／自動販賣回收價，不得高於天幣商店最低單件售價。
 window.ShopEconomy=(()=>{
- const cheapest=new Map(),changes=[],skillBookResale=new Map(),items=new Map(INTERFACE_CATALOG.items.map(i=>[i.id,i]));
+ const cheapest=new Map(),changes=[],skillBookResale=new Map(),beltResale=new Map(),items=new Map(INTERFACE_CATALOG.items.map(i=>[i.id,i]));
  for(const [npc,rows] of Object.entries(NATIVE_NPC_DIALOGS.shops)){
   if((NATIVE_NPC_DIALOGS.actions[npc]?.currency||40308)!==40308)continue;
   for(const [id,,price,pack,,enchant] of rows){if(enchant||!Number.isSafeInteger(price)||price<0)continue;const unit=price/Math.max(1,Number(pack)||1);if(!cheapest.has(id)||unit<cheapest.get(id))cheapest.set(id,unit);}
@@ -17,6 +17,11 @@ window.ShopEconomy=(()=>{
  }
  for(const item of INTERFACE_CATALOG.items){
   const {kind,id,type}=item,key=kind+':'+id;
+  if(kind==='armor'&&type==='belt'){
+   beltResale.set(id,6000);
+   AUTO_SELL_DATA.prices[key]=6000;
+   continue;
+  }
   const rule=ITEM_USE_RULES.definitions[key];
   if(kind!=='etcitem'||(type!=='spellbook'&&!(rule?.useType==='book'&&rule.handler?.startsWith('skill.'))))continue;
   if((cheapest.get(id)??Infinity)<5000)continue;
@@ -26,5 +31,5 @@ window.ShopEconomy=(()=>{
   if(!hasPrice||isClassBook)skillBookResale.set(id,5000);
   if(!hasPrice)AUTO_SELL_DATA.prices[key]=5000;
  }
- return {changes,skillBookResale,minimumBuy:id=>cheapest.get(Number(id))??null};
+ return {changes,skillBookResale,beltResale,minimumBuy:id=>cheapest.get(Number(id))??null};
 })();

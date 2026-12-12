@@ -73,12 +73,20 @@ const DiamondCommerce=(()=>{
  const GACHA={
   style:{data:styleData,route:'/api/gacha/style',hold:true,video:'assets/interface/style-gacha-summon.mp4?v=1',frame:[445,198,392,335],title:'造型一番賞',noun:'變身卡',desc:'抽取變身卡，沿用變身卡冊獎池與機率。十連無額外保底。',art:'assets/interface/style-gacha-art.png?v=1',colors:{...DOLL_COLOR,唯一:'#fff2bf'},info:styleInfo,short:n=>n,rateName:n=>n,announce:['神話','超越','唯一']},
   wuhun:{data:()=>window.WUHUN_GACHA,route:'/api/gacha/wuhun',hold:true,title:'武魂扭蛋機',noun:'武魂',desc:'召喚上品到四神獸共 42 種武魂。十連保底至少 1 個極品以上。',art:'assets/interface/wuhun/gacha-art.jpg?v=1',colors:TIER_COLOR,info:wuhunInfo,short:n=>n.replace(/^[^-]*-/,''),rateName:n=>n.replace(/^[^-]*-/,'').replace(/武魂$/,''),announce:['上古','四神獸']},
-  doll:{data:()=>window.DOLL_GACHA,route:'/api/gacha/doll',video:'assets/interface/dolls/gacha-summon.mp4?v=1',hold:true,title:'魔法娃娃扭蛋機',noun:'魔法娃娃',desc:'召喚 89 種魔法娃娃（一般～超越）。十連保底至少 1 隻高級以上。',art:'assets/interface/dolls/gacha-art.webp?v=1',colors:DOLL_COLOR,info:dollInfo,short:n=>n,rateName:n=>n.replace(/^.*：/,''),announce:['神話','超越']}
+  doll:{data:()=>window.DOLL_GACHA,route:'/api/gacha/doll',video:'assets/interface/dolls/gacha-summon.mp4?v=1',hold:true,title:'魔法娃娃扭蛋機',noun:'魔法娃娃',desc:'召喚 89 種魔法娃娃（一般～超越）。十連保底至少 1 隻高級以上。',art:'assets/interface/dolls/gacha-art.webp?v=1',colors:DOLL_COLOR,info:dollInfo,short:n=>n,rateName:n=>n.replace(/^.*：/,''),announce:['神話','超越']},
+  pet:{data:()=>window.PET_GACHA,route:'/api/gacha/pet',video:'assets/interface/pets/gacha-summon.mp4?v=1',hold:true,title:'寵物扭蛋機',noun:'寵物',desc:'抽取寵物獎勵。',colors:DOLL_COLOR,info:id=>{
+   const item=INTERFACE_CATALOG.items.find(row=>row.kind==='etcitem'&&row.id===id);
+   return {name:item?.name||'寵物 '+id,icon:item?.icon||''};
+  },short:n=>n,rateName:n=>n,announce:[]}
  };
- const gachaState={style:{results:null,rates:false},wuhun:{results:null,rates:false},doll:{results:null,rates:false}};
+ const gachaState={style:{results:null,rates:false},wuhun:{results:null,rates:false},doll:{results:null,rates:false},pet:{results:null,rates:false}};
  function gachaView(body,kind){
   const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data(),online=!!window.LocalServerClient?.online,box=el('div','dc-gacha'),art=el('div',cfg.art?'dc-crystal dc-wuhun-art':'dc-crystal',cfg.art?'':'✦'),detail=el('div','dc-gacha-detail');art.setAttribute('aria-hidden','true');
-  if(!G){body.append(el('div','dc-empty',cfg.title+'資料載入失敗'));return;}
+  if(!G){
+   if(kind!=='pet'){body.append(el('div','dc-empty',cfg.title+'資料載入失敗'));return;}
+   detail.append(el('h2','',cfg.title),el('p','dc-muted','寵物抽獎尚未開放。'));
+   box.append(detail);body.append(box);return;
+  }
   if(kind==='style'){art.classList.add('dc-style-art');art.classList.remove('dc-wuhun-art');}
   if(cfg.art){const pic=el('img');pic.src=cfg.art;pic.alt='';art.append(pic);}
   detail.append(el('h2','',cfg.title),el('p','',cfg.desc));
@@ -147,6 +155,7 @@ const DiamondCommerce=(()=>{
  async function drawGacha(kind,count,expectedTickets,retry=false){
   if(busy||window.gameFlowState!=='playing'||CharacterActions.dead||(![1,10].includes(count)&&!(kind==='style'&&count===0&&window.LocalServerClient?.online)))return;
   const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data(),request={count,expectedTickets};
+  if(!G)return;
   const cloud=cloudGacha(),characterId=window.activeCharacterId;
   const {tickets,diamonds}=count?window.WUHUN_GACHA.quote(count,raffleCount(),G.prices[count]):{tickets:0,diamonds:0};
   if(count&&!retry&&tickets!==expectedTickets){notice='抽獎卷數量已變更，請重新確認費用。';render();return;}
@@ -195,19 +204,7 @@ const DiamondCommerce=(()=>{
  function gacha(body){
   if(tab===0){gachaView(body,'doll');return;} // 2026-11-17 使用者：龍脈星晶改成魔法娃娃扭蛋機
   if(tab===1){wuhunGacha(body);return;}
-  if(tab===3){
-   const section=el('section','dc-pet-film'),video=el('video');
-   video.controls=true;
-   video.playsInline=true;
-   video.preload='none';
-   video.setAttribute('aria-label','寵物扭蛋影片');
-   video.src='assets/interface/pets/gacha-summon.mp4?v=1';
-   const status=el('p','dc-muted','寵物抽獎尚未開放。');
-   video.addEventListener('error',()=>{status.textContent='影片暫時無法播放。寵物抽獎尚未開放。';});
-   section.append(el('h2','','寵物扭蛋影片'),video,status);
-   body.append(section);
-   return;
-  }
+  if(tab===3){gachaView(body,'pet');return;}
   gachaView(body,'style');
  }
  function exchange(body){
