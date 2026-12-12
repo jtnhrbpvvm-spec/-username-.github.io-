@@ -31,6 +31,20 @@ function fixture(inventory, storage = []) {
   return {bag,fail:()=>{failSave=true;}};
 }
 
+test('拆分舊武器堆疊時，只有原 UID 保留強化、屬性與附魔',()=>{
+  const {bag}=fixture([]);
+  const weapon={uid:'old',key:'weapon:1',count:3,slot:'weapon',enchant:7,weaponBlessing:'blessed',
+    attributeScroll:'etcitem:56261',attributeRank:2,soul:{id:42,lv:2}};
+  const rows=bag.splitLegacyEquipment([weapon]);
+  assert.equal(rows.length,3);
+  assert.equal(new Set(rows.map(row=>row.uid)).size,3);
+  assert.deepEqual({...rows[0]},{...weapon,count:1});
+  for(const row of rows.slice(1)){
+    assert.deepEqual({...row},{uid:row.uid,key:weapon.key,count:1,slot:null});
+  }
+  assert.equal(weapon.count,3);
+});
+
 test('裝備存入與領出保留強化、祝福狀態、鑑定及附魔資料',()=>{
   const gear={uid:'gear',key:'weapon:1',count:1,slot:null,enchant:7,bless:1,unid:true,soul:{id:42,lv:2}};
   const {bag}=fixture([money,gear]);

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'../data',name),'utf8');
 function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
- const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],rolled=[],granted=[],daily=[];
+ const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],retries=[],rolled=[],granted=[],daily=[];
  let elapsed=0;
  const node=()=>({append(){},replaceChildren(){},setAttribute(){},classList:{add(){},remove(){}},querySelector:()=>node()});
  const c={activeCharacterId:'hero',activeCharacterLevel:72,activeMapId:record?.mapId??303,gameFlowState:'playing',worldX:0,worldY:0,
@@ -10,7 +10,7 @@ function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
   IslandMonsters:{dreamIslandLevelRange:(map,boss)=>map===303?(boss?[70,70]:[6,70]):undefined},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   document:{addEventListener(){},querySelector:()=>node()},uiElement:()=>node(),cancelPointerGesture(){},updateReferenceHud(){},toast(){},
-  setInterval:fn=>{timers.push(fn);return 1;},setTimeout:(fn,ms)=>{if(ms===1500)claims.push(fn);return 1;},clearTimeout(){},addEventListener(){},AbortController,
+  setInterval:fn=>{timers.push(fn);return 1;},setTimeout:(fn,ms)=>{if(ms===1500)claims.push(fn);if(ms===15000)retries.push(fn);return 1;},clearTimeout(){},addEventListener(){},AbortController,
   fetch:async()=>({ok:true,headers:{get:()=>new Date(now).toUTCString()}}),
   OwnedInventory:{reward:(experience,loot)=>{granted.push({experience,loot});return true;}},ITEM_USE_RULES:{definitions:{}},Math:Object.create(Math)};
  c.window=c;c.Math.random=()=>random.length?random.shift():0;vm.createContext(c);
@@ -24,9 +24,29 @@ function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
  const original=c.PlayerProgression.roll;c.PlayerProgression.roll=mob=>{rolled.push(mob);return original(mob);};
  vm.runInContext(read('offline-idle.js'),c,{filename:'offline-idle.js'});
  if(record)storage.set('offlineIdle:hero',JSON.stringify({...record,serverTime:now-offlineMinutes*60000}));
- timers[0]();return {c,rolled,granted,daily,setElapsed:ms=>{elapsed=ms;},tick:timers[0],claim:()=>claims[0]()};
+ timers[0]();return {c,rolled,granted,daily,retry:()=>retries.shift()(),setElapsed:ms=>{elapsed=ms;},tick:timers[0],claim:()=>claims[0]()};
 }
 const record=(levels,extra={})=>({mapId:303,name:'夢幻之島',kills:1,ms:60000,npcs:{45549:{count:1,exp:1,...(levels?{levels}:{})}},...extra});
+
+test('太快重登時會自動重查，等待期間不開始新的掛機紀錄',async()=>{
+ const f=fixture(),actions=[];
+ f.c.crypto={randomUUID:()=> 'receipt'};
+ f.c.TmCloud={
+  offlineHuntEnabled:()=>true,
+  offlineHunt:async action=>{
+   actions.push(action);
+   if(actions.length===1)return {status:'active'};
+   return {status:'ready',record:record(),ms:60000};
+  },
+  flush:async()=>{}
+ };
+ await f.claim();
+ f.tick();
+ assert.deepEqual(actions,['take']);
+ await f.retry();
+ assert.deepEqual(actions,['take','take','finish']);
+ assert.equal(f.granted.length,1);
+});
 
 test('夢幻之島擊殺紀錄保留每種怪物的實際等級次數',()=>{
  const f=fixture();f.tick();for(const level of [6,6,60])f.c.OfflineIdle.onKill({spawn:{npcId:45549,npc:{level,exp:1}}});

@@ -17,7 +17,10 @@ window.OwnedInventory=(()=>{
    for(let i=1;i<e.count;i++){
     let uid;
     do{uid='item-'+Date.now().toString(36)+'-'+(++sequence).toString(36);}while(used.has(uid));
-    used.add(uid);copies.push({...e,uid,count:1,slot:null});
+    used.add(uid);
+    // 舊武器堆疊只有一筆強化資料，不能套用到拆出的每把武器。
+    const copy=e.key.startsWith('weapon:')?{key:e.key,...(e.unid?{unid:true}:{})}:e;
+    copies.push({...copy,uid,count:1,slot:null});
    }
    return copies;
   });
