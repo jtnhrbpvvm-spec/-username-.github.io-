@@ -762,6 +762,11 @@ const TmCloud=(()=>{
    }finally{receiving=false;}
   },45000);
  }
+ const offlineHuntEnabled=()=>!!user&&assetsEnabled&&progressEnabled&&!offlineOnly;
+ function offlineHunt(action,id,record){
+  if(!offlineHuntEnabled()||!window.activeCharacterId)throw Error('請先登入角色。');
+  return rpc('tm_offline_hunt',{p_character_id:window.activeCharacterId,p_action:action,p_id:id,p_record:record||null});
+ }
  const economyEnabled=()=>config.economyEnabled===true&&signedInCharacter();
  const mercenaryEnabled=()=>config.mercenaryEnabled===true&&signedInCharacter();
  let prizeOwner=null,prizeCounts=new Map();
@@ -1079,7 +1084,7 @@ const TmCloud=(()=>{
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
-  myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
+  offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,deliverMercTicketsToBag,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,getMyMercRegistration,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

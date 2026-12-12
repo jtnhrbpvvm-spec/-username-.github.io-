@@ -9,7 +9,9 @@
 // 紀錄放 localStorage offlineIdle:角色 id（不改角色存檔結構）。
 const OfflineIdle=(()=>{
  const QUALIFY_MS=5*60000,MAX_MS=12*3600000,BEAT_MS=60000,MIN_GAP_MS=2*60000;
- let streak=null,owner=null,pending=false,beating=false,lastBeat=0;
+ let streak=null,owner=null,pending=false,beating=false,lastBeat=0,grantingReceipt=null;
+ const cloud=()=>window.TmCloud?.offlineHuntEnabled?.();
+ const cloudCall=(action,id,record)=>window.TmCloud.offlineHunt(action,id,record);
  const store=id=>'offlineIdle:'+(id||window.activeCharacterId||'');
  function load(id){try{const r=JSON.parse(localStorage.getItem(store(id))||'null');return r&&typeof r==='object'?r:null}catch{return null}}
  function save(r){try{r?localStorage.setItem(store(),JSON.stringify(r)):localStorage.removeItem(store())}catch{}}
@@ -33,8 +35,27 @@ const OfflineIdle=(()=>{
   if(streak.mapId===303){const level=mob.spawn.npc.level;if(Number.isInteger(level)&&level>=6&&level<=70){n.levels??={};n.levels[level]=(n.levels[level]||0)+1;}}
  }
  async function beat(force=false){
-  if(pending||beating||!streak||!streak.qualified)return;
+  if(pending||beating||!streak||(!cloud()&&!streak.qualified))return;
   if(!force&&performance.now()-lastBeat<BEAT_MS)return;
+  if(cloud()){
+   if(document.hidden&&!force)return;
+   const current=streak;
+   if(!auto()||mapId()!==current.mapId)return;
+   beating=true;lastBeat=performance.now();
+   try{
+    current.id??=crypto.randomUUID();
+    if(!current.started){
+     const status=(await cloudCall('start',current.id)).status;
+     if(status!=='ok')return;
+     current.started=true;
+    }
+    if(streak!==current||window.activeCharacterId!==owner||!auto())return;
+    const record={mapId:current.mapId,kills:current.kills,npcs:current.npcs};
+    const result=await cloudCall('beat',current.id,record);
+    if(result.status==='stale'&&streak===current)streak=null;
+   }catch{}finally{beating=false;}
+   return;
+  }
   beating=true;lastBeat=performance.now();
   try{const now=await serverTime();if(!streak?.qualified||!auto())return;
    const ms=performance.now()-streak.start;
@@ -45,8 +66,10 @@ const OfflineIdle=(()=>{
   const active=window.gameFlowState==='playing'?window.activeCharacterId:null;
   if(active!==owner){owner=active;streak=null;window.OfflineIdleReminder?.close();if(active)setTimeout(()=>claim(active),1500);return}
   if(!active||pending)return;
-  if(!auto()||streak&&streak.mapId!==mapId()){if(streak?.qualified)save(null);streak=null;return}
-  if(!streak){streak={mapId:mapId(),name:mapName(mapId(),worldX,worldY),start:performance.now(),kills:0,npcs:{},qualified:false};return}
+  if(!auto()||streak&&streak.mapId!==mapId()){if(cloud()&&streak?.id)cloudCall('stop',streak.id).catch(()=>{});
+   else if(streak?.qualified)save(null);
+   streak=null;return}
+  if(!streak){streak={mapId:mapId(),name:mapName(mapId(),worldX,worldY),start:performance.now(),kills:0,npcs:{},qualified:false};if(cloud())beat(true);return}
   if(!streak.qualified&&performance.now()-streak.start>=QUALIFY_MS){
    streak.qualified=true;
    beat(true);
@@ -99,6 +122,7 @@ const OfflineIdle=(()=>{
  const btn=(label,fn)=>{const b=uiElement('button','',label);b.type='button';b.onclick=fn;return b};
  // 進遊戲（或從背景回來）時結算；resume＝遊戲中被暫停後回來，結算後繼續記錄
  async function claim(id,resume=false){
+  if(cloud())return claimCloud(id,resume);
   if(pending||id!==window.activeCharacterId||window.gameFlowState!=='playing')return;
   const record=load(id);if(!record)return;
   pending=true;
@@ -122,6 +146,51 @@ const OfflineIdle=(()=>{
   if(got.loot.length)lines.push(uiElement('p','','道具：'+got.loot.map(d=>d.name+' × '+d.count.toLocaleString()).join('、')));else if(!result.loot.length)lines.push(uiElement('p','','道具：沒有掉落'));
   if(got.dropped)lines.push(uiElement('p','','背包放不下，有 '+got.dropped+' 種道具沒有領到。'));
   panel('離線掛機獎勵',lines);updateReferenceHud?.();
+ }
+ async function claimCloud(id,resume){
+  if(pending||id!==window.activeCharacterId||window.gameFlowState!=='playing')return;
+  const key='offlineIdleClaim:'+id;
+  let request=localStorage.getItem(key),got;
+  pending=true;
+  try{
+   request??=crypto.randomUUID();
+   localStorage.setItem(key,request);
+   const result=await cloudCall('take',request);
+   if(id!==window.activeCharacterId||window.gameFlowState!=='playing')return;
+   if(result.status!=='ready'){
+    localStorage.removeItem(key);
+    if(result.status==='pending'&&!resume)toast('這段掛機收益正在另一個瀏覽器結算。');
+    return;
+   }
+   const saved=window.GameEntry?.characters.find(row=>row?.id===id);
+   if(saved?.offlineHuntReceipt!==request){
+    const record=result.record,ms=result.ms,reward=simulate(record,ms);
+    grantingReceipt=request;
+    try{got=grant(reward);}finally{grantingReceipt=null;}
+    if(!got){
+     await cloudCall('release',request);
+     localStorage.removeItem(key);
+     panel('離線掛機獎勵',[uiElement('p','','收益已保留，請整理背包或確認存檔後再試。'),btn('重試',()=>claimCloud(id,resume))]);
+     return;
+    }
+    panel('離線掛機獎勵',[
+     uiElement('p','','掛機地圖：'+(WorldMaps.name(record.mapId)||'地圖 '+record.mapId)),
+     uiElement('p','','離線時間：'+fmt(ms)),
+     uiElement('p','','擊殺 '+reward.kills.toLocaleString()+' 隻，經驗 +'+reward.experience.toLocaleString()),
+     uiElement('p','','道具：'+(got.loot.map(row=>row.name+' × '+row.count.toLocaleString()).join('、')||'沒有掉落'))
+    ]);
+   }
+   await window.TmCloud.flush();
+   if(id!==window.activeCharacterId||window.gameFlowState!=='playing')return;
+   await cloudCall('finish',request);
+   localStorage.removeItem(key);
+   streak=null;
+  }catch(error){
+   if(!resume&&id===window.activeCharacterId){
+    const message=error.code==='PGRST202'?'雲端掛機紀錄尚未部署。':'掛機收益尚未完成同步，請重試。';
+    panel('離線掛機獎勵',[uiElement('p','',message),btn('重試',()=>claimCloud(id,resume))]);
+   }
+  }finally{pending=false;}
  }
  setInterval(tick,1000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)beat(true);else if(window.gameFlowState==='playing'&&streak?.qualified)claim(window.activeCharacterId,true)});
