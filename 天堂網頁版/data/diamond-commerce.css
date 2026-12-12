@@ -53,3 +53,7 @@
 
 .dc-raffle-count{color:#f3d894;white-space:nowrap}
 @media(max-width:700px){.dc-heading{position:relative;flex-wrap:wrap;padding-right:48px}.dc-heading .dc-close{position:absolute;right:0;top:0}}
+.dc-pet-film{text-align:center;padding:0 8px}
+.dc-pet-film h2{margin:0 0 8px;color:#f1dfb0;font-size:19px}
+.dc-pet-film video{display:block;width:min(100%,760px);max-height:56dvh;margin:auto;background:#090a0c;border:1px solid #68522e;border-radius:8px}
+.dc-pet-film p{margin:8px 0}

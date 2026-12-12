@@ -195,7 +195,19 @@ const DiamondCommerce=(()=>{
  function gacha(body){
   if(tab===0){gachaView(body,'doll');return;} // 2026-11-17 使用者：龍脈星晶改成魔法娃娃扭蛋機
   if(tab===1){wuhunGacha(body);return;}
-  if(tab>=3){body.append(el('div','dc-empty',gachaTabs[tab]+'收藏尚無資料'));return;}
+  if(tab===3){
+   const section=el('section','dc-pet-film'),video=el('video');
+   video.controls=true;
+   video.playsInline=true;
+   video.preload='none';
+   video.setAttribute('aria-label','寵物扭蛋影片');
+   video.src='assets/interface/pets/gacha-summon.mp4?v=1';
+   const status=el('p','dc-muted','寵物抽獎尚未開放。');
+   video.addEventListener('error',()=>{status.textContent='影片暫時無法播放。寵物抽獎尚未開放。';});
+   section.append(el('h2','','寵物扭蛋影片'),video,status);
+   body.append(section);
+   return;
+  }
   gachaView(body,'style');
  }
  function exchange(body){
