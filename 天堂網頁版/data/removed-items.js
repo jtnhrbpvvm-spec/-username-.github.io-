@@ -7,6 +7,9 @@ const REMOVED_ITEM_IDS=new Set([40738,40739,40740,39288,81017,300317,83031,301,3
 // 巧克力蛋糕保留每日獎勵箱與玩家交易，從一般商店、掉落與資料庫寶箱移除。
 REMOVED_ITEM_IDS.add(49138);
 REMOVED_ITEM_IDS.add(82213);
+// 停止四種憑證的取得，保留舊存檔的道具定義。
+const RETIRED_VOUCHER_IDS=new Set([86200,80328,80331,44150]);
+for(const id of RETIRED_VOUCHER_IDS)REMOVED_ITEM_IDS.add(id);
 const DROP_ONLY_REMOVED_IDS=new Set([17,18,167,20140,20141,20142,20143]);
 (()=>{const keep=r=>!REMOVED_ITEM_IDS.has(Array.isArray(r)?r[0]:r?.id);
  const prune=list=>{if(!Array.isArray(list))return;for(let i=list.length-1;i>=0;i--)if(!keep(list[i]))list.splice(i,1)};

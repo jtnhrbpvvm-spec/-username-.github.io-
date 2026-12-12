@@ -60,32 +60,25 @@ window.TransformCards = (() => {
   }
   const fusionPool = grade => book.filter(card => card.g === grade && !card.unavailable);
   function fusionRecipe(tier) {
-    const {fusionRates, fusionCost} = TdjSystems.dolls;
+    const {fusionRates} = TdjSystems.dolls;
     const rate = fusionRates[tier], grade = tier + 1;
     if (!Number.isInteger(tier) || !rate || !ensure() || !fusionPool(grade + 1).length) return null;
-    const candidates = fusionPool(grade).map(card => ({
-      card, count: (state.owned[card.n] || 0) - (card.n === state.active || window.AccountCollections.reserved('cards',card.n) ? 1 : 0)
-    })).filter(row => row.count > 0).sort((a, b) => b.count - a.count);
-    const available = candidates.reduce((sum, row) => sum + row.count, 0);
-    const materials = [];
-    let remaining = fusionCost;
-    for (const {card, count} of candidates) {
-      const used = Math.min(count, remaining);
-      materials.push({card, count: used});
-      remaining -= used;
-      if (!remaining) break;
-    }
-    return {rate, available, materials};
+    const candidates=fusionPool(grade).filter(card=>ownedCount(card.n)>0).map(card=>{
+      const inUse=card.n===state.active||window.AccountCollections.reserved('cards',card.n);
+      return {id:card.n,item:card,owned:ownedCount(card.n),count:Math.max(0,(state.owned[card.n]||0)-Number(inUse)),inUse};
+    }).sort((a,b)=>b.count-a.count);
+    return {rate,available:candidates.reduce((n,row)=>n+row.count,0),candidates};
   }
-  function fuse(tier) {
+  function fuse(tier,selection) {
     if (window.gameFlowState !== 'playing' || window.CharacterActions?.dead) return false;
     const recipe = fusionRecipe(tier);
-    if (!recipe || recipe.available < TdjSystems.dolls.fusionCost) return false;
+    const materials=recipe&&TdjSystems.dolls.fusionMaterials(recipe.candidates,selection,TdjSystems.dolls.fusionCost);
+    if(!materials)return false;
     const success = Math.random() * 100 < recipe.rate;
     const pool = fusionPool(tier + (success ? 2 : 1));
     const reward = pool[Math.floor(Math.random() * pool.length)];
     const owned = {...state.owned};
-    for (const {card, count} of recipe.materials) {
+    for (const {item:card, count} of materials) {
       owned[card.n] -= count;
       if (!owned[card.n]) delete owned[card.n];
     }

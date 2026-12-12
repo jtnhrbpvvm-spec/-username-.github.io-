@@ -879,6 +879,20 @@ window.TdjSystems = (() => {
   const freeDolls = id => (state.dolls.owned[id] || 0) - (String(state.dolls.active) === String(id) || window.AccountCollections.reserved('dolls',id) ? 1 : 0);
   const DOLL_FUSION_RATES = [60, 40, 25, 12, 5, 1];
   const DOLL_FUSION_COST = 4;
+  function fusionMaterials(candidates,selection,cost){
+    if(selection!==undefined&&(!Array.isArray(selection)||selection.length!==cost))return null;
+    const chosen=selection??candidates.flatMap(row=>Array(Math.min(cost,row.count)).fill(row.id)).slice(0,cost);
+    if(chosen.length!==cost)return null;
+    const counts=new Map();
+    for(const id of chosen)counts.set(id,(counts.get(id)||0)+1);
+    const materials=[];
+    for(const [id,count] of counts){
+      const row=candidates.find(entry=>entry.id===id);
+      if(!row||count>row.count)return null;
+      materials.push({...row,count});
+    }
+    return materials;
+  }
   function dollFusionPool(tier) {
     const ids = window.DOLL_GACHA?.tiers[tier]?.ids || [];
     return [...new Set(ids.map(id => DOLL_ID_ALIASES[id] || id))].map(id => dollById.get(id)).filter(Boolean);
@@ -886,27 +900,22 @@ window.TdjSystems = (() => {
   function dollFusionRecipe(tier) {
     const rate = DOLL_FUSION_RATES[tier], tiers = window.DOLL_GACHA?.tiers;
     if (!Number.isInteger(tier) || !rate || !tiers?.[tier+1] || !ensure()) return null;
-    const candidates = dollFusionPool(tier).map(doll => ({doll,count:freeDolls(doll.id)}))
-      .filter(row => row.count > 0).sort((a,b) => b.count-a.count);
-    const available = candidates.reduce((sum,row) => sum+row.count,0), materials = [];
-    let remaining = DOLL_FUSION_COST;
-    for (const {doll,count} of candidates) {
-      const used = Math.min(remaining,count);
-      materials.push({doll,count:used});
-      remaining -= used;
-      if (!remaining) break;
-    }
-    return {from:tiers[tier].tier,to:tiers[tier+1].tier,rate,available,materials};
+    const candidates=dollFusionPool(tier).filter(doll=>dollOwned(doll.id)>0).map(doll=>({
+      id:doll.id,item:doll,owned:dollOwned(doll.id),count:Math.max(0,freeDolls(doll.id)),
+      inUse:String(state.dolls.active)===String(doll.id)||window.AccountCollections.reserved('dolls',doll.id)
+    })).sort((a,b)=>b.count-a.count);
+    return {from:tiers[tier].tier,to:tiers[tier+1].tier,rate,candidates,available:candidates.reduce((n,row)=>n+row.count,0)};
   }
-  function fuseDolls(tier) {
+  function fuseDolls(tier,selection) {
     if (!playing() || window.CharacterActions?.dead) return false;
     const recipe = dollFusionRecipe(tier);
-    if (!recipe || recipe.available < DOLL_FUSION_COST) return false;
+    const materials=recipe&&fusionMaterials(recipe.candidates,selection,DOLL_FUSION_COST);
+    if(!materials)return false;
     const success = Math.random()*100 < recipe.rate;
     const reward = pick(dollFusionPool(success ? tier+1 : tier));
     if (!reward) return false;
     const owned = {...state.dolls.owned};
-    for (const {doll,count} of recipe.materials) {
+    for (const {item:doll,count} of materials) {
       owned[doll.id] -= count;
       if (!owned[doll.id]) delete owned[doll.id];
     }
@@ -1134,12 +1143,22 @@ window.TdjSystems = (() => {
   }
   // 五個同階武魂融合為隨機下一階；失敗消耗材料，裝備中的一個保留。
   const SOUL_FUSION_RATES=Object.freeze([80,60,40,25,10,5]);
-  function fuseSoul(t){
-    if(!playing()||window.CharacterActions?.dead||!Number.isInteger(t)||t<0||t>=6)return false;
-    const pool=wuhunData.filter(w=>w.tier===WUHUN_TIERS[t+1]),list=spareOf(t).sort((a,b)=>b.n-a.n);
-    const total=list.reduce((n,x)=>n+x.n,0);if(total<5||!pool.length){toast('武魂融合需要 5 個'+WUHUN_TIERS[t]+'武魂（裝備中的不算）。');return false;}
-    const old=JSON.parse(JSON.stringify(state));let left=5;
-    for(const {w,n} of list){const take=Math.min(n,left);state.wuhun.owned[w.id]-=take;if(!state.wuhun.owned[w.id])delete state.wuhun.owned[w.id];left-=take;if(!left)break;}
+  function soulFusionRecipe(t){
+    if(!ensure()||!Number.isInteger(t)||t<0||t>=SOUL_FUSION_RATES.length)return null;
+    const candidates=wuhunData.filter(w=>w.tier===WUHUN_TIERS[t]&&soulOwned(w.id)>0).map(w=>{
+      const inUse=String(state.wuhun.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id);
+      return {id:w.id,item:w,owned:soulOwned(w.id),count:Math.max(0,(state.wuhun.owned[w.id]||0)-Number(inUse)),inUse};
+    }).sort((a,b)=>b.count-a.count);
+    return {from:WUHUN_TIERS[t],to:WUHUN_TIERS[t+1],rate:SOUL_FUSION_RATES[t],candidates,available:candidates.reduce((n,row)=>n+row.count,0)};
+  }
+  function fuseSoul(t,selection){
+    if(!playing()||window.CharacterActions?.dead)return false;
+    const recipe=soulFusionRecipe(t),materials=recipe&&fusionMaterials(recipe.candidates,selection,5);
+    if(!materials)return false;
+    const pool=wuhunData.filter(w=>w.tier===recipe.to);
+    if(!pool.length)return false;
+    const old=JSON.parse(JSON.stringify(state));
+    for(const {id,count} of materials){state.wuhun.owned[id]-=count;if(!state.wuhun.owned[id])delete state.wuhun.owned[id];}
     const success=Math.random()*100<SOUL_FUSION_RATES[t],reward=success?pick(pool):null;
     if(reward){const count=state.wuhun.owned[reward.id]||0;if(count>=2147483647){state=old;toast('武魂數量已達上限，融合取消。');return false;}state.wuhun.owned[reward.id]=count+1;}
     try{window.AccountCollections.save('tdj',owner,state);}catch(error){state=old;toast('儲存失敗，武魂融合取消，材料未消耗。');return false;}
@@ -1218,9 +1237,9 @@ window.TdjSystems = (() => {
     get enchantSnapshot(){return ensure() ? state.enchant : undefined;},
     dolls: {draw: drawDoll, summon, dismiss, image: dollImage, owned: id => (ensure(),dollOwned(id)), get active() { return get().dolls.active; }, get activeImage() { return dollImage(dollById.get(+get().dolls.active)); }, consumeMagicBarrier:consumeDollBarrier, get magicBarrierReady(){return !get().dolls.magicBarrierSpent&&!!window.DollEffects?.hasBuff('魔法屏障');},
       evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, potionDrop, potions: () => (ensure(), potionCount()),
-      fuse: fuseDolls, fusionRecipe: dollFusionRecipe, fusionCost:DOLL_FUSION_COST, fusionRates:DOLL_FUSION_RATES},
+      fusionMaterials, fuse: fuseDolls, fusionRecipe: dollFusionRecipe, fusionCost:DOLL_FUSION_COST, fusionRates:DOLL_FUSION_RATES},
     enchant: {enchant, current: currentEnchant, image: enchantImage, effectText: id => ENCHANT_FX[+id]?.text || '', soulOf: soulInfo, soulLabel: entry => { const s = soulInfo(entry); return s ? s.level.name + '（攻擊發動 ' + s.level.proc + '%）' : ''; }, stones: id => get().enchant.stones[id] || 0},
-    wuhun: {fuseSoul,fusionRates:SOUL_FUSION_RATES,changeRings,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => (ensure(),soulOwned(id)), get active() { return get().wuhun.active; }},
+    wuhun: {fuseSoul,fusionRecipe:soulFusionRecipe,fusionCost:5,fusionRates:SOUL_FUSION_RATES,changeRings,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => (ensure(),soulOwned(id)), get active() { return get().wuhun.active; }},
     rollEnchantProc, applyEnchantProc, render
   };
 })();

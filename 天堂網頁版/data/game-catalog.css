@@ -251,3 +251,27 @@ main.game.reference-game #panel.doll-catalog-panel .game-catalog-card[data-tier]
 .wuhun-panel .game-catalog-toolbar::-webkit-scrollbar-thumb{background:#b49a59;border:2px solid #111c27;border-radius:6px}
 .wuhun-panel .game-catalog-toolbar::-webkit-scrollbar-track{background:#111c27}
 .wuhun-panel .wuhun-fuse-row>span{white-space:normal}
+.catalog-fusion-dialog{box-sizing:border-box;width:min(980px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:16px;color:#f4e1b5;border:2px solid #98703c;border-radius:12px;background:linear-gradient(#302217,#1b1511);overflow:auto}
+.catalog-fusion-dialog::backdrop{background:#000a}
+.catalog-fusion-dialog h2,.catalog-fusion-dialog h3,.catalog-fusion-dialog p{margin:0}
+.catalog-fusion-heading,.catalog-fusion-tabs,.catalog-fusion-controls{display:flex;align-items:center;gap:8px;min-height:0;height:auto;margin-bottom:12px}
+.catalog-fusion-heading{justify-content:space-between}
+.catalog-fusion-tabs{flex-wrap:wrap}
+.catalog-fusion-dialog button,.catalog-fusion-dialog select{min-height:38px;padding:6px 10px;border:1px solid #8e713f;border-radius:6px;background:#282c2e;color:inherit;font:inherit}
+.catalog-fusion-dialog button[aria-pressed=true],.catalog-fusion-dialog .is-chosen{border-color:#f1c472;background:#493621}
+.catalog-fusion-dialog button:disabled{cursor:default;opacity:.62}
+.catalog-fusion-columns{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}
+.catalog-fusion-pool,.catalog-fusion-summary{min-width:0;padding:12px;border:1px solid #816139;border-radius:8px;background:#17191b}
+.catalog-fusion-materials{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-top:8px;max-height:42dvh;overflow:auto}
+.catalog-fusion-dialog .catalog-fusion-material{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.catalog-fusion-dialog .game-catalog-portrait{display:block;width:100%;height:58px;object-fit:contain}
+.catalog-fusion-slots{display:flex;gap:5px;margin:12px 0}
+.catalog-fusion-dialog .catalog-fusion-slot{flex:1;min-width:0;padding:3px;border-style:dashed}
+.catalog-fusion-summary .wuhun-fuse-go{width:100%;margin-top:10px}
+.catalog-fusion-notice{color:#ffe2a1}
+.catalog-fusion-notice:empty{display:none}
+@media(max-width:650px){
+ .catalog-fusion-dialog{padding:10px}
+ .catalog-fusion-columns{grid-template-columns:1fr}
+ .catalog-fusion-materials{max-height:32dvh;grid-template-columns:repeat(auto-fit,minmax(94px,1fr))}
+}

@@ -1936,68 +1936,93 @@ function openGameCatalog(type) {
     }
   }
 
-  let refreshFusion;
   function addFusion(toolbar) {
-      const isCard = type === 'transforms';
-      const name = isCard ? '變身卡' : '魔法娃娃';
-      const unit = isCard ? '張' : '隻';
-      const dollApi = TdjSystems.dolls;
-      const api = isCard ? TransformCards : dollApi;
-      const recipeFor = tier => {
-        const recipe = api.fusionRecipe(tier);
-        if (!recipe || !isCard) return recipe;
-        return {...recipe, from:lineageWGrades[tier+1][0], to:lineageWGrades[tier+2][0]};
-      };
-      const itemName = item => isCard ? TransformCards.label(item.n) : item.name;
-      const fusion = uiElement('section','wuhun-fuse-panel');
-      fusion.id = isCard ? 'transform-fusion' : 'doll-fusion';
-      fusion.hidden = true;
-      const recipes = uiElement('div');
-      const outcome = uiElement('p');
-      outcome.setAttribute('role','status');
-      refreshFusion = ()=>{
-        if(fusion.hidden)return;
-        recipes.replaceChildren();
-        dollApi.fusionRates.forEach((_,tier)=>{
-          const recipe = recipeFor(tier);
-          if(!recipe)return;
-          const row = uiElement('div','wuhun-fuse-row');
-          const action = catalogButton('合成',()=>{
-            const current = recipeFor(tier);
-            if(!current||current.available<dollApi.fusionCost)return;
-            const materials = current.materials.map(({card,doll,count})=>itemName(card||doll)+' ×'+count).join('、');
-            if(!window.confirm('消耗 '+materials+'？'))return;
-            const result = api.fuse(tier);
-            if(!result)return;
-            outcome.textContent = (result.success?'合成成功':'合成失敗')+'，獲得 '+itemName(result.reward)+' ×1。';
-            updateCounts();
-            refreshCards();
-          },'wuhun-fuse-go');
-          action.disabled = recipe.available<dollApi.fusionCost;
-          action.setAttribute('aria-label','合成'+recipe.to+(isCard?'變身卡':'娃娃'));
-          row.append(uiElement('span','',recipe.from+' ×'+dollApi.fusionCost+' → '+recipe.to+' ×1'),
-            uiElement('small','','可用 '+recipe.available+' '+unit+'｜成功率 '+recipe.rate+'%'),action);
-          recipes.append(row);
-        });
-      };
-      const button = catalogButton('合成',()=>{
-        fusion.hidden = !fusion.hidden;
-        button.setAttribute('aria-expanded',String(!fusion.hidden));
-        refreshFusion();
-      });
-      button.setAttribute('aria-expanded','false');
-      button.setAttribute('aria-controls',fusion.id);
-      fusion.append(
-        uiElement('strong','',name+'合成'),
-        uiElement('p','',isCard
-          ? '使用 4 張同品階變身卡，可混合不同種類。變身中保留 1 張。'
-          : '使用 4 隻同品階的初階娃娃，可混合不同種類。召喚中或已進化的娃娃不會列入材料。'),
-        uiElement('p','','成功隨機獲得 1 '+unit+'下一品階'+name+'，失敗則隨機獲得 1 '+unit+'同品階'+name+'。'),
-        recipes,outcome
-      );
-      toolbar.append(button);
-      if (!isCard) toolbar.append(uiElement('small','doll-sort-note','依稀有度排列：一般→超越'));
-      toolbar.append(fusion);
+    const configs={
+      dolls:{label:'魔法娃娃',api:TdjSystems.dolls,name:item=>item.name},
+      transforms:{label:'變身',api:TransformCards,name:item=>TransformCards.label(item.n)},
+      wuhun:{label:'武魂',api:TdjSystems.wuhun,name:item=>item.name}
+    };
+    const opener=catalogButton(type==='wuhun'?'武魂融合':'合成',openFusion);
+    toolbar.append(opener);
+    if(type==='dolls')toolbar.append(uiElement('small','doll-sort-note','依稀有度排列：一般→超越'));
+    function openFusion(){
+      const dialog=uiElement('dialog','catalog-fusion-dialog');
+      dialog.setAttribute('aria-label','選擇合成材料');
+      dialog.addEventListener('close',()=>{dialog.remove();opener.focus();},{once:true});
+      toolbar.append(dialog);
+      let kind=type,tier=0,chosen=[],notice='';
+      function portrait(item){
+        const row=kind==='transforms'?{card:item,name:item.n}:kind==='wuhun'?{w:item,name:item.name}:item;
+        return catalogPortrait(kind,row);
+      }
+      function render(focusId){
+        const config=configs[kind],api=config.api,dolls=TdjSystems.dolls;
+        const cost=api.fusionCost||dolls.fusionCost,rates=api.fusionRates||dolls.fusionRates;
+        const base=api.fusionRecipe(tier);
+        const from=kind==='transforms'?lineageWGrades[tier+1][0]:base?.from;
+        const to=kind==='transforms'?lineageWGrades[tier+2][0]:base?.to;
+        const candidates=base?.candidates||[];
+        const heading=uiElement('header','catalog-fusion-heading');
+        const close=catalogButton('✕',()=>dialog.close());close.setAttribute('aria-label','關閉合成');
+        heading.append(uiElement('h2','','合成'),close);
+        const tabs=uiElement('nav','catalog-fusion-tabs');
+        for(const [key,value] of Object.entries(configs)){
+          const tab=catalogButton(value.label,()=>{kind=key;tier=0;chosen=[];notice='';render('tier');});
+          tab.setAttribute('aria-pressed',String(key===kind));tabs.append(tab);
+        }
+        const controls=uiElement('div','catalog-fusion-controls');
+        const select=uiElement('select');select.setAttribute('aria-label','材料品階');select.dataset.fusionFocus='tier';
+        for(const [i,rate] of rates.entries()){
+          const recipe=api.fusionRecipe(i);
+          if(!recipe)continue;
+          const title=kind==='transforms'?lineageWGrades[i+1][0]+' → '+lineageWGrades[i+2][0]:recipe.from+' → '+recipe.to;
+          select.append(new Option(title,i,i===tier,i===tier));
+        }
+        select.onchange=()=>{tier=Number(select.value);chosen=[];notice='';render('tier');};
+        controls.append(select,uiElement('strong','','成功率 '+(base?.rate||0)+'%'));
+        const columns=uiElement('div','catalog-fusion-columns'),pool=uiElement('section','catalog-fusion-pool'),slots=uiElement('section','catalog-fusion-summary');
+        const list=uiElement('div','catalog-fusion-materials');
+        list.setAttribute('aria-label','可選材料');
+        for(const [index,row] of candidates.entries()){
+          const selected=chosen.filter(id=>id===row.id).length,key='item-'+index;
+          const card=catalogButton('',()=>{
+            if(chosen.length>=cost||selected>=row.count)return;
+            chosen.push(row.id);render(key);
+          },'catalog-fusion-material');
+          card.dataset.fusionFocus=key;
+          card.classList.toggle('is-chosen',selected>0);
+          card.disabled=selected>=row.count||chosen.length>=cost;
+          card.append(portrait(row.item),uiElement('strong','',config.name(row.item)),
+            uiElement('small','',row.inUse&&!row.count?'使用中':'可用 '+row.count+'／持有 '+row.owned+(selected?' · 已選 '+selected:'')));
+          list.append(card);
+        }
+        if(!candidates.length)list.append(uiElement('p','','目前沒有這個品階的材料。'));
+        pool.append(uiElement('h3','','選擇合成材料'),list);
+        const selectedRow=uiElement('div','catalog-fusion-slots');
+        for(let i=0;i<cost;i++){
+          const row=candidates.find(entry=>entry.id===chosen[i]);
+          const slot=catalogButton(row?'':'＋',()=>{chosen.splice(i,1);render();},'catalog-fusion-slot');
+          slot.disabled=!row;
+          if(row){slot.append(portrait(row.item));slot.setAttribute('aria-label','移除 '+config.name(row.item));}
+          selectedRow.append(slot);
+        }
+        const action=catalogButton('合成',()=>{
+          const result=kind==='wuhun'?api.fuseSoul(tier,chosen):api.fuse(tier,chosen);
+          if(!result){notice='合成未完成，請確認所選材料仍可使用。';render();return;}
+          const reward=kind==='wuhun'&&result.reward?wuhunData.find(w=>w.id===result.reward):result.reward;
+          notice=(result.success?'合成成功':'合成失敗')+(reward?'，獲得 '+config.name(reward)+' ×1。':'，未獲得武魂。');
+          chosen=[];updateCounts();refreshCards();render();
+        },'wuhun-fuse-go');
+        action.disabled=chosen.length!==cost||!base;
+        const outcome=uiElement('p','catalog-fusion-notice',notice);outcome.setAttribute('role','status');
+        slots.append(uiElement('h3','','已選材料 '+chosen.length+' / '+cost),selectedRow,
+          uiElement('p','','只消耗已選材料。'+(kind==='wuhun'?'失敗無產物。':'失敗會返還一個同品階隨機材料。')),action,outcome);
+        columns.append(pool,slots);
+        dialog.replaceChildren(heading,tabs,controls,columns);
+        if(focusId)dialog.querySelector('[data-fusion-focus="'+focusId+'"]')?.focus({preventScroll:true});
+      }
+      render();dialog.showModal();
+    }
   }
   if (type === 'transforms') {
     const status = uiElement('span', 'game-catalog-status', '');
@@ -2007,7 +2032,6 @@ function openGameCatalog(type) {
     results.prepend(toolbar);
     status.update = () => {
       status.textContent = '已收集 ' + TransformCards.collected + ' / ' + entries.length + (TransformCards.active ? ' · 變身中：' + TransformCards.active : '');
-      refreshFusion();
     };
     var transformStatus = status;
   }
@@ -2023,17 +2047,16 @@ function openGameCatalog(type) {
       const fill=()=>{panel.replaceChildren(uiElement('strong','','武魂提煉：同品階武魂（不必同一種）合成魂環，裝備中的不會被用掉'));const rings=TdjSystems.wuhun.rings();
         TdjSystems.wuhun.tiers.slice(0,6).forEach((tier,t)=>{const row=uiElement('div','wuhun-fuse-row'),need=TdjSystems.wuhun.ringCost[t],spare=TdjSystems.wuhun.spare(t),color=TdjSystems.wuhun.ringColor[t];
           row.dataset.tier=tdjWuhunTierTag[tier]||'white';row.append(uiElement('span','',tier+' ×'+need+' → '+color+'魂環'),uiElement('small','','可用 '+spare+'｜已有魂環 ×'+(rings[t]||0)));
-          const go=catalogButton('提煉',()=>{if(SoulRings.fuse(t)){fill();fillFusion();updateCounts();refreshCards();}},'wuhun-fuse-go');go.disabled=spare<need;row.append(go);panel.append(row);});};
-      const fusionPanel=uiElement('div','wuhun-fuse-panel');fusionPanel.hidden=true;
-      const fillFusion=()=>{fusionPanel.replaceChildren(uiElement('strong','','武魂融合：5 個同階武魂（可混合不同種類）→ 隨機下一階武魂'),uiElement('small','','成功或失敗均消耗 5 個；失敗無產物。裝備中的武魂保留，四神獸為最高階。'));
-        TdjSystems.wuhun.tiers.slice(0,6).forEach((tier,t)=>{const spare=TdjSystems.wuhun.spare(t),row=uiElement('div','wuhun-fuse-row');row.dataset.tier=tdjWuhunTierTag[tier]||'white';row.append(uiElement('span','',tier+' ×5 → 隨機'+TdjSystems.wuhun.tiers[t+1]+' ×1'),uiElement('small','','成功率 '+TdjSystems.wuhun.fusionRates[t]+'%｜可用 '+spare));const go=catalogButton('融合',()=>{const result=TdjSystems.wuhun.fuseSoul(t);if(result){fillFusion();fill();updateCounts();refreshCards();}},'wuhun-fuse-go');go.disabled=spare<5;row.append(go);fusionPanel.append(row);});};
-      const refineButton=catalogButton('武魂提煉',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)fill();}),fusionButton=catalogButton('武魂融合',()=>{fusionPanel.hidden=!fusionPanel.hidden;if(!fusionPanel.hidden)fillFusion();});
-      refineButton.classList.add('wuhun-process-button');fusionButton.classList.add('wuhun-process-button');
-      toolbar.append(refineButton,panel,fusionButton,fusionPanel); }
+          const go=catalogButton('提煉',()=>{if(SoulRings.fuse(t)){fill();updateCounts();refreshCards();}},'wuhun-fuse-go');go.disabled=spare<need;row.append(go);panel.append(row);});};
+      const refineButton=catalogButton('武魂提煉',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)fill();});
+      refineButton.classList.add('wuhun-process-button');
+      toolbar.append(refineButton,panel);
+      addFusion(toolbar);
+    }
     toolbar.append(status);
     results.prepend(toolbar);
     status.update = () => {
-      if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; refreshFusion(); }
+      if (type === 'dolls') { const d = DollEvolution.get(TdjSystems.dolls.active); status.textContent = d ? '召喚中：' + d.name : '未召喚'; }
       if (type === 'enchant') { const c = TdjSystems.enchant.current(); status.textContent = c ? c.weapon.item.name + '：' + c.level.name : '武器未附魔'; }
       if (type === 'wuhun') { const w = entries.find(x => String(x.w.id) === String(TdjSystems.wuhun.active)); status.textContent = w ? '裝備中：' + w.name : '未裝備武魂'; }
     };
