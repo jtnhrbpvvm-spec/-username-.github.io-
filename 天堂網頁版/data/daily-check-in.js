@@ -16,9 +16,11 @@ window.DailyCheckIn=(()=>{
  let dialog=null,busy=false,notice='';
  function progress(account){
   const saved=CharacterStore.checkIn(account);
-  // 舊版離頁事件可能被寫成空物件，該格式沒有可恢復的簽到天數。
+  // 舊版離頁事件被序列化時，瀏覽器可能留下 isTrusted 欄位。
+  const legacyEvent=saved&&typeof saved==='object'&&!Array.isArray(saved)&&
+   Object.keys(saved).every(key=>key==='isTrusted'&&typeof saved[key]==='boolean');
   if(saved==null||saved.days===0&&saved.lastDay===''||
-     Object.getPrototypeOf(saved)===Object.prototype&&Object.keys(saved).length===0)return {days:0,lastDay:''};
+     legacyEvent)return {days:0,lastDay:''};
   if(!Number.isInteger(saved.days)||saved.days<1||saved.days>rewards.length||
      typeof saved.lastDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(saved.lastDay))throw Error('Invalid check-in progress');
   return saved;
