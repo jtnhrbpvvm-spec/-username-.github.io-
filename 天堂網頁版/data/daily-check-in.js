@@ -16,7 +16,7 @@ window.DailyCheckIn=(()=>{
  let dialog=null,busy=false,notice='';
  function progress(account){
   const saved=CharacterStore.checkIn(account);
-  if(!saved)return {days:0,lastDay:''};
+  if(saved==null||saved.days===0&&saved.lastDay==='')return {days:0,lastDay:''};
   if(!Number.isInteger(saved.days)||saved.days<1||saved.days>rewards.length||
      typeof saved.lastDay!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(saved.lastDay))throw Error('Invalid check-in progress');
   return saved;
@@ -51,7 +51,7 @@ window.DailyCheckIn=(()=>{
   const head=el('div','dc-heading');
   const close=el('button','dc-close','✕');close.type='button';close.setAttribute('aria-label','關閉每日簽到');
   close.onclick=()=>dialog?.close();
-  head.append(el('strong','','每日簽到'),el('span','dc-muted','累計簽到 '+days+' / '+rewards.length+' 天'),close);
+  head.append(el('strong','','每日簽到'),el('span','dc-muted',state?'累計簽到 '+days+' / '+rewards.length+' 天':'簽到進度無法讀取'),close);
   const body=el('div','dc-body'),grid=el('div','daily-check-in-grid');
   for(const [index,[id,count]] of rewards.entries()){
    const day=index+1,item=itemOf(id),claimed=day<=days,current=available&&day===days+1;
@@ -67,8 +67,9 @@ window.DailyCheckIn=(()=>{
   }
   body.append(grid);
   const footer=el('div','daily-check-in-footer');
-  const button=el('button','dc-button selected',completed?'30 天已簽完':busy?'領取中…':available?'立即簽到':state?'今日已簽到':'無法讀取簽到');
-  button.type='button';button.disabled=busy||!available;button.onclick=signIn;
+  const button=el('button','dc-button selected',completed?'30 天已簽完':busy?'領取中…':available?'立即簽到':state?'今日已簽到':'重新讀取');
+  button.type='button';button.disabled=busy||!!state&&!available;
+  button.onclick=state?signIn:()=>{notice='';render();};
   const status=el('p','dc-notice',notice||(!state?'簽到資料無法讀取。':''));
   status.setAttribute('role','status');status.hidden=!status.textContent;
   footer.append(button,status);
