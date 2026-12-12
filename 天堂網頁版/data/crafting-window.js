@@ -85,6 +85,9 @@ const CraftingWindow=(()=>{
  .craft-mat .n{margin-left:auto;font-variant-numeric:tabular-nums}
  .craft-mat .n.short{color:#ff7a6a}.craft-mat .n.enough{color:#8fe08a}
  .craft-actions{display:flex;gap:8px;margin-top:8px}
+ .craft-quantity{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+ .craft-quantity label{display:flex;align-items:center;gap:8px}
+ .craft-quantity input{width:6em;padding:6px;background:#17191c;color:#e8dcc0;border:1px solid #806b45;border-radius:5px;font:inherit}
  .craft-actions button{flex:1;height:34px;min-height:0!important;font-size:14px!important;border-radius:6px!important;background:linear-gradient(#5e4c2a,#3b2f1b)!important;color:#ffe2a0!important;border:1px solid #a3864d!important}
  .craft-actions button:disabled{opacity:.45}
  .craft-actions .back{flex:0 0 80px;background:linear-gradient(#2a2b2e,#1e1f22)!important;color:#cbbd9c!important;border-color:#3d3a33!important}
@@ -146,9 +149,9 @@ const CraftingWindow=(()=>{
   const mats=el('div','craft-mats');for(const m of x.mats){const row=el('div','craft-mat'),n=have(m),inspect=el('button','craft-material-info');inspect.type='button';inspect.setAttribute('aria-label','查看'+m.item.name+'的屬性');inspect.setAttribute('aria-expanded','false');inspect.append(m.item.icon?itemIcon(m.item):pic(m.item,category(m.item),'mini'),el('span','',(m.enchant?'+'+m.enchant+' ':'')+m.item.name));let props=null;inspect.onclick=()=>{if(!props){props=propertyPanel(m.item,m.enchant,'材料屬性');row.append(props);}else props.hidden=!props.hidden;inspect.setAttribute('aria-expanded',String(!props.hidden));};row.append(inspect,el('span','n '+(n>=m.count?'enough':'short'),n.toLocaleString()+' / '+m.count.toLocaleString()));mats.append(row);}
   const actions=el('div','craft-actions'),back=el('button','back','返回'),make=el('button','','製作'),result=el('div','craft-result');back.type=make.type='button';
   back.onclick=()=>{current=null;render();};
-  const why=!fits(x)?'職業或等級不符合條件。':!craftable(x)?'材料不足。':'';make.disabled=!!why;result.textContent=why;
-  make.onclick=()=>{const msg=DBGameRules.craft(r.npcid,r.id,true);current=x;render();body.querySelector('.craft-result').textContent=msg;};
-  actions.append(back,make);d.append(el('small','','材料（身上數量 / 需要數量；點圖片可查看屬性）'),mats,actions,result);return d;}
+  const {controls,read}=DBGameRules.craftQuantity(r,make,true);
+  make.onclick=()=>{const {message}=DBGameRules.craftBatch(r.npcid,r.id,true,read());current=x;render();body.querySelector('.craft-result').textContent=message;};
+  actions.append(back,make);d.append(el('small','','材料（身上數量 / 每次所需數量；點圖片可查看屬性）'),mats,controls,actions,result);return d;}
  function render(){if(!win)return;for(const b of tabsBox.children)b.setAttribute('aria-selected',String(b.dataset.tab===tab));const y=body.firstChild?.scrollTop||0;body.replaceChildren(current?detail(current):list());if(!current&&body.firstChild)body.firstChild.scrollTop=y;}
  function open(){if(window.gameFlowState!=='playing')return false;if(win){win.style.zIndex=String(FloatingWindows.frontLevel());return true;}
   win=el('section','craft-window');win.setAttribute('role','dialog');win.setAttribute('aria-label','製作工匠');win.style.zIndex=String(FloatingWindows.frontLevel());

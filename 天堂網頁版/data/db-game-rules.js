@@ -201,7 +201,7 @@ const DBGameRules = (() => {
     const gear=(window.OwnedInventory?.items||[]).filter(i=>i.slot).reduce((n,i)=>n+(+i.item.sourceRules?.exp_point||0),0);
     return (row?.exp||1)*(1+(+poly?.addExp||0)/100+gear/100);
   }
-  function add(next,key,count,enchant=0,bless){
+  function add(next,key,count,enchant=0,bless,preview=false){
     const rule=ITEM_USE_RULES.definitions[key];
     if(key==='etcitem:39288'||!key||!rule||!Number.isSafeInteger(count)||count<1)return false;
     const existing=rule.stackable?next.find(e=>e.key===key&&!e.slot&&(!enchant||e.enchant===enchant)):null;
@@ -209,8 +209,8 @@ const DBGameRules = (() => {
       if(existing.count+count>2147483647)return false;
       existing.count+=count;return true;
     }
-    if(next.length+(rule.stackable?1:count)>=ITEM_USE_RULES.maxSizeExclusive)return false;
-    for(let i=0;i<(rule.stackable?1:count);i++)next.push({uid:crypto.randomUUID(),key,count:rule.stackable?count:1,slot:null,...(enchant?{enchant}:{}),...(bless>=0?{bless}:{})});
+    if(count>2147483647||next.length+(rule.stackable?1:count)>=ITEM_USE_RULES.maxSizeExclusive)return false;
+    for(let i=0;i<(rule.stackable?1:count);i++)next.push({uid:preview?null:crypto.randomUUID(),key,count:rule.stackable?count:1,slot:null,...(enchant?{enchant}:{}),...(bless>=0?{bless}:{})});
     return true;
   }
   function take(next,key,count,enchant=null){
@@ -519,19 +519,84 @@ const DBGameRules = (() => {
   }]:[];
   const retiredDeathKnightGreaves=new Set([600201,600211,600221,600231,600234,600237]);
   const craftRecipes=()=>[...baseCraftRecipes,...fireAxeRecipe,...nativeCraftRecipes,dialogueRecipe(70524,'拉比安尼',40525,[[40443,1],[40524,3],[40324,1]]),...elvenDialogueCraft.map(([id,...materials])=>dialogueRecipe(70838,'娜魯帕',id,materials)),...giranCraftingData.map(args=>dialogueRecipe(...args)),...bamuteDialogueCraft.map(([id,...materials])=>{const recipe=dialogueRecipe(70690,"巴姆特",id,materials);return {...recipe,note:recipe.note.replace("屬性 斗篷","屬性斗篷")};})].filter(r=>!retiredDeathKnightGreaves.has(Number(r.new_item))&&!(typeof RETIRED_VOUCHER_IDS!=='undefined'&&RETIRED_VOUCHER_IDS.has(Number(r.new_item)))&&craftCategory(byId.get(Number(r.new_item)))!=='rune'&&!isBossWeaponDrop(Number(r.new_item))&&!(r.npcid===111414&&fireRefiningRemovedWeapons.has(Number(r.new_item)))&&!towerCraftItems.has(Number(r.new_item))&&(SOUL_CRAFT.has(r.id)||lockedChestFragments.has(Number(r.new_item))||!['box','wuhun','doll'].includes(craftCategory(byId.get(Number(r.new_item)))))&&Number(r.addchanceitem)!==39288&&!split(r.materials).includes(39288)&&!/^(?:回收魔珠)|神聖魔法書|神力禮盒/.test(byId.get(Number(r.new_item))?.name||'')&&!hiddenCraftItems.has(Number(r.new_item))&&!(String(r.materials)==='40308'&&[39287,39288].includes(Number(r.new_item)))&&![50,51,576,577,578,697,698].includes(r.id)).map(r=>SOUL_CRAFT.has(r.id)?{...r,materials:'39287',materials_count:SOUL_CRAFT_COST,addchanceitem:0}:r); // 576～578：卡立普暗黑武器的舊版重複配方（沒有等級職業限制），只留 1061～1063「死神之証」 // 武魂結晶／提煉石不能用金幣做，只能打怪掉（使用者 2026-11-15）
-  function craft(npcId,id,anywhere=false){ // anywhere：從目錄「製作」視窗做，不用靠近 NPC（使用者 2026-11-14 決定）
+  const MAX_CRAFT_BATCH=1000;
+  const craftLevelFits=recipe=>!(recipe.checkLevel>(window.activeCharacterLevel||1)||recipe.checkClass&&recipe.checkClass!==BLEND_CLASS[job]);
+  function craftMaterials(recipe){
+    const counts=split(recipe.materials_count),enchants=split(recipe.materials_enchants);
+    return split(recipe.materials).map((id,i)=>({key:keyFor(id),count:counts[i]||1,enchant:enchants[i]??null}));
+  }
+  const takeCraftMaterials=(bag,materials,quantity)=>materials.every(({key,count,enchant})=>take(bag,key,count*quantity,enchant));
+  function addCraftOutputs(bag,recipe,success,failed,preview=false){
+    if(success){
+      if(!add(bag,keyFor(recipe.new_item),recipe.new_item_counts*success,recipe.new_item_Enchantlvl,recipe.new_item_Bless,preview))return false;
+      if(recipe.bonus_item&&!add(bag,keyFor(recipe.bonus_item),recipe.bonus_item_count*success,recipe.bonus_item_enchant,undefined,preview))return false;
+    }
+    return !failed||!recipe.residue_item||add(bag,keyFor(recipe.residue_item),recipe.residue_count*failed,recipe.residue_enchant,undefined,preview);
+  }
+  function craftMaximum(recipe){
+    if(!craftLevelFits(recipe)||hp<=recipe.hpConsume||mp<recipe.mpConsume)return 0;
+    const materials=craftMaterials(recipe),bag=OwnedInventory.snapshot;
+    const limit=Math.min(MAX_CRAFT_BATCH,
+      recipe.hpConsume?Math.ceil(hp/recipe.hpConsume)-1:Infinity,
+      recipe.mpConsume?Math.floor(mp/recipe.mpConsume):Infinity,
+      ...materials.map(({key,count,enchant})=>Math.floor(bag.reduce((sum,row)=>
+        sum+(row.key===key&&!row.slot&&row.weaponBlessing!=='damaged'&&(enchant===null||(row.enchant||0)===enchant)?row.count:0),0)/count)));
+    const copy=rows=>rows.map(row=>({...row}));
+    for(let quantity=limit;quantity>=1;quantity--){
+      const remaining=copy(bag);
+      if(!takeCraftMaterials(remaining,materials,quantity))continue;
+      // 堆疊欄位在成功與失敗同時出現時都要預留，非堆疊成品則檢查兩端數量。
+      const outcomes=recipe.rnd>=100?[quantity]:recipe.rnd<=0?[0]:[0,1,quantity-1,quantity];
+      if([...new Set(outcomes)].every(success=>addCraftOutputs(copy(remaining),recipe,success,quantity-success,true)))return quantity;
+    }
+    return 0;
+  }
+  function craftBatch(npcId,id,anywhere=false,quantity=1){
+    const error=message=>({message,attempted:0});
     const recipe=craftRecipes().find(r=>r.id===id&&r.npcid===npcId);
-    if(!recipe||!anywhere&&!IslandMonsters.serviceNearby(npcId,3))return '請靠近對應的製作 NPC。';
-    if(recipe.checkLevel>(window.activeCharacterLevel||1)||recipe.checkClass&&recipe.checkClass!==BLEND_CLASS[job])return '職業或等級不符合條件。';
-    if(hp<=recipe.hpConsume||mp<recipe.mpConsume)return '生命或魔力不足。';
-    const next=OwnedInventory.snapshot,materials=split(recipe.materials),counts=split(recipe.materials_count),enchants=split(recipe.materials_enchants);
-    for(let i=0;i<materials.length;i++)if(!take(next,keyFor(materials[i]),counts[i]||1,enchants[i]??null))return '需要的材料不足，或材料正在穿戴。';
-    const success=Math.random()*100<recipe.rnd;
-    if(success&&!add(next,keyFor(recipe.new_item),recipe.new_item_counts,recipe.new_item_Enchantlvl,recipe.new_item_Bless))return '背包空間不足。';
-    if(success&&recipe.bonus_item&&!add(next,keyFor(recipe.bonus_item),recipe.bonus_item_count,recipe.bonus_item_enchant))return '背包空間不足。';
-    if(!success&&recipe.residue_item&&!add(next,keyFor(recipe.residue_item),recipe.residue_count,recipe.residue_enchant))return '背包空間不足。';
-    if(!OwnedInventory.applyChange(next,{hp:hp-recipe.hpConsume,mp:mp-recipe.mpConsume}))return '無法存檔，製作未完成。';
-    return success?'製作成功。':'製作失敗。';
+    if(!recipe||!anywhere&&!IslandMonsters.serviceNearby(npcId,3))return error('請靠近對應的製作 NPC。');
+    if(!craftLevelFits(recipe))return error('職業或等級不符合條件。');
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>MAX_CRAFT_BATCH)return error('請輸入 1 至 '+MAX_CRAFT_BATCH+' 的整數。');
+    const life=hp-recipe.hpConsume*quantity,mana=mp-recipe.mpConsume*quantity;
+    if(life<=0||mana<0)return error('生命或魔力不足。');
+    const next=OwnedInventory.snapshot;
+    if(!takeCraftMaterials(next,craftMaterials(recipe),quantity))return error('需要的材料不足，或材料正在穿戴。');
+    let success=0;
+    for(let i=0;i<quantity;i++)if(Math.random()*100<recipe.rnd)success++;
+    const failed=quantity-success;
+    if(!addCraftOutputs(next,recipe,success,failed))return error('背包空間不足。');
+    if(!OwnedInventory.applyChange(next,{hp:life,mp:mana}))return error('無法存檔，製作未完成。');
+    const message=quantity===1?(success?'製作成功。':'製作失敗。'):'製作 '+quantity+' 次，成功 '+success+' 次，失敗 '+failed+' 次。';
+    return {message,attempted:quantity};
+  }
+  function craft(npcId,id,anywhere=false){
+    return craftBatch(npcId,id,anywhere).message;
+  }
+  function craftQuantity(recipe,action,anywhere=false){
+    const controls=uiElement('div','craft-quantity');
+    const label=uiElement('label','','製作次數'),input=uiElement('input','');
+    const max=uiElement('button','classic-use','最大'),hint=uiElement('small','');
+    input.type='number';input.min='1';input.step='1';input.value='1';input.inputMode='numeric';
+    max.type='button';label.append(input);controls.append(label,max,hint);
+    let available=0;
+    const read=()=>input.valueAsNumber;
+    function update(){
+      const quantity=read();
+      action.disabled=!Number.isSafeInteger(quantity)||quantity<1||quantity>available;
+    }
+    function refresh(){
+      const nearby=anywhere||IslandMonsters.serviceNearby(recipe.npcid,3);
+      available=nearby?craftMaximum(recipe):0;
+      input.max=String(available);
+      input.disabled=max.disabled=available===0;
+      hint.textContent=!nearby?'請靠近製作 NPC。':!craftLevelFits(recipe)?'職業或等級不符合條件。':
+        available?'最多可製作 '+available.toLocaleString()+' 次':'請確認材料、生命、魔力與背包空間。';
+      update();
+    }
+    input.oninput=update;
+    max.onclick=()=>{refresh();if(available)input.value=String(available);update();};
+    refresh();
+    return {controls,read,refresh};
   }
   function openCrafting(npcId=null){
     cancelPointerGesture({preserveNavigation:true});
@@ -551,10 +616,9 @@ const DBGameRules = (() => {
           detail.replaceChildren(uiElement('h3','',row.note),uiElement('p','','成功率 '+row.rnd+'% · 需要等級 '+row.checkLevel));
           for(let i=0;i<materials.length;i++)detail.append(uiElement('p','',(enchants[i]?'+'+enchants[i]+' ':'')+(byId.get(materials[i])?.name||materials[i])+' × '+counts[i]));
           const action=uiElement('button','classic-use','製作');
-          action.disabled=!IslandMonsters.serviceNearby(row.npcid,3);
-          action.onclick=()=>{const result=craft(row.npcid,row.id);detail.append(uiElement('p','',result));};
-          detail.append(action);
-          if(action.disabled)detail.append(uiElement('p','','請靠近 '+row.npcname+' 製作。'));
+          const {controls,read,refresh}=craftQuantity(row,action);
+          action.onclick=()=>{const result=DBGameRules.craftBatch(row.npcid,row.id,false,read());refresh();detail.append(uiElement('p','',result.message));};
+          detail.append(controls,action);
         };list.append(b);
       }
       if(matches.length>60)list.append(uiElement('small','','請輸入名稱縮小範圍。'));
@@ -570,6 +634,6 @@ const DBGameRules = (() => {
     }
   };
   return {rows,automaticSkills,extraDrops,unlockedChest:id=>lockedChestContents.get(id),isBossWeaponDrop,matchingWeaponBoss,supplementalDropNames,killRewards,xpMultiplier,starter,useItem,canUseAllBoxes,useAllBoxes,damageBonus,weaponProc,weaponSkillChance,syncVitals,reduction,
-    craft,craftRecipes,craftCategory,isElvenCraft,openCrafting,prepareOilParasolKit,blendClass:role=>BLEND_CLASS[role],addItem:add,takeItem:take,craftNpcs:()=>new Set(craftRecipes().map(r=>r.npcid))};
+    craft,craftBatch,craftQuantity,craftRecipes,craftCategory,isElvenCraft,openCrafting,prepareOilParasolKit,blendClass:role=>BLEND_CLASS[role],addItem:add,takeItem:take,craftNpcs:()=>new Set(craftRecipes().map(r=>r.npcid))};
 })();
 window.DBGameRules=DBGameRules;

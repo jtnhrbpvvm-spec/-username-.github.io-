@@ -1,4 +1,51 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+test('批次製作依材料與背包計算最大值，每次判定成功率且一次存檔',()=>{
+ const random=[0,.9,0];
+ const c={panel(){},hp:10,mp:20,job:'法師',activeCharacterLevel:60,Math:Object.create(Math),
+  crypto:{randomUUID:()=>String(Math.random())},
+  uiElement:()=>({value:'',children:[],append(...children){this.children.push(...children);},
+   get valueAsNumber(){return Number(this.value);}})};
+ c.Math.random=()=>random.shift();
+ c.window=c;vm.createContext(c);
+ for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','db-game-rules.js']){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
+ }
+ const {DBGameRules:rules}=c;
+ const recipe=rules.craftRecipes().find(row=>row.id>0&&row.npcid&&row.new_item===301135);
+ assert(recipe);
+ Object.assign(recipe,{materials:'40308',materials_count:'2',materials_enchants:'',checkLevel:1,checkClass:0,
+  hpConsume:2,mpConsume:1,rnd:50,new_item_counts:1,bonus_item:0,residue_item:0});
+ let bag=[{key:'etcitem:40308',count:7}],saves=0,storedVitals=null,blocked=false;
+ c.OwnedInventory={
+  get snapshot(){return bag.map(row=>({...row}));},
+  applyChange(next,vitals){if(blocked)return false;bag=next;saves++;storedVitals=vitals;return true;}
+ };
+ const action={};
+ const qty=rules.craftQuantity(recipe,action,true);
+ assert.equal(qty.read(),1);
+ assert.equal(action.disabled,false);
+ const [,max]=qty.controls.children;
+ max.onclick();
+ assert.equal(qty.read(),3);
+ for(let i=1;i<c.ITEM_USE_RULES.maxSizeExclusive-2;i++)bag.push({key:'etcitem:40087',count:1});
+ max.onclick();
+ assert.equal(qty.read(),1);
+ bag.length=1;
+ assert.equal(rules.craftBatch(recipe.npcid,recipe.id,true,4).attempted,0);
+ assert.equal(saves,0);
+ const result=rules.craftBatch(recipe.npcid,recipe.id,true,3);
+ assert.equal(result.message,'製作 3 次，成功 2 次，失敗 1 次。');
+ assert.equal(saves,1);
+ assert.equal(bag.find(row=>row.key==='etcitem:40308').count,1);
+ assert.equal(bag.filter(row=>row.key==='armor:301135').reduce((total,row)=>total+row.count,0),2);
+ assert.equal(storedVitals.hp,4);
+ assert.equal(storedVitals.mp,17);
+ qty.refresh();
+ assert.equal(action.disabled,true);
+ bag[0].count=2;blocked=true;random.push(0);
+ assert.equal(rules.craftBatch(recipe.npcid,recipe.id,true,1).attempted,0);
+ assert.equal(bag[0].count,2);
+});
 test('回收魔珠全系列配方從所有製作入口隱藏，其他配方保留',()=>{
  const c={panel(){}};c.window=c;vm.createContext(c);for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','db-game-rules.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
  const items=new Map(c.INTERFACE_CATALOG.items.map(i=>[i.id,i])),raw=c.DBGameRules.rows('system_item_blend'),hidden=raw.filter(r=>/^回收魔珠/.test(items.get(Number(r.new_item))?.name||'')),shown=c.DBGameRules.craftRecipes();

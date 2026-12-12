@@ -119,6 +119,11 @@ const DailyQuests=(()=>{
  };
  // 製作
  const craft=DBGameRules.craft.bind(DBGameRules);DBGameRules.craft=function(...a){const msg=craft(...a);if(msg==='製作成功。'||msg==='製作失敗。')bump('craft');return msg;};
+ const craftBatch=DBGameRules.craftBatch.bind(DBGameRules);DBGameRules.craftBatch=function(...args){
+  const result=craftBatch(...args);
+  if(result.attempted)bump('craft',result.attempted);
+  return result;
+ };
  // 使用道具：治癒藥水、食物、每日獎勵箱
  const use=OwnedInventory.use.bind(OwnedInventory);
  OwnedInventory.use=function(uid){
