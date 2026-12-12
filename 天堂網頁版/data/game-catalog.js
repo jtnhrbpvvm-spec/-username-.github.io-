@@ -1963,8 +1963,8 @@ function openGameCatalog(type) {
         const from=kind==='transforms'?lineageWGrades[tier+1][0]:base?.from;
         const to=kind==='transforms'?lineageWGrades[tier+2][0]:base?.to;
         const candidates=base?.candidates||[];
-        const heading=uiElement('header','catalog-fusion-heading');
-        const close=catalogButton('✕',()=>dialog.close());close.setAttribute('aria-label','關閉合成');
+        const heading=uiElement('div','catalog-fusion-heading');
+        const close=catalogButton('關閉 ✕',()=>dialog.close());close.setAttribute('aria-label','關閉合成');
         heading.append(uiElement('h2','','合成'),close);
         const tabs=uiElement('nav','catalog-fusion-tabs');
         for(const [key,value] of Object.entries(configs)){
