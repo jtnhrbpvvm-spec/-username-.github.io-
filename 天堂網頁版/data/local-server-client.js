@@ -35,9 +35,9 @@ const LocalServerClient=(()=>{
    }else if(window.gameFlowState==='selection')updateEntrySelection();
   }
  }
- CharacterStore.save=function(account,characters,warehouse){
+ CharacterStore.save=function(account,characters,warehouse,checkIn){
   if(online&&user?.name===account&&busy)throw Error('多人操作正在存檔。');
-  const result=originalSave(account,characters,warehouse);
+  const result=originalSave(account,characters,warehouse,checkIn);
   if(online&&user?.name===account){
    pending={characters:result,warehouse:CharacterStore.warehouse(account)};
    clearTimeout(timer);timer=setTimeout(()=>flush().catch(error=>message(error.message)),200);

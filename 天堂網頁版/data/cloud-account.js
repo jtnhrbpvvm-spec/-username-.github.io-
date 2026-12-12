@@ -110,8 +110,8 @@ const TmCloud=(()=>{
    if(window.gameFlowState==='selection'){entrySelectedSlot=-1;updateEntrySelection();}
   }
  }
- CharacterStore.save=function(account,characters,warehouse){
-  const result=prevSave(account,characters,warehouse);
+ CharacterStore.save=function(account,characters,warehouse,checkIn){
+  const result=prevSave(account,characters,warehouse,checkIn);
   if(user&&account===accountKey()){
    const roster=rosterOf(result),serialized=JSON.stringify(roster);
    if(serialized!==(pending?.serialized??saving?.serialized??acknowledged)){

@@ -10,11 +10,13 @@ window.CharacterStore=(()=>{
     if(!Array.isArray(data?.characters)||data.characters.length!==4||data.characters.some(c=>c!==null&&!valid(c))||!Array.isArray(data.warehouse))throw Error('本機角色存檔格式有誤，請勿覆蓋原存檔。');
     return data;
   }
-  function save(account,characters,warehouse){
+  function save(account,characters,warehouse,checkIn){
     if(!Array.isArray(characters)||characters.length!==4||characters.some(c=>c!==null&&!valid(c)))throw Error('角色資料不完整。');
-    const storage=warehouse??read(account).warehouse;
-    localStorage.setItem(key(account),JSON.stringify({characters,warehouse:storage}));
+    let previous;
+    try{previous=read(account);}catch(error){if(warehouse==null)throw error;}
+    const storage=warehouse??previous.warehouse;
+    localStorage.setItem(key(account),JSON.stringify({characters,warehouse:storage,checkIn:checkIn??previous?.checkIn}));
     return clone(characters);
   }
-  return {load:account=>read(account).characters,warehouse:account=>read(account).warehouse,save,valid};
+  return {load:account=>read(account).characters,warehouse:account=>read(account).warehouse,checkIn:account=>read(account).checkIn,save,valid};
 })();

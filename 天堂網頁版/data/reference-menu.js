@@ -13,13 +13,15 @@ const menuLayout = [
   ['背包', '▣', 'bag'], ['技能', '✦', 'magic'], ['信件', '✉'], ['角色', '♙', 'character'],
   ['關閉', '×', 'close'], ['社交', '♧', 'social'], ['設定', '⚙', 'settings'], ['傭兵團', '⚔', 'mercenary'], ['記憶座標', '⌖'],
   ['變身', '◈', 'transforms'], ['魔法娃娃', '✧', 'dolls'], ['BOSS附魔', '⚔', 'enchant'], ['武魂真身', '♜', 'wuhun'], ['收藏', '▤', 'collection'], ['鑽石交易所', '⚖', 'exchange'], ['登出', '⇥', 'logout'],
-  ['鑽石百貨公司', '◈', 'gacha'], ['製作', '⚒', 'craft'], ['任務', '❖', 'quests'], ['擺攤', '⛺', 'stall'], ['返回選擇英雄', '‹', 'roles']
+  ['鑽石百貨公司', '◈', 'gacha'], ['製作', '⚒', 'craft'], ['任務', '❖', 'quests'], ['擺攤', '⛺', 'stall'], ['返回選擇英雄', '‹', 'roles'],
+  ['每日簽到', '▦', 'daily-check-in']
 ];
 const characterMenuLayout = [
   ['裝備', '⚔', 'equipment'], ['狀態', '♙', 'status'], ['返回選單', '‹', 'menu'], ['關閉', '×', 'close']
 ];
 
 function runGameMenuAction(action) {
+  if(action==='daily-check-in'){closePanel();window.DailyCheckIn?.open();return;}
   if(action==='areaLoot'){closePanel();window.AreaLoot?.open();return;}
   if(action==='portableTeleport'){closePanel();window.PortableTeleport?.open();return;}
   if(action==='mercenary'){closePanel();window.Mercenary?.open();return;} // 傭兵團（取代排行，2026-11-16）
