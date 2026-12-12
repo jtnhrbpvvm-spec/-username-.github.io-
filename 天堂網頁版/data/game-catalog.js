@@ -1956,6 +1956,7 @@ function openGameCatalog(type) {
         return catalogPortrait(kind,row);
       }
       function render(focusId){
+        const scroll=focusId!=='tier'?(dialog.querySelector('.catalog-fusion-materials')?.scrollTop||0):0;
         const config=configs[kind],api=config.api,dolls=TdjSystems.dolls;
         const cost=api.fusionCost||dolls.fusionCost,rates=api.fusionRates||dolls.fusionRates;
         const base=api.fusionRecipe(tier);
@@ -2019,6 +2020,7 @@ function openGameCatalog(type) {
           uiElement('p','','只消耗已選材料。'+(kind==='wuhun'?'失敗無產物。':'失敗會返還一個同品階隨機材料。')),action,outcome);
         columns.append(pool,slots);
         dialog.replaceChildren(heading,tabs,controls,columns);
+        list.scrollTop=scroll;
         if(focusId)dialog.querySelector('[data-fusion-focus="'+focusId+'"]')?.focus({preventScroll:true});
       }
       render();dialog.showModal();

@@ -1,10 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'../data',name),'utf8');
-function fixture(record,{random=[],real=false}={}){
- const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],rolled=[],granted=[];
+function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
+ const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],rolled=[],granted=[],daily=[];
+ let elapsed=0;
  const node=()=>({append(){},replaceChildren(){},setAttribute(){},classList:{add(){},remove(){}},querySelector:()=>node()});
  const c={activeCharacterId:'hero',activeCharacterLevel:72,activeMapId:record?.mapId??303,gameFlowState:'playing',worldX:0,worldY:0,
-  CharacterActions:{dead:false},IslandCombat:{mode:'auto'},WorldMaps:{name:()=> '夢幻之島'},performance:{now:()=>0},
+  CharacterActions:{dead:false},IslandCombat:{mode:'auto'},WorldMaps:{name:()=> '夢幻之島'},performance:{now:()=>elapsed},
+  DailyQuests:{countsAsKill:spawn=>spawn.npc?.kind==='L1Monster'&&!spawn.boss,bump:(...args)=>daily.push(args)},
   IslandMonsters:{dreamIslandLevelRange:(map,boss)=>map===303?(boss?[70,70]:[6,70]):undefined},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   document:{addEventListener(){},querySelector:()=>node()},uiElement:()=>node(),cancelPointerGesture(){},updateReferenceHud(){},toast(){},
@@ -21,8 +23,8 @@ function fixture(record,{random=[],real=false}={}){
  }
  const original=c.PlayerProgression.roll;c.PlayerProgression.roll=mob=>{rolled.push(mob);return original(mob);};
  vm.runInContext(read('offline-idle.js'),c,{filename:'offline-idle.js'});
- if(record)storage.set('offlineIdle:hero',JSON.stringify({...record,serverTime:now-60000}));
- timers[0]();return {c,rolled,granted,tick:timers[0],claim:()=>claims[0]()};
+ if(record)storage.set('offlineIdle:hero',JSON.stringify({...record,serverTime:now-offlineMinutes*60000}));
+ timers[0]();return {c,rolled,granted,daily,setElapsed:ms=>{elapsed=ms;},tick:timers[0],claim:()=>claims[0]()};
 }
 const record=(levels,extra={})=>({mapId:303,name:'夢幻之島',kills:1,ms:60000,npcs:{45549:{count:1,exp:1,...(levels?{levels}:{})}},...extra});
 
@@ -30,6 +32,55 @@ test('夢幻之島擊殺紀錄保留每種怪物的實際等級次數',()=>{
  const f=fixture();f.tick();for(const level of [6,6,60])f.c.OfflineIdle.onKill({spawn:{npcId:45549,npc:{level,exp:1}}});
  assert.equal(JSON.stringify(f.c.OfflineIdle.streak.npcs[45549].levels),JSON.stringify({6:2,60:1}));
  assert.equal(f.c.OfflineIdle.streak.kills,3);
+});
+
+test('掛機樣本只保留最近五分鐘，並分開統計每日任務有效擊殺',()=>{
+ const f=fixture();f.tick();
+ const [monster,boss]=f.c.islandMonsterSpawns;
+ f.c.OfflineIdle.onKill({spawn:monster});
+ f.setElapsed(60000);
+ f.c.OfflineIdle.onKill({spawn:monster});
+ f.c.OfflineIdle.onKill({spawn:boss});
+ f.setElapsed(300001);
+ const sample=f.c.OfflineIdle.streak;
+ assert.equal(sample.kills,2);
+ assert.equal(sample.npcs[monster.npcId].dailyCount,1);
+ assert.equal(sample.npcs[boss.npcId].dailyCount,0);
+});
+
+test('離線半小時按五分鐘樣本的六倍結算，累計任務只加一般怪物且不重領',async()=>{
+ const f=fixture(record(null,{sampleWindow:true,ms:900000,kills:21,npcs:{
+  45549:{count:20,dailyCount:20,exp:1},45642:{count:1,dailyCount:0,exp:1}
+ }}),{offlineMinutes:30});
+ await f.claim();await f.claim();
+ assert.equal(f.rolled.length,126);
+ assert.deepEqual(f.daily,[['kill',120]]);
+ assert.equal(f.granted.length,1);
+});
+
+test('雲端結算同步失敗後重試，同一張收據只發一次收益與擊殺數',async()=>{
+ const f=fixture(),actions=[];
+ const saved={id:'hero'};
+ f.c.GameEntry={characters:[saved]};
+ f.c.crypto={randomUUID:()=> 'receipt'};
+ const reward=f.c.OwnedInventory.reward;
+ f.c.OwnedInventory.reward=(...args)=>{
+  saved.offlineHuntReceipt=f.c.OfflineIdle.grantingReceipt;
+  return reward(...args);
+ };
+ let flushes=0;
+ f.c.TmCloud={
+  offlineHuntEnabled:()=>true,
+  offlineHunt:async action=>{
+   actions.push(action);
+   return {status:'ready',record:record(null,{sampleWindow:true,ms:600000}),ms:600000};
+  },
+  flush:async()=>{if(++flushes===1)throw Error('network');}
+ };
+ await f.claim();await f.claim();
+ assert.deepEqual(actions,['take','take','finish']);
+ assert.deepEqual(f.daily,[['kill',2]]);
+ assert.equal(f.granted.length,1);
 });
 
 test('新紀錄按實際等級比例結算，不使用角色72等或怪物原始7等',async()=>{

@@ -147,5 +147,5 @@ const DailyQuests=(()=>{
   return state.day?JSON.parse(JSON.stringify(state)):undefined;
  }
  return {get snapshot(){return snapshot();},takeDiamonds(){const n=pendingDiamonds;pendingDiamonds=0;return n;},
-  list:()=>ensure()?state.tasks.map(t=>({...t})):[],get chest(){return !!state?.chest;},bump};
+  list:()=>ensure()?state.tasks.map(t=>({...t})):[],get chest(){return !!state?.chest;},bump,countsAsKill};
 })();window.DailyQuests=DailyQuests;

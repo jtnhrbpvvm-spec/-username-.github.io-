@@ -28,11 +28,26 @@ const OfflineIdle=(()=>{
   try{const r=await fetch('index.html?serverTime='+Date.now(),{method:'HEAD',cache:'no-store',signal:ctrl.signal});const v=Date.parse(r.headers.get('Date')||'');if(!r.ok||!Number.isFinite(v))throw Error('no date');return v}
   finally{clearTimeout(t)}
  }
+ function sample(current,now=performance.now()){
+  const cutoff=now-QUALIFY_MS;
+  while(current.events.length&&current.events[0].at<=cutoff)current.events.shift();
+  const npcs={};
+  for(const {id,exp,level,daily} of current.events){
+   const entry=npcs[id]??={count:0,exp,dailyCount:0};
+   entry.count++;
+   if(daily)entry.dailyCount++;
+   if(current.mapId===303&&Number.isInteger(level)&&level>=6&&level<=70){
+    entry.levels??={};
+    entry.levels[level]=(entry.levels[level]||0)+1;
+   }
+  }
+  return {kills:current.events.length,npcs,sampleWindow:true};
+ }
  // 擊殺紀錄（player-progression.js award 成功後呼叫）
  function onKill(mob){
   if(!streak||!auto()||mapId()!==streak.mapId)return;
-  const id=mob.spawn.npcId;streak.kills++;const n=streak.npcs[id]??={count:0,exp:mob.spawn.npc.exp||0};n.count++;
-  if(streak.mapId===303){const level=mob.spawn.npc.level;if(Number.isInteger(level)&&level>=6&&level<=70){n.levels??={};n.levels[level]=(n.levels[level]||0)+1;}}
+  const {npcId:id,npc}=mob.spawn;
+  streak.events.push({at:performance.now(),id,exp:npc.exp||0,level:npc.level,daily:window.DailyQuests?.countsAsKill(mob.spawn)});
  }
  async function beat(force=false){
   if(pending||beating||!streak||(!cloud()&&!streak.qualified))return;
@@ -50,16 +65,16 @@ const OfflineIdle=(()=>{
      current.started=true;
     }
     if(streak!==current||window.activeCharacterId!==owner||!auto())return;
-    const record={mapId:current.mapId,kills:current.kills,npcs:current.npcs};
+    const record={mapId:current.mapId,...sample(current)};
     const result=await cloudCall('beat',current.id,record);
     if(result.status==='stale'&&streak===current)streak=null;
    }catch{}finally{beating=false;}
    return;
   }
   beating=true;lastBeat=performance.now();
-  try{const now=await serverTime();if(!streak?.qualified||!auto())return;
-   const ms=performance.now()-streak.start;
-   save({mapId:streak.mapId,name:streak.name,serverTime:now,kills:streak.kills,ms,npcs:streak.npcs});
+  const current=streak;
+  try{const now=await serverTime();if(streak!==current||window.activeCharacterId!==owner||!auto()||mapId()!==current.mapId)return;
+   save({mapId:current.mapId,name:current.name,serverTime:now,ms:QUALIFY_MS,...sample(current)});
   }catch{}finally{beating=false}
  }
  function tick(){
@@ -69,7 +84,7 @@ const OfflineIdle=(()=>{
   if(!auto()||streak&&streak.mapId!==mapId()){if(cloud()&&streak?.id)cloudCall('stop',streak.id).catch(()=>{});
    else if(streak?.qualified)save(null);
    streak=null;return}
-  if(!streak){streak={mapId:mapId(),name:mapName(mapId(),worldX,worldY),start:performance.now(),kills:0,npcs:{},qualified:false};if(cloud())beat(true);return}
+  if(!streak){streak={mapId:mapId(),name:mapName(mapId(),worldX,worldY),start:performance.now(),events:[],qualified:false};if(cloud())beat(true);return}
   if(!streak.qualified&&performance.now()-streak.start>=QUALIFY_MS){
    streak.qualified=true;
    beat(true);
@@ -95,8 +110,23 @@ const OfflineIdle=(()=>{
    return {spawn:{...source,npcId,mapId:303,npc:{...npc,exp:entry.exp,level}}};
   };
  }
+ const sampleDuration=record=>record.sampleWindow?Math.min(QUALIFY_MS,record.ms):record.ms;
+ function dailySampleCount(record){
+  let count=0;
+  for(const [id,entry] of Object.entries(record.npcs||{})){
+   if(Number.isInteger(entry.dailyCount)&&entry.dailyCount>=0&&entry.dailyCount<=entry.count){
+    count+=entry.dailyCount;
+    continue;
+   }
+   const spawn=typeof islandMonsterSpawns!=='undefined'?islandMonsterSpawns.find(s=>s.mapId===record.mapId&&s.npcId===+id):null;
+   if(window.DailyQuests?.countsAsKill(spawn||{npcId:+id}))count+=entry.count;
+  }
+  return count;
+ }
  function simulate(record,ms){
-  const perMs=record.ms>0?record.kills/record.ms:0,kills=Math.floor(perMs*ms);
+  const duration=sampleDuration(record);
+  const kills=duration>0?Math.floor(record.kills*ms/duration):0;
+  const dailyKills=duration>0?Math.min(kills,Math.floor(dailySampleCount(record)*ms/duration)):0;
   const pool=Object.entries(record.npcs||{}).filter(([,n])=>n.count>0).map(([id,n])=>({count:n.count,mob:offlineMonster(record,+id,n)})),total=pool.reduce((s,n)=>s+n.count,0);
   let experience=0;const loot=new Map();
   for(let i=0;i<kills&&total;i++){
@@ -104,7 +134,7 @@ const OfflineIdle=(()=>{
    const res=PlayerProgression.roll(pick.mob());
    experience+=res.experience;for(const d of res.loot){const o=loot.get(d.key)||{key:d.key,count:0,name:d.name};o.count+=d.count;loot.set(d.key,o)}
   }
-  return {kills,experience,loot:[...loot.values()]};
+  return {kills,dailyKills,experience,loot:[...loot.values()]};
  }
  function grant(result){
   const stack=key=>ITEM_USE_RULES.definitions[key]?.stackable;
@@ -142,7 +172,8 @@ const OfflineIdle=(()=>{
   if(resume)save({...record,serverTime:now});
   pending=false;
   if(!got){panel('離線掛機獎勵',[uiElement('p','','獎勵無法放入（存檔失敗），這次離線獎勵沒有領到。')]);return}
-  const lines=[uiElement('p','','掛機地圖：'+record.name),uiElement('p','','離線時間：'+fmt(ms)+(gap>MAX_MS?'（最多計算 12 小時）':'')),uiElement('p','','擊殺：'+result.kills.toLocaleString()+' 隻（依掛機時每分鐘 '+(record.kills/record.ms*60000).toFixed(1)+' 隻）'),uiElement('p','','經驗 +'+result.experience.toLocaleString()+(window.activeCharacterLevel>before?'　升至 Lv. '+window.activeCharacterLevel:''))];
+  if(result.dailyKills>0)window.DailyQuests?.bump('kill',result.dailyKills);
+  const lines=[uiElement('p','','掛機地圖：'+record.name),uiElement('p','','離線時間：'+fmt(ms)+(gap>MAX_MS?'（最多計算 12 小時）':'')),uiElement('p','','擊殺：'+result.kills.toLocaleString()+' 隻（依掛機時每分鐘 '+(record.kills/sampleDuration(record)*60000).toFixed(1)+' 隻）'),uiElement('p','','經驗 +'+result.experience.toLocaleString()+(window.activeCharacterLevel>before?'　升至 Lv. '+window.activeCharacterLevel:''))];
   if(got.loot.length)lines.push(uiElement('p','','道具：'+got.loot.map(d=>d.name+' × '+d.count.toLocaleString()).join('、')));else if(!result.loot.length)lines.push(uiElement('p','','道具：沒有掉落'));
   if(got.dropped)lines.push(uiElement('p','','背包放不下，有 '+got.dropped+' 種道具沒有領到。'));
   panel('離線掛機獎勵',lines);updateReferenceHud?.();
@@ -173,6 +204,7 @@ const OfflineIdle=(()=>{
      panel('離線掛機獎勵',[uiElement('p','','收益已保留，請整理背包或確認存檔後再試。'),btn('重試',()=>claimCloud(id,resume))]);
      return;
     }
+    if(reward.dailyKills>0)window.DailyQuests?.bump('kill',reward.dailyKills);
     panel('離線掛機獎勵',[
      uiElement('p','','掛機地圖：'+(WorldMaps.name(record.mapId)||'地圖 '+record.mapId)),
      uiElement('p','','離線時間：'+fmt(ms)),
@@ -195,5 +227,7 @@ const OfflineIdle=(()=>{
  setInterval(tick,1000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)beat(true);else if(window.gameFlowState==='playing'&&streak?.qualified)claim(window.activeCharacterId,true)});
  window.addEventListener('pagehide',()=>beat(true));
- return {onKill,serverTime,get record(){return load()},get streak(){return streak&&{...streak,elapsed:performance.now()-streak.start}}};
+ return {onKill,serverTime,get grantingReceipt(){return grantingReceipt;},get record(){return load()},get streak(){
+  return streak&&{...sample(streak),mapId:streak.mapId,name:streak.name,qualified:streak.qualified,elapsed:performance.now()-streak.start};
+ }};
 })();window.OfflineIdle=OfflineIdle;
