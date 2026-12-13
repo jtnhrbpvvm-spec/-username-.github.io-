@@ -6,7 +6,7 @@ const DiamondCommerce=(()=>{
  const shopTabs=['鑽石商店','試煉商店','AI 會員'];
  const gachaTabs=['魔法娃娃扭蛋機','武魂扭蛋機','造型一番賞','寵物'];
  let win=null,mode='mall',tab=0,notice='',market=null,busy=false,generation=0,cloudEconomy=null;
- let cloudTradeAccess=null;
+ let cloudTradeAccess=null,cloudMercPoints=null;
  const level=()=>Number(window.activeCharacterLevel)||1;
  const usesCloudWallet=()=>!!window.TmCloud?.economyEnabled;
  const cloudGacha=()=>mode==='gacha'&&usesCloudWallet();
@@ -15,11 +15,27 @@ const DiamondCommerce=(()=>{
  const raffleKey='etcitem:990105';
  const raffleItems=()=>OwnedInventory.items.filter(e=>e.key===raffleKey&&!e.slot&&e.count>0);
  const raffleCount=()=>usesCloudWallet()?cloudWallet()?.wallet.tickets||0:raffleItems().reduce((sum,item)=>sum+item.count,0);
- const mercPoints=()=>window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.mercPoints||0; // 傭兵點數（傭兵團，2026-11-16）
+ const mercPoints=()=>window.TmCloud?.mercenaryEnabled
+  ?(cloudMercPoints?.id===window.activeCharacterId?cloudMercPoints.points:null)
+  :window.GameEntry?.characters.find(c=>c?.id===window.activeCharacterId)?.mercPoints||0;
+ const mercPointsLabel=()=> '⚔ 傭兵點數 '+(mercPoints()?.toLocaleString()??'—');
+ async function loadMercPoints(token){
+  if(!window.TmCloud?.mercenaryEnabled)return;
+  const id=window.activeCharacterId;
+  let points=null;
+  try{
+   const value=await window.TmCloud.getMercShopPoints();
+   if(Number.isSafeInteger(value)&&value>=0)points=value;
+  }catch{}
+  if(!win||generation!==token||id!==window.activeCharacterId)return;
+  cloudMercPoints={id,points};
+  const label=win.querySelector('.dc-merc-points');
+  if(label)label.textContent=mercPointsLabel();
+ }
  function close(){generation++;win?.remove();win=null;}
  function icon(file,cls=''){const img=el('img',cls);img.src='assets/interface/reference-skin/'+file+'.png';img.alt='';return img;}
  function render(){
-  if(!win)return;win.replaceChildren();const head=el('div','dc-heading');head.append(el('strong','',names[mode]),el('span','dc-wallet','💎 鑽石 '+(balance()?.toLocaleString()??'—')),el('span','dc-wallet dc-merc-points','⚔ 傭兵點數 '+mercPoints().toLocaleString()));
+  if(!win)return;win.replaceChildren();const head=el('div','dc-heading');head.append(el('strong','',names[mode]),el('span','dc-wallet','💎 鑽石 '+(balance()?.toLocaleString()??'—')),el('span','dc-wallet dc-merc-points',mercPointsLabel()));
   if(mode==='gacha'||mode==='exchange'){
    const tickets=usesCloudWallet()&&!cloudWallet()?'—':raffleCount().toLocaleString();
    head.append(el('span','dc-wallet dc-raffle-count','鑽石抽獎卷 '+tickets+' 張'));
@@ -233,7 +249,7 @@ const DiamondCommerce=(()=>{
   try{allowed=await window.TmCloud.myTradeAccess();}catch{allowed='error';}
   if(win&&generation===token){cloudTradeAccess=allowed;render();}
  }
- function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;cloudTradeAccess=null;render();if(mode==='exchange'&&window.TmCloud?.signedIn)loadTradeAccess(generation);else if(usesCloudWallet())loadCloudGacha();else if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}win.querySelector('.dc-close').focus();}
+ function open(type='mall'){if(window.gameFlowState!=='playing')return;mode=Object.hasOwn(names,type)?type:'mall';tab=0;notice='';generation++;if(!win){win=el('section','diamond-commerce');win.setAttribute('role','dialog');win.setAttribute('aria-label',names[mode]);document.querySelector('.game').append(win);}win.setAttribute('aria-label',names[mode]);cloudEconomy=null;cloudTradeAccess=null;cloudMercPoints=null;render();if(mode==='exchange'&&window.TmCloud?.signedIn)loadTradeAccess(generation);else if(usesCloudWallet())loadCloudGacha();else if(mode==='exchange'&&level()>=30&&window.LocalServerClient?.online){market=null;render();load();}loadMercPoints(generation);win.querySelector('.dc-close').focus();}
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&win){e.preventDefault();close();}});
  window.addEventListener('tianmo-wallet-changed',()=>{
   if(win&&usesCloudWallet()&&!busy)loadCloudGacha();

@@ -18,6 +18,21 @@ window.GMInbox=(()=>{
   box.append(head,body);
   dialog=box;game.append(box);box.showModal();
   const account=entryAccount;
+  async function removeMail(mail,card,button){
+   if(!box.open||entryAccount!==account||refresh.disabled||button.disabled)return;
+   if(!window.confirm('確定刪除這封信件？道具仍會由帳號倉庫接收。'))return;
+   button.disabled=refresh.disabled=true;
+   status.textContent='刪除信件中…';
+   try{
+    await window.TmCloud.deleteGMInboxMessage(mail.id);
+    if(box.open&&entryAccount===account){
+     card.remove();
+     status.textContent=list.children.length?'已刪除信件。':'目前沒有信件。';
+    }
+   }catch(error){
+    if(box.open&&entryAccount===account)status.textContent=error.code==='PGRST202'?'信件刪除功能尚未部署。':'刪除失敗，請再試一次。';
+   }finally{button.disabled=refresh.disabled=false;}
+  }
   async function load(){
    if(!box.open||refresh.disabled)return;
    if(!window.TmCloud?.signedIn||window.TmCloud.offlineOnly){
@@ -39,6 +54,9 @@ window.GMInbox=(()=>{
       el('span','dc-muted',mail.delivered?'已送達帳號倉庫':'等待送入帳號倉庫'));
      if(mail.reason)card.append(el('span','','發放原因：'+mail.reason));
      if(Number.isFinite(time))card.append(el('small','',formatDate.format(time)));
+     const remove=el('button','dc-button','刪除信件');
+     remove.type='button';remove.onclick=()=>removeMail(mail,card,remove);
+     card.append(remove);
      list.append(card);
     }
     status.textContent=messages.length?'':'目前沒有信件。';
