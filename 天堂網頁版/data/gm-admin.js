@@ -165,7 +165,7 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
   const result=await rpc('tm_gm_action',{p_request_id:id,p_kind:action,p_payload:payload});
   if(broadcastStatus&&result?.recorded!==true)throw Error('後端未確認公告已寫入。');
   retries.delete(form);
-  statusLine.textContent=action==='gift'?'已發放 '+(result.recipients-result.pendingWarehouse)+' 位玩家，待進倉 '+result.pendingWarehouse+' 位。':
+  statusLine.textContent=action==='gift'?'已建立 '+result.recipients+' 位玩家的發放紀錄，待接收 '+result.pendingWarehouse+' 位。':
    action==='boss'?'召喚指令已加入佇列。':'廣播已寫入後端。';
   if(broadcastStatus)broadcastStatus.textContent='公告已送出。遊戲畫面通常會在 45 秒內顯示。';
  } catch(error) {

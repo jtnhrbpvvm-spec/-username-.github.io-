@@ -20,7 +20,7 @@ window.GMInbox=(()=>{
   const account=entryAccount;
   async function removeMail(mail,card,button){
    if(!box.open||entryAccount!==account||refresh.disabled||button.disabled)return;
-   if(!window.confirm('確定刪除這封信件？道具仍會由帳號倉庫接收。'))return;
+   if(!window.confirm('確定刪除這封信件？'))return;
    button.disabled=refresh.disabled=true;
    status.textContent='刪除信件中…';
    try{
@@ -32,6 +32,20 @@ window.GMInbox=(()=>{
    }catch(error){
     if(box.open&&entryAccount===account)status.textContent=error.code==='PGRST202'?'信件刪除功能尚未部署。':'刪除失敗，請再試一次。';
    }finally{button.disabled=refresh.disabled=false;}
+  }
+  async function claimMail(mail,button){
+   if(!box.open||entryAccount!==account||refresh.disabled||button.disabled)return;
+   button.disabled=refresh.disabled=true;
+   status.textContent='道具領取中…';
+   let message;
+   try{
+    await window.TmCloud.claimGMInboxMessage(mail.id);
+   }catch(error){
+    message=error.code==='PGRST202'?'信件領取功能尚未部署。':error.message||'領取失敗，請再試一次。';
+   }finally{button.disabled=refresh.disabled=false;}
+   if(!box.open||entryAccount!==account)return;
+   if(message){status.textContent=message;return;}
+   await load();
   }
   async function load(){
    if(!box.open||refresh.disabled)return;
@@ -51,12 +65,13 @@ window.GMInbox=(()=>{
      const time=Date.parse(mail.sentAt);
      card.append(el('h3','','GM 道具通知'),
       el('span','',(item?.name||mail.itemKey)+' × '+mail.quantity.toLocaleString('zh-TW')),
-      el('span','dc-muted',mail.delivered?'已送達帳號倉庫':'等待送入帳號倉庫'));
+      el('span','dc-muted',mail.claimable?'可領取至目前角色的背包':mail.claimed?'已領取至背包':mail.delivered?'已送達帳號倉庫':'等待送入帳號倉庫'));
      if(mail.reason)card.append(el('span','','發放原因：'+mail.reason));
      if(Number.isFinite(time))card.append(el('small','',formatDate.format(time)));
-     const remove=el('button','dc-button','刪除信件');
-     remove.type='button';remove.onclick=()=>removeMail(mail,card,remove);
-     card.append(remove);
+     const action=el('button','dc-button',mail.claimable?'領取到背包':'刪除信件');
+     action.type='button';
+     action.onclick=mail.claimable?()=>claimMail(mail,action):()=>removeMail(mail,card,action);
+     card.append(action);
      list.append(card);
     }
     status.textContent=messages.length?'':'目前沒有信件。';

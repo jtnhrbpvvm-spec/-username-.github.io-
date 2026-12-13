@@ -710,6 +710,40 @@ const TmCloud=(()=>{
  }
  const getGMInbox=()=>gmInboxRpc('tm_get_gm_inbox');
  const deleteGMInboxMessage=id=>gmInboxRpc('tm_delete_gm_inbox_message',{p_request_id:id});
+ let gmMailClaimOwner=null;
+ async function claimGMInboxMessage(id){
+  if(!assetsEnabled||!signedInCharacter()||offlineOnly||gmMailClaimOwner)throw Error('目前無法領取信件。');
+  const account=accountKey(),character=window.activeCharacterId;
+  const current=()=>user&&accountKey()===account&&signedInCharacter()&&window.activeCharacterId===character;
+  const revisionKey='lineage-cloud-assets-revision:'+account;
+  gmMailClaimOwner=character;
+  try{
+   if(!saveActiveCharacter())throw Error('請先同步背包後再領取。');
+   await flushAssets();
+   while(assetFlight)await assetFlight;
+   if(!current())throw Error('角色已變更，請重新開啟信箱。');
+   const run=async()=>{
+    const result=await gmInboxRpc('tm_claim_gm_inbox_message',{p_character_id:character,p_request_id:id,
+     p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+    if(result.alreadyClaimed||!current())return;
+    if(!Array.isArray(result.inventory)||!OwnedInventory.applyChange(result.inventory,{skipAutoSell:true,gmMailClaim:true}))
+     throw Error('道具已存入雲端背包，請重新進入角色同步。');
+    localStorage.setItem(revisionKey,String(result.assetsRevision));
+    if(assetBaseline){
+     const acknowledged=JSON.parse(assetBaseline);
+     acknowledged.characters[character].inventory=result.inventory;
+     assetBaseline=JSON.stringify(acknowledged);
+    }
+   };
+   assetFlight=run();
+   try{await assetFlight;}finally{assetFlight=null;}
+  }catch(error){
+   if(error.message==='TM_MAIL_BAG_FULL')throw Error('背包空間不足，整理後可再領取。');
+   if(error.message==='TM_MAIL_SYNC')throw Error('背包版本已變更，請稍後再試。');
+   if(error.message==='TM_MAIL_UNAVAILABLE')throw Error('這封信目前無法領取。');
+   throw error;
+  }finally{gmMailClaimOwner=null;}
+ }
  function notifyDiamondWalletChanged(characterId){
   if(signedInCharacter()&&window.activeCharacterId===characterId)
    window.dispatchEvent(new CustomEvent('tianmo-wallet-changed',{detail:{characterId}}));
@@ -1091,8 +1125,9 @@ const TmCloud=(()=>{
  },120000);
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
+  get gmMailClaiming(){return gmMailClaimOwner!==null&&gmMailClaimOwner===window.activeCharacterId;},
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
-  offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,deleteGMInboxMessage,
+  offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,deleteGMInboxMessage,claimGMInboxMessage,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,deliverMercTicketsToBag,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,getMyMercRegistration,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;
