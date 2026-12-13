@@ -136,7 +136,13 @@ const AssistSystem=(()=>{
   return false;
  }
  const pctOf=(v,m)=>m?v*100/m:0;
- const attackSkills=ids=>ids.filter(id=>PlayerSkills.supports(id)&&!/治癒|恢復/.test(playerSkillData.skills[id].name)&&!ClassBuffs.handles(id)||[132,187,207,218,229].includes(id));
+ const dragonDebuffs=[183,188,193];
+ const attackSkills=ids=>ids.filter(id=>PlayerSkills.supports(id)&&(
+  !/治癒|恢復/.test(playerSkillData.skills[id].name)&&!ClassBuffs.handles(id)||
+  [132,187,207,218,229].includes(id)||dragonDebuffs.includes(id)));
+ const dragonHpSkill=id=>job==='龍騎士'&&id>=181&&id<=195&&
+  playerSkillData.skills[id]?.mp===0&&playerSkillData.skills[id].hp>0;
+ const meetsAssistMp=(id,threshold)=>dragonHpSkill(id)||pctOf(mp,maxMp)>=threshold;
  const oil=OilParasolRules.skillIds;
  const oilAttack=[oil.slash,oil.counter];
  const oilSkill=id=>Object.hasOwn(OilParasolRules.skills,id);
@@ -147,6 +153,8 @@ const AssistSystem=(()=>{
   return [...choices.filter(id=>ids.includes(id)),...attackSkills(ids.filter(id=>!oilSkill(id)))];
  }
  function castAssistSkill(id,automatic=false){
+  if(dragonDebuffs.includes(id)&&ClassBuffs.targetDebuffActive(IslandMonsters.target,id))return false;
+  if(dragonHpSkill(id)&&hp<=playerSkillData.skills[id].hp)return false;
   if(!oilSkill(id))return PlayerSkills.cast(id,{automatic});
   return IslandCombat.mode==='auto'&&ClassBuffs.parasolAutoReady(id)&&PlayerSkills.cast(id,{automatic:true});
  }
@@ -300,13 +308,16 @@ const AssistSystem=(()=>{
   if(fighting&&t!==lastOpen){
    const opener=state.openSkill;
    if(!state.openOn||!opener||!learned().includes(opener)||t.hp<t.spawn.npc.hp)lastOpen=t;
-   else if(pctOf(mp,maxMp)>=state.openMp){
-    if(castAssistSkill(opener)){lastOpen=t;return;}
+   else if(meetsAssistMp(opener,state.openMp)){
+    if(castAssistSkill(opener,job==='龍騎士')){lastOpen=t;return;}
    }else if(!oilSkill(opener))lastOpen=t;
   }
   // 範圍技能：周圍 N 格有 M 隻以上
   if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&PlayerSkills.areaTargets(state.aoeSkill,t,state.aoeRange).length>=state.aoeCount){retry.set('aoe',now+1000);if(castAssistSkill(state.aoeSkill,true))return;}
-  if(state.attackOn&&id&&learned().includes(id)&&IslandCombat.mode&&t?.hp&&maxMp&&mp*100>=maxMp*state.attackMp&&(retry.get('a')||0)<=now){if(!oilSkill(id)||castAssistSkill(id)){retry.set('a',now+800);if(!oilSkill(id))PlayerSkills.cast(id);}}
+  if(state.attackOn&&id&&learned().includes(id)&&fighting&&(maxMp||dragonHpSkill(id))&&meetsAssistMp(id,state.attackMp)&&(retry.get('a')||0)<=now){
+   if(!oilSkill(id)){retry.set('a',now+800);castAssistSkill(id,job==='龍騎士');}
+   else if(castAssistSkill(id))retry.set('a',now+800);
+  }
  }
  let lastRender=0;setInterval(()=>{track();tick();snap();if(dialog&&tab==='stats'&&Date.now()-lastRender>2000){lastRender=Date.now();render();}},300);
 
@@ -496,7 +507,7 @@ const AssistSystem=(()=>{
   p.append(drawer,content);return p;}
 
  function magicPage(){const p=el('div'),ids=learned(),sk=id=>playerSkillData.skills[id];
-  const pickSkill=(field,label)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option('（選擇'+label+'）',''));for(const id of skillChoices(ids,field))s.append(new Option(sk(id).name+' · MP '+sk(id).mp,String(id),false,state[field]===id));s.onchange=()=>{save({[field]:s.value?Number(s.value):null});render();};return s;};
+  const pickSkill=(field,label)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option('（選擇'+label+'）',''));for(const id of skillChoices(ids,field))s.append(new Option(sk(id).name+(dragonHpSkill(id)?' · HP '+sk(id).hp:' · MP '+sk(id).mp),String(id),false,state[field]===id));s.onchange=()=>{save({[field]:s.value?Number(s.value):null});render();};return s;};
   const atk=pickSkill('attackSkill','攻擊技能');
   p.append(head('開怪技能'),group(row(sico(state.openSkill,4),'開怪技能','換到新目標（滿血）先放一次',pickSkill('openSkill','開怪技能')),row('💧','魔力 '+state.openMp+'% 以上',null,slider(state.openMp,0,99,v=>save({openMp:v})&&void render(),'%','開怪技能魔力門檻'),switcher(state.openOn,on=>save({openOn:on}),'自動開怪技能'))));
   const area=PlayerSkills.attackArea(state.aoeSkill);
@@ -505,7 +516,7 @@ const AssistSystem=(()=>{
    row('📏','範圍 '+state.aoeRange+' 格',null,slider(state.aoeRange,1,8,v=>save({aoeRange:v})&&void render(),' 格','範圍格數')),
    row('👥',state.aoeCount+' 隻以上',null,slider(state.aoeCount,2,10,v=>save({aoeCount:v})&&void render(),' 隻','怪物數量')),
    row('💧','魔力 '+state.aoeMp+'% 以上',null,slider(state.aoeMp,0,99,v=>save({aoeMp:v})&&void render(),'%','範圍技能魔力門檻'),switcher(state.aoeOn,on=>save({aoeOn:on}),'自動範圍技能'))));
-  p.append(head('攻擊魔法'),group(row(sico(state.attackSkill,4),'攻擊技能','打怪時魔力 '+state.attackMp+'% 以上施放',atk),row('💧','魔力門檻',null,slider(state.attackMp,0,99,v=>save({attackMp:v})&&void render(),'%','攻擊技能魔力門檻'),switcher(state.attackOn,on=>save({attackOn:on}),'自動攻擊技能'))));
+  p.append(head('攻擊魔法'),group(row(sico(state.attackSkill,4),'攻擊技能',dragonHpSkill(state.attackSkill)?'打怪時消耗生命施放':'打怪時魔力 '+state.attackMp+'% 以上施放',atk),row('💧','魔力門檻',null,slider(state.attackMp,0,99,v=>save({attackMp:v})&&void render(),'%','攻擊技能魔力門檻'),switcher(state.attackOn,on=>save({attackOn:on}),'自動攻擊技能'))));
   const buffIds=ids.filter(id=>ClassBuffs.selfBuff(id));
   if(buffIds.length){const g=el('div','qy-set-group assist-buffs');for(const id of buffIds)g.append(row(sico(id,''),sk(id).name,null,switcher(state.buffs.includes(id),on=>save({buffs:on?[...state.buffs,id]:state.buffs.filter(x=>x!==id)}),sk(id).name)));p.append(head('輔助魔法'),g,el('p','assist-note',job==='油傘女'?'裝備傘類武器並開啟 AUTO 後，效果消失時自動補放。':'效果沒了就補；沒開 AUTO 也會。'));}
   else p.append(head('輔助魔法'),el('p','assist-note','還沒有學會可以自動施放的輔助魔法。'));
