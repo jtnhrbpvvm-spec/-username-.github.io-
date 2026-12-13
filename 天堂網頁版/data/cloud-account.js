@@ -709,7 +709,7 @@ const TmCloud=(()=>{
    window.dispatchEvent(new CustomEvent('tianmo-wallet-changed',{detail:{characterId}}));
  }
  if(config.gmBroadcastsEnabled===true){
-  let receiving=false,showing=false;
+  let receiving=false,showing=false,lastPoll=0;
   const displayed=new Set();
   const queue=[];
   function showBroadcast(){
@@ -743,10 +743,10 @@ const TmCloud=(()=>{
     {transform:'translateX(-'+textWidth+'px)'}
    ],{duration:Math.max(6500,distance*13),easing:'linear',fill:'both'}).finished.then(finish,finish);
   }
-  setInterval(async()=>{
-   if(document.hidden||receiving||!signedInCharacter())return;
+  async function pollBroadcasts(){
+   if(document.hidden||receiving||!signedInCharacter()||Date.now()-lastPoll<5000)return;
    const account=user,characterId=window.activeCharacterId;
-   receiving=true;
+   receiving=true;lastPoll=Date.now();
    try{
     const messages=await rpc('tm_get_gm_broadcasts',{p_character_id:characterId});
     if(!signedInCharacter()||user!==account||window.activeCharacterId!==characterId)return;
@@ -760,7 +760,9 @@ const TmCloud=(()=>{
    }catch{
     // A failed poll can be retried at the next interval.
    }finally{receiving=false;}
-  },45000);
+  }
+  setInterval(pollBroadcasts,45000);
+  document.addEventListener('visibilitychange',pollBroadcasts);
  }
  const offlineHuntEnabled=()=>!!user&&assetsEnabled&&progressEnabled&&!offlineOnly;
  function offlineHunt(action,id,record){
