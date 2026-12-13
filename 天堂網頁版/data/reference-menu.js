@@ -10,7 +10,7 @@ closePanel = function () {
 };
 const menuLayout = [
   // 2026-11-17 使用者：關閉跟角色調換位置（關閉放到第一排最右邊）
-  ['背包', '▣', 'bag'], ['技能', '✦', 'magic'], ['信件', '✉'], ['角色', '♙', 'character'],
+  ['背包', '▣', 'bag'], ['技能', '✦', 'magic'], ['信件', '✉', 'mail'], ['角色', '♙', 'character'],
   ['關閉', '×', 'close'], ['社交', '♧', 'social'], ['設定', '⚙', 'settings'], ['傭兵團', '⚔', 'mercenary'], ['記憶座標', '⌖'],
   ['變身', '◈', 'transforms'], ['魔法娃娃', '✧', 'dolls'], ['BOSS附魔', '⚔', 'enchant'], ['武魂真身', '♜', 'wuhun'], ['收藏', '▤', 'collection'], ['鑽石交易所', '⚖', 'exchange'], ['登出', '⇥', 'logout'],
   ['鑽石百貨公司', '◈', 'gacha'], ['製作', '⚒', 'craft'], ['任務', '❖', 'quests'], ['擺攤', '⛺', 'stall'], ['返回選擇英雄', '‹', 'roles'],
@@ -21,6 +21,7 @@ const characterMenuLayout = [
 ];
 
 function runGameMenuAction(action) {
+  if(action==='mail'){closePanel();window.GMInbox?.open();return;}
   if(action==='daily-check-in'){closePanel();window.DailyCheckIn?.open();return;}
   if(action==='areaLoot'){closePanel();window.AreaLoot?.open();return;}
   if(action==='portableTeleport'){closePanel();window.PortableTeleport?.open();return;}

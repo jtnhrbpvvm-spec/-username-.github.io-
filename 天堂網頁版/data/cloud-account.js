@@ -704,6 +704,10 @@ const TmCloud=(()=>{
   });
  }
  const signedInCharacter=()=>!!user&&window.gameFlowState==='playing'&&!!window.activeCharacterId;
+ async function getGMInbox(){
+  if(!signedInCharacter()||offlineOnly)throw Error('請登入雲端帳號後查看信件。');
+  return rpc('tm_get_gm_inbox',{});
+ }
  function notifyDiamondWalletChanged(characterId){
   if(signedInCharacter()&&window.activeCharacterId===characterId)
    window.dispatchEvent(new CustomEvent('tianmo-wallet-changed',{detail:{characterId}}));
@@ -1086,7 +1090,7 @@ const TmCloud=(()=>{
  handleEmailLink();
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
-  offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,
+  offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,deliverMercTicketsToBag,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,getMyMercRegistration,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;
