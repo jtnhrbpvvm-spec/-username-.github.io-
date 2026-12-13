@@ -124,7 +124,6 @@ declare
  use_diamonds integer;
  awards jsonb := '[]'::jsonb;
  award jsonb;
- rank_floor integer;
 begin
  if p_request_id is null or p_kind is null or p_kind not in ('doll','wuhun','style')
   or p_count is null or p_count not in (1,10)
@@ -144,13 +143,8 @@ begin
   use_diamonds:=(p_count-use_tickets)*case when p_count=1 then 300 else 280 end;
   if wallet.diamonds<use_diamonds then raise exception 'TM_NO_DIAMONDS'; end if;
 
-  rank_floor:=0;
   for draw_index in 1..p_count loop
    award:=public.tm_pick_gacha(p_kind,0);
-   if draw_index=10 and p_kind<>'style' and rank_floor=0 and (award->>'rank')::integer=0 then
-    award:=public.tm_pick_gacha(p_kind,1);
-   end if;
-   rank_floor:=greatest(rank_floor,(award->>'rank')::integer);
    insert into public.tm_gacha_prizes(user_id,character_id,kind,item_id,tier,quantity)
    values(actor,p_character_id,p_kind,award->>'id',award->>'tier',1)
    on conflict(user_id,character_id,kind,item_id)

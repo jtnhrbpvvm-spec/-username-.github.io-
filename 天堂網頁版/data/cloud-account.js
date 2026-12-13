@@ -877,6 +877,7 @@ const TmCloud=(()=>{
   if(!mercenaryEnabled())throw Error('雲端傭兵尚未開放。');
   return rpc(name,{p_character_id:window.activeCharacterId,...args});
  }
+ const dismissMerc=id=>cloudMercRpc('tm_dismiss_merc_contract',{p_contract_id:id});
  const mercHireKey=()=> 'lineage-cloud-merc-hire:'+user.id+':'+window.activeCharacterId;
  async function getMercBoard(){
   return cloudMercRpc('tm_get_random_merc_board');
@@ -1129,5 +1130,5 @@ const TmCloud=(()=>{
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
   offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,deleteGMInboxMessage,claimGMInboxMessage,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,deliverMercTicketsToBag,getDailyWalletStatus,openDailyWalletChest,
-  getMercBoard,getMyMercRegistration,registerMerc,hireMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
+  getMercBoard,getMyMercRegistration,registerMerc,hireMerc,dismissMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

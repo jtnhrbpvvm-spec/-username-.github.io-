@@ -2,7 +2,7 @@
 //  計分規則（使用者訂）：1 條能力 1 分（有加經驗 2 分）；2 條 3 分（有經驗 4 分）；3 條以上 5 分（有經驗 6 分、有技能效果 7 分）；
 //  可強化系列依階數：3 階 8 分、4 階 9 分、5 階 10 分、6 階 11 分；軍師娃娃 13 分；四龍娃娃 15 分；經驗BUFF娃娃：傳說魔法師帕歐 20 分（指定）。
 //  稀有度與機率：一般 45%、高級 27%、稀有（紅火、綠光、藍炙）15%、英雄 8%、傳說 4%、
-//   神話 13～15 分 0.9%、超越 20 分 0.1%；同一級每隻機率相同。十連保底至少 1 隻高級以上，沒有大保底。價格比照武魂（單抽 150、十連 1350），目前先免費。
+//   神話 13～15 分 0.9%、超越 20 分 0.1%；同一級每隻機率相同。
 //  伺服器 /api/gacha/doll 與鑽石百貨公司「魔法娃娃扭蛋機」共用這個檔。
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.DOLL_GACHA=api;})(typeof window!=='undefined'?window:globalThis,()=>{
  const scores={
@@ -31,7 +31,6 @@
  function roll(random,minTier=0){const pool=tiers.slice(minTier),total=pool.reduce((n,t)=>n+t.rate,0);let r=random()*total;
   for(const t of pool){if(r<t.rate){const id=t.ids[Math.min(t.ids.length-1,Math.floor(random()*t.ids.length))];return {id,key:'etcitem:'+id,tier:t.tier,rank:tiers.indexOf(t)};}r-=t.rate;}
   const t=pool[pool.length-1];return {id:t.ids[0],key:'etcitem:'+t.ids[0],tier:t.tier,rank:tiers.indexOf(t)};}
- // 十連若沒有高級以上，最後一抽改從高級以上重抽
- function draw(count,random){const out=[];for(let i=0;i<count;i++)out.push(roll(random));if(count===10&&!out.some(x=>x.rank>=1))out[9]=roll(random,1);return out;}
+ function draw(count,random){return Array.from({length:count},()=>roll(random));}
  return {scores,scoreOf,tiers,prices,roll,draw};
 });

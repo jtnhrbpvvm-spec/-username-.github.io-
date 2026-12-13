@@ -137,6 +137,27 @@ const Mercenary=(()=>{
    render();
   }
  }
+ function dismissCloudMercenary(contract){
+  if(busy||!confirm('確定提前解散「'+contract.name+'」？已支付的雇用費不退還。'))return;
+  const owner=window.activeCharacterId;
+  cloudAction(async()=>{
+   try{await window.TmCloud.dismissMerc(contract.id);}
+   catch(error){
+    if(error.code==='PGRST202')throw Error('請先部署傭兵解散 SQL。');
+    if(error.message==='TM_MERC_CONTRACT')throw Error('找不到此角色的傭兵合約。');
+    throw error;
+   }
+   if(window.activeCharacterId!==owner||cloudOwner!==owner||!cloudBoard)return;
+   boardRequest++;
+   if(cloudBoard.contracts.some(row=>row.id===contract.id)){
+    cloudBoard.contracts=cloudBoard.contracts.filter(row=>row.id!==contract.id);
+    cloudBoard.activeCount=Math.max(0,cloudBoard.activeCount-1);
+   }
+   const bot=following.get(contract.id);
+   if(bot&&IslandMonsters.botList.includes(bot)){NpcSocial.dismiss(bot);IslandMonsters.removeAlly(bot);}
+   following.delete(contract.id);
+  },'已提前解散，傭兵已離開隊伍。');
+ }
  function cloudMercView(body){
   if(tab===4){
    cloudMissionView(body);
@@ -154,7 +175,9 @@ const Mercenary=(()=>{
     const id=el('p','merc-meta merc-hired-id','玩家 ID '+k.playerId);
     const time=el('p','merc-meta','剩餘 '+fmtTime(k.until-Date.now()));
     time.dataset.mercEnds=String(k.until);
-    card.append(el('h3','',k.name),el('p','merc-meta',k.role),mercStats(k),id,time);
+    const dismiss=button('提前解散',()=>dismissCloudMercenary(k));
+    dismiss.disabled=busy;
+    card.append(el('h3','',k.name),el('p','merc-meta',k.role),mercStats(k),id,time,dismiss);
     grid.append(card);
    }
    if(hired.length)body.append(grid);
@@ -362,7 +385,7 @@ const Mercenary=(()=>{
    if(image)box.append(image);
   }
   box.append(el('h3','',k.name+'｜'+k.role+'｜Lv.'+k.level),el('p','merc-meta',k.mode==='follow'?'跟隨打怪':'任務：'+(mission?.name||'')+(mission?'（'+mission.note+'）':'')),el('p','merc-meta','雇用 '+k.hours+' 小時，支付 '+(k.mode==='mission'&&k.cost===0?'傭兵任務令牌 ×1':'💎 '+k.cost)));
-  if(k.mode==='follow'){box.append(mercStats(k),el('p','merc-meta',k.until>now?'剩餘 '+fmtTime(k.until-now):'合約已到期'));const end=button('解約',()=>run('/api/merc/dismiss',{},'已解約，傭兵離開了。'));end.disabled=busy;box.append(end);}
+  if(k.mode==='follow'){box.append(mercStats(k),el('p','merc-meta',k.until>now?'剩餘 '+fmtTime(k.until-now):'合約已到期'));const end=button('提前解散',()=>{if(confirm('確定提前解散「'+k.name+'」？已支付的雇用費不退還。'))run('/api/merc/dismiss',{},'已解約，傭兵離開了。');});end.disabled=busy||k.until<=now;box.append(end);}
   else{
    const reward=R.missionReward(k.level,k.hours,k.missionId),done=k.until<=now,bar=el('div','merc-bar'),fill=el('span');fill.style.width=Math.min(100,Math.round((now-k.start)/(k.until-k.start)*100))+'%';bar.append(fill);
    box.append(bar,el('p','merc-meta',done?'任務完成！':'剩餘 '+fmtTime(k.until-now)),el('p','merc-meta','獎勵：經驗 +'+reward.experience.toLocaleString()+'、金幣 +'+reward.gold.toLocaleString()));
