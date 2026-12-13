@@ -2046,10 +2046,24 @@ function openGameCatalog(type) {
     }
     // 2026-11-17 使用者：武魂真身上方的測試按鈕（取得武魂／取得 5 個）取消，改成「武魂提煉」
     if (type === 'wuhun') { const panel=uiElement('div','wuhun-fuse-panel');panel.hidden=true;
-      const fill=()=>{panel.replaceChildren(uiElement('strong','','武魂提煉：同品階武魂（不必同一種）合成魂環，裝備中的不會被用掉'));const rings=TdjSystems.wuhun.rings();
-        TdjSystems.wuhun.tiers.slice(0,6).forEach((tier,t)=>{const row=uiElement('div','wuhun-fuse-row'),need=TdjSystems.wuhun.ringCost[t],spare=TdjSystems.wuhun.spare(t),color=TdjSystems.wuhun.ringColor[t];
-          row.dataset.tier=tdjWuhunTierTag[tier]||'white';row.append(uiElement('span','',tier+' ×'+need+' → '+color+'魂環'),uiElement('small','','可用 '+spare+'｜已有魂環 ×'+(rings[t]||0)));
-          const go=catalogButton('提煉',()=>{if(SoulRings.fuse(t)){fill();updateCounts();refreshCards();}},'wuhun-fuse-go');go.disabled=spare<need;row.append(go);panel.append(row);});};
+      const fill=()=>{
+        panel.replaceChildren(uiElement('strong','','武魂提煉：可混合相同品階的武魂，只使用未裝備的武魂與未鑲入的魂環。'));
+        const rings=TdjSystems.wuhun.rings();
+        TdjSystems.wuhun.tiers.slice(0,6).forEach((tier,t)=>{
+          const recipe=TdjSystems.wuhun.ringRecipe(t);
+          if(!recipe)return;
+          const row=uiElement('div','wuhun-fuse-row');
+          const materials=[[tier+'武魂',recipe.availableSouls,recipe.souls]];
+          if(recipe.crystals)materials.push(['武魂結晶',recipe.availableCrystals,recipe.crystals]);
+          if(recipe.previous)materials.push([recipe.previousColor+'魂環',recipe.availablePrevious,recipe.previous]);
+          const list=uiElement('small','','持有／所需：'+materials.map(([name,held,need])=>name+' '+held.toLocaleString()+'／'+need.toLocaleString()).join('｜'));
+          const go=catalogButton('提煉',()=>{if(SoulRings.fuse(t)){fill();updateCounts();refreshCards();}},'wuhun-fuse-go');
+          go.disabled=materials.some(([,held,need])=>held<need);
+          row.dataset.tier=tdjWuhunTierTag[tier]||'white';
+          row.append(uiElement('span','',recipe.color+'魂環 ×1（已有 '+(rings[t]||0)+'）'),list,go);
+          panel.append(row);
+        });
+      };
       const refineButton=catalogButton('武魂提煉',()=>{panel.hidden=!panel.hidden;if(!panel.hidden)fill();});
       refineButton.classList.add('wuhun-process-button');
       toolbar.append(refineButton,panel);

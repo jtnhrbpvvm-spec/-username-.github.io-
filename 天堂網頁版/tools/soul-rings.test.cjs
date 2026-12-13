@@ -1,8 +1,42 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'../data',f),'utf8');
-function fixture(store=new Map()){let fail=false;const c={Math:Object.create(Math),activeCharacterId:'hero',gameFlowState:'playing',gameCatalogData:{dolls:[]},bossEnchantData:[],DOLL_ID_ALIASES:{},localStorage:{getItem:k=>store.get(k)||null,setItem(k,v){if(fail)throw Error('quota');store.set(k,v);}},queueMicrotask(){},render(){},toast(){},flash(){},wuhunImage(){},CharacterActions:{dead:false}};c.window=c;c.AccountCollections={reserved:()=>false,save:(_,id,value)=>c.localStorage.setItem('lineage-web-tdj-systems-v1:'+id,JSON.stringify(value))};vm.createContext(c);vm.runInContext(read('tdj-systems-data.js'),c);const s=read('tdj-systems.js');vm.runInContext(s.slice(s.indexOf('  const dolls ='),s.indexOf('  const dollImage ='))+s.slice(s.indexOf('  function fusionMaterials'),s.indexOf('  function dollFusionPool'))+s.slice(s.indexOf('  function refreshSoulStats'),s.indexOf('  // 進出遊戲'))+`;this.TdjSystems={wuhun:{fuseSoul,fusionRates:SOUL_FUSION_RATES,get:getWuhun,equip:equipWuhun,unequip:unequipWuhun,changeRings,get active(){ensure();return state.wuhun.active},tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}))},owned(id){ensure();return state.wuhun.owned[id]||0}}};`,c);vm.runInContext(read('soul-rings.js'),c);return {c,api:c.TdjSystems.wuhun,r:c.SoulRings,store,set fail(v){fail=v;}};}
+function fixture(store=new Map()){let fail=false;const c={Math:Object.create(Math),activeCharacterId:'hero',gameFlowState:'playing',gameCatalogData:{dolls:[]},bossEnchantData:[],DOLL_ID_ALIASES:{},localStorage:{getItem:k=>store.get(k)||null,setItem(k,v){if(fail)throw Error('quota');store.set(k,v);}},queueMicrotask(){},render(){},toast(){},flash(){},wuhunImage(){},CharacterActions:{dead:false}};c.window=c;c.AccountCollections={reserved:()=>false,save:(_,id,value)=>c.localStorage.setItem('lineage-web-tdj-systems-v1:'+id,JSON.stringify(value))};vm.createContext(c);vm.runInContext(read('tdj-systems-data.js'),c);const s=read('tdj-systems.js');vm.runInContext(s.slice(s.indexOf('  const dolls ='),s.indexOf('  const dollImage ='))+s.slice(s.indexOf('  function fusionMaterials'),s.indexOf('  function dollFusionPool'))+s.slice(s.indexOf('  function refreshSoulStats'),s.indexOf('  // 進出遊戲'))+`;this.TdjSystems={wuhun:{fuseRing,ringRecipe,fuseSoul,fusionRates:SOUL_FUSION_RATES,get:getWuhun,equip:equipWuhun,unequip:unequipWuhun,changeRings,get active(){ensure();return state.wuhun.active},tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}))},owned(id){ensure();return state.wuhun.owned[id]||0}}};`,c);vm.runInContext(read('soul-rings.js'),c);return {c,api:c.TdjSystems.wuhun,r:c.SoulRings,store,set fail(v){fail=v;}};}
 // 魂槽升階（2026-11-15 使用者設計）：第 i 槽獻祭第 i 階武魂、消耗不能拿回、只當門檻
 const LOW=39311,LOW2=39312,MID=39301,HIGH=39291,ANCIENT=39268;
+test('藍色魂環扣五個極品、一萬結晶與一個綠環，背包存檔失敗時材料保留',()=>{
+ const slot='lineage-web-tdj-systems-v1:hero',second='lineage-web-tdj-systems-v1:other';
+ const original=JSON.stringify({wuhun:{owned:{[HIGH]:5},rings:{1:1},ringV:2}});
+ const f=fixture(new Map([[slot,original],[second,original]]));
+ Object.assign(f.c,{entryCharacters:[{id:'hero'},{id:'other'}],addEventListener(){}});
+ vm.runInContext(read('account-collections.js'),f.c);
+ let crystals=9999,blocked=true;
+ f.c.OwnedInventory={
+  get items(){return [{key:'etcitem:39287',count:crystals}];},
+  get snapshot(){return this.items;},
+  applyChange(rows){if(blocked)return false;crystals=rows[0].count;return true;}
+ };
+ f.c.DBGameRules={takeItem(rows,key,count){assert.equal(key,'etcitem:39287');rows[0].count-=count;return true;}};
+ const planned=[0,1,2,3,4,5].map(i=>{
+  const {souls,crystals,previous}=f.api.ringRecipe(i);
+  return [souls,crystals,previous];
+ });
+ assert.deepEqual(planned,[[3,0,0],[3,5000,0],[5,10000,1],[5,10000,2],[8,10000,3],[10,10000,5]]);
+ assert.equal(f.api.fuseRing(2),false);
+ crystals=10000;
+ assert.equal(f.api.fuseRing(2),false);
+ assert.equal(f.store.get(slot),original);
+ assert.equal(f.store.get(second),original);
+ assert.equal(crystals,10000);
+ blocked=false;
+ assert.equal(f.api.fuseRing(2),true);
+ assert.equal(crystals,0);
+ assert.equal(f.api.owned(HIGH),0);
+ for(const key of [slot,second]){
+  const {rings}=JSON.parse(f.store.get(key)).wuhun;
+  assert.equal(rings[1],0);
+  assert.equal(rings[2],1);
+ }
+});
 test('下品可直接裝備；上品要先在第 1 槽獻祭下品，祭品被消耗',()=>{const f=fixture();f.api.get(LOW);assert(f.api.equip(LOW));f.api.get(MID);assert.equal(f.api.equip(MID),false);assert.deepEqual([...f.r.need(MID)],['下品']);f.api.get(LOW2);assert(f.r.offer(LOW2));assert.equal(f.api.owned(LOW2),0);assert.equal(f.r.state().slots[0],LOW2);assert(f.api.equip(MID));assert.equal(f.api.active,String(MID));});
 test('不能跳槽獻祭、四神獸不能當祭品、上古要前 5 槽全滿',()=>{const f=fixture();f.api.get(MID);assert.equal(f.r.offer(MID),false);assert.equal(f.api.owned(MID),1);f.api.get(39271);assert.equal(f.r.offer(39271),false);f.api.get(ANCIENT);assert.deepEqual([...f.r.need(ANCIENT)],['下品','上品','極品','千年','萬年']);});
 test('裝備中的最後一隻不能獻祭',()=>{const f=fixture();f.api.get(LOW);assert(f.api.equip(LOW));assert.equal(f.r.offer(LOW),false);f.api.get(LOW);assert(f.r.offer(LOW));assert.equal(f.api.owned(LOW),1);assert.equal(f.api.active,String(LOW));});

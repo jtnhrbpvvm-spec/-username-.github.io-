@@ -57,6 +57,22 @@
   write(kind,id,value);
   for(const row of rows())if(row.id!==id)write(kind,row.id,withShared(kind,read(kind,row.id),value));
  }
+ function commit(kind,id,value,apply){
+  const keys=[...new Set([id,...rows().map(row=>row.id)])].map(owner=>prefixes[kind]+owner);
+  const before=keys.map(key=>[key,localStorage.getItem(key)]);
+  try{
+   save(kind,id,value);
+   if(apply())return true;
+  }catch{
+   // Restore all character copies if either part of the operation fails.
+  }
+  for(const [key,raw] of before.reverse()){
+   if(localStorage.getItem(key)===raw)continue;
+   if(raw===null)localStorage.removeItem(key);
+   else localStorage.setItem(key,raw);
+  }
+  return false;
+ }
  function reserved(kind,id){
   const isDoll=kind==='dolls';
   const canonical=value=>isDoll?dollId(value):value;
@@ -77,5 +93,5 @@
   if(event.key===prefixes.cards+id)window.TransformCards?.invalidateSavedState(id);
   if(event.key===prefixes.tdj+id)window.TdjSystems?.invalidateSavedState(id);
  });
- window.AccountCollections={reconcile,save,reserved,archive,finishRestore,collection:characters=>[...new Set(characters.filter(Boolean).flatMap(row=>row.collection||[]))]};
+ window.AccountCollections={reconcile,save,commit,reserved,archive,finishRestore,collection:characters=>[...new Set(characters.filter(Boolean).flatMap(row=>row.collection||[]))]};
 })();

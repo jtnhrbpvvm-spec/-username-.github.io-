@@ -1130,15 +1130,41 @@ window.TdjSystems = (() => {
   // 武魂提煉（2026-11-17 使用者設計）：同品階武魂（不必同一種）湊滿數量提煉成一個該色魂環；魂環放進對應魂槽才點亮。
   //  下品3→白、上品3→綠、極品5→藍、千年5→紅、萬年8→紫、上古10→金。裝備中的那隻不會被拿去提煉。原本直接獻祭武魂的方式取消。
   const RING_COST=[3,3,5,5,8,10],RING_COLOR=['白色','綠色','藍色','紅色','紫色','金色'];
+  const RING_CRYSTALS=[0,5000,10000,10000,10000,10000],RING_PREVIOUS=[0,0,1,2,3,5],SOUL_CRYSTAL='etcitem:39287';
   function spareOf(t){const tier=WUHUN_TIERS[t];return wuhunData.filter(w=>w.tier===tier).map(w=>({w,n:(state.wuhun.owned[w.id]||0)-(String(state.wuhun.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id)?1:0)})).filter(x=>x.n>0);}
+  function ringRecipe(t){
+    if(!ensure()||!Number.isInteger(t)||t<0||t>=RING_COST.length)return null;
+    return {
+     souls:RING_COST[t],availableSouls:spareOf(t).reduce((total,row)=>total+row.n,0),
+     crystals:RING_CRYSTALS[t],availableCrystals:(window.OwnedInventory?.items||[]).reduce((total,row)=>row.key===SOUL_CRYSTAL&&!row.slot?total+row.count:total,0),
+     previous:RING_PREVIOUS[t],availablePrevious:state.wuhun.rings[t-1]||0,color:RING_COLOR[t],previousColor:RING_COLOR[t-1]
+    };
+  }
   function fuseRing(t){
-    if(!playing()||window.CharacterActions?.dead||!(t>=0&&t<6))return false;
-    const need=RING_COST[t],list=spareOf(t).sort((a,b)=>b.n-a.n),total=list.reduce((n,x)=>n+x.n,0);
-    if(total<need){toast('提煉'+RING_COLOR[t]+'魂環需要 '+need+' 個'+WUHUN_TIERS[t]+'武魂（可用 '+total+' 個，裝備中的不算）。');return false;}
-    const old=JSON.parse(JSON.stringify(state));let left=need;
-    for(const {w,n} of list){const take=Math.min(n,left);state.wuhun.owned[w.id]-=take;if(!state.wuhun.owned[w.id])delete state.wuhun.owned[w.id];left-=take;if(!left)break;}
-    state.wuhun.rings[t]=(state.wuhun.rings[t]||0)+1;
-    try{window.AccountCollections.save('tdj',owner,state);}catch(error){state=old;toast('儲存失敗，提煉未完成。');return false;}
+    if(!playing()||window.CharacterActions?.dead)return false;
+    const recipe=ringRecipe(t);
+    if(!recipe)return false;
+    if(recipe.availableSouls<recipe.souls||recipe.availableCrystals<recipe.crystals||recipe.availablePrevious<recipe.previous){
+     toast('材料不足，請確認可用武魂、武魂結晶與未鑲入的魂環。');return false;
+    }
+    const next=JSON.parse(JSON.stringify(state)),souls=next.wuhun;
+    let left=recipe.souls;
+    for(const {w,n} of spareOf(t).sort((a,b)=>b.n-a.n)){
+     const take=Math.min(n,left);souls.owned[w.id]-=take;
+     if(!souls.owned[w.id])delete souls.owned[w.id];
+     if(!(left-=take))break;
+    }
+    if(recipe.previous)souls.rings[t-1]-=recipe.previous;
+    souls.rings[t]=(souls.rings[t]||0)+1;
+    try{
+     if(recipe.crystals){
+      const bag=OwnedInventory.snapshot;
+      if(!DBGameRules.takeItem(bag,SOUL_CRYSTAL,recipe.crystals)||
+       !window.AccountCollections.commit('tdj',owner,next,()=>OwnedInventory.applyChange(bag,{skipAutoSell:true})))
+       throw Error('Refine save failed');
+     }else window.AccountCollections.save('tdj',owner,next);
+    }catch{toast('儲存失敗，提煉未完成。');return false;}
+    state=next;
     toast('武魂提煉成功：獲得'+RING_COLOR[t]+'魂環');render();return true;
   }
   // 五個同階武魂融合為隨機下一階；失敗消耗材料，裝備中的一個保留。
@@ -1239,7 +1265,7 @@ window.TdjSystems = (() => {
       evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, potionDrop, potions: () => (ensure(), potionCount()),
       fusionMaterials, fuse: fuseDolls, fusionRecipe: dollFusionRecipe, fusionCost:DOLL_FUSION_COST, fusionRates:DOLL_FUSION_RATES},
     enchant: {enchant, current: currentEnchant, image: enchantImage, effectText: id => ENCHANT_FX[+id]?.text || '', soulOf: soulInfo, soulLabel: entry => { const s = soulInfo(entry); return s ? s.level.name + '（攻擊發動 ' + s.level.proc + '%）' : ''; }, stones: id => get().enchant.stones[id] || 0},
-    wuhun: {fuseSoul,fusionRecipe:soulFusionRecipe,fusionCost:5,fusionRates:SOUL_FUSION_RATES,changeRings,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => (ensure(),soulOwned(id)), get active() { return get().wuhun.active; }},
+    wuhun: {fuseSoul,fusionRecipe:soulFusionRecipe,fusionCost:5,fusionRates:SOUL_FUSION_RATES,changeRings,ringRecipe,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => (ensure(),soulOwned(id)), get active() { return get().wuhun.active; }},
     rollEnchantProc, applyEnchantProc, render
   };
 })();
