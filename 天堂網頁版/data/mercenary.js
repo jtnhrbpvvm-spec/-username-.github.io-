@@ -246,7 +246,7 @@ const Mercenary=(()=>{
     notice=text;
     window.GameChat?.say(text,'system');
     if(window.gameFlowState==='selection'){close();selectionMessage(text);}
-   }else notice=action==='start'?'傭兵已出發。':'已放棄傭兵任務。';
+   }else notice=action==='start'?'傭兵已出發。':action==='recover'?'已接手原角色的傭兵任務。':'已放棄傭兵任務。';
   }catch(error){
    if(window.activeCharacterId===owner){notice=error.message;await loadMercMission();}
   }finally{busy=false;render();}
@@ -261,6 +261,13 @@ const Mercenary=(()=>{
   const job=state.active;
   if(job){
    if(job.character_id!==window.activeCharacterId){
+    const characters=window.GameEntry?.characters;
+    if(Array.isArray(characters)&&!characters.some(row=>row?.id===job.character_id)){
+     const recover=button('接手傭兵任務',()=>runMercMission('recover',null,job.id,false));
+     recover.disabled=busy;
+     body.append(el('p','merc-meta','原派遣角色已刪除，可由目前角色接手並保留剩餘時間及獎勵。'),recover);
+     return;
+    }
     body.append(el('p','merc-meta','同帳號已有角色派遣傭兵，請切回該角色處理。'));
     return;
    }

@@ -1015,14 +1015,17 @@ const TmCloud=(()=>{
   let result;
   if(action==='claim')settlingMercMission=true;
   try{
-   result=await cloudMercRpc('tm_merc_mission',{p_action:action,p_id:id,p_mission:mission,p_use_token:useToken,
+   if(action==='recover')result=await cloudMercRpc('tm_recover_merc_mission',{p_id:id});
+   else result=await cloudMercRpc('tm_merc_mission',{p_action:action,p_id:id,p_mission:mission,p_use_token:useToken,
     p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
   }catch(error){
+   if(action==='recover'&&error.code==='PGRST202')throw Error('傭兵任務接手功能尚未部署。');
    const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
    const messages={TM_TRADE_RESTRICTED:tradeRestrictionMessage,TM_FORMAT:'任務資料有誤。',TM_MISSION_ACTIVE:'已有一項傭兵任務，請先領獎或放棄。',TM_MISSION_QUOTA:'免費次數已變更，請重新確認。',
     TM_MISSION_TOKEN:'傭兵任務令牌不足。',TM_MERC_UNAVAILABLE:'目前沒有已登記的傭兵可派遣。',
     TM_MISSION_WAIT:'任務還在進行中。',TM_MISSION_MISSING:'這項任務已結束或不屬於目前帳號。',
-    TM_MISSION_BAG:'背包已滿，請整理後再領獎。',TM_MERC_SYNC:'雲端背包已變更，請同步後重試。'};
+    TM_MISSION_BAG:'背包已滿，請整理後再領獎。',TM_MERC_SYNC:'雲端背包已變更，請同步後重試。',
+    TM_MISSION_NOT_RECOVERABLE:'任務已結束，或原角色仍在名冊中。'};
    if(messages[code]){
     if(action==='start')localStorage.removeItem(key);
     if(code==='TM_MERC_SYNC'&&accountKey()===account)await flushAssets(true);
