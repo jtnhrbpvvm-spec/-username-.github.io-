@@ -45,6 +45,27 @@ const MythicPets = (() => {
     return {id,name,file,npc,frames,base,growth};
   });
   const byId = new Map(pets.map(pet => [pet.id,pet]));
+  function portrait(id,name){
+    const shop=byId.get(Number(id));
+    const clips=shop?.frames||islandMonsterFrames[islandMonsterTemplates[id]?.gfx];
+    const pose=clips?.['d4/idle']?.[0]||clips?.['d4/walk']?.[0]||clips?.['d0/idle']?.[0]||clips?.['d0/walk']?.[0];
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=192;
+    canvas.setAttribute('role','img');
+    canvas.setAttribute('aria-label',name);
+    canvas.style.cssText='position:static;display:block;width:96px;height:96px;flex:none;margin:auto;background:radial-gradient(ellipse,#70532a66,transparent 72%)';
+    const failed=()=>canvas.replaceWith(document.createTextNode('圖片無法載入'));
+    if(!pose)return document.createTextNode('圖片無法載入');
+    const [file,,,w,h,,x=0,y=0]=pose;
+    const image=new Image();
+    image.onload=()=>{
+      const ctx=canvas.getContext('2d'),scale=(shop?272:184)/Math.max(w,h);
+      ctx.drawImage(image,x,y,w,h,(192-w*scale)/2,(192-h*scale)/2-(shop?10:0),w*scale,h*scale);
+    };
+    image.onerror=failed;
+    image.src=(shop||nativeMonsterFiles.has(file)?'assets/native-monsters/':'assets/island-monsters-v2/')+file;
+    return canvas;
+  }
   function rollProfile(rng=Math.random){
     return {aptitude:50+Math.min(50,Math.floor(rng()*51)),xp:0};
   }
@@ -184,7 +205,7 @@ const MythicPets = (() => {
     pen.strokeText(skill.name,x,y-77*scale);pen.fillText(skill.name,x,y-77*scale);
     pen.restore();
   }
-  return {pets,byId,rollProfile,stats,register,paintCast,get spellArtReady(){return !!spellArt?.naturalWidth;}};
+  return {pets,byId,portrait,rollProfile,stats,register,paintCast,get spellArtReady(){return !!spellArt?.naturalWidth;}};
 })();
 
 if (['localhost','127.0.0.1'].includes(location.hostname) &&

@@ -167,6 +167,11 @@ const DiamondCommerce=(()=>{
    Summons.loadShopPets().catch(()=>{});
    const shown=await film;
    if(shown)resultOverlay(shown,cfg,[award]);
+   else{
+    const box=el('div','dc-summon');
+    document.body.append(box);
+    resultOverlay({box,close:()=>box.remove()},cfg,[award]);
+   }
    notice=cfg.info(award.id).name+'（資質 '+award.aptitude+'）已登記到帳號寵物欄。';
   }catch(error){
    notice=error.message;document.querySelector('.dc-summon-skip')?.click();film.then(shown=>shown?.close());
@@ -186,7 +191,7 @@ const DiamondCommerce=(()=>{
   video.play().catch(()=>{video.muted=true;video.play().catch(finish);});});}
  // 抽到的結果直接疊在召喚影片最後一格上（娃娃扭蛋機），一張一張亮出來，按「確定」關掉影片回扭蛋機畫面。
  function resultOverlay({box,close},cfg,results){const pane=el('div','dc-summon-result'),grid=el('div','dc-summon-cards'+(results.length>1?' many':''));
-  results.forEach((r,i)=>{const info=cfg.info(r.id),card=el('div','dc-wuhun-card'),img=el('img');img.alt='';if(info.icon)img.src=info.icon;const tier=el('span','dc-wuhun-tier',r.tier);tier.style.color=cfg.colors[r.tier]||'';card.style.borderColor=cfg.colors[r.tier]||'';card.style.setProperty('--glow',cfg.colors[r.tier]||'#c9a45a');card.style.animationDelay=(i*.12)+'s';card.append(img,tier,el('span','dc-wuhun-name',cfg.short(info.name)));if(r.aptitude)card.append(el('span','dc-muted','資質 '+r.aptitude+'／100'));grid.append(card);});
+  results.forEach((r,i)=>{const info=cfg.info(r.id),card=el('div','dc-wuhun-card'),img=cfg===GACHA.pet?MythicPets.portrait(r.id,info.name):el('img');if(info.icon){img.alt='';img.src=info.icon;}const tier=el('span','dc-wuhun-tier',r.tier);tier.style.color=cfg.colors[r.tier]||'';card.style.borderColor=cfg.colors[r.tier]||'';card.style.setProperty('--glow',cfg.colors[r.tier]||'#c9a45a');card.style.animationDelay=(i*.12)+'s';card.append(img,tier,el('span','dc-wuhun-name',cfg.short(info.name)));if(r.aptitude)card.append(el('span','dc-muted','資質 '+r.aptitude+'／100'));grid.append(card);});
   const ok=el('button','dc-summon-ok','確定');ok.type='button';let gone=false;const shut=()=>{if(gone)return;gone=true;document.removeEventListener('keydown',key,true);close();};const key=e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();shut();}};ok.onclick=shut;document.addEventListener('keydown',key,true);
   pane.append(el('div','dc-summon-title','召喚結果'),grid,ok);box.append(pane);
   if(cfg.frame){box.classList.add('dc-style-summon');pane.classList.add('dc-framed-result');const video=box.querySelector('video');const layout=()=>{const b=box.getBoundingClientRect(),v=video.getBoundingClientRect(),scale=Math.min(v.width/1280,v.height/720),ox=v.left-b.left+(v.width-1280*scale)/2,oy=v.top-b.top+(v.height-720*scale)/2;const [x,y,w,h]=cfg.frame;Object.assign(pane.style,{left:(ox+x*scale)+'px',top:(oy+y*scale)+'px',width:w*scale+'px',height:h*scale+'px'});};const observer=new ResizeObserver(layout);observer.observe(video);const originalClose=close;close=()=>{observer.disconnect();originalClose();};layout();}

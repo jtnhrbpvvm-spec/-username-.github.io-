@@ -53,11 +53,13 @@ window.PetCollection=(()=>{
     const stats=pet.shop?MythicPets.stats(pet.id,Summons.shopPets.find(row=>row.id===pet.id)):
      MonsterPetCollars.stats(pet.npcId,TdjSystems.petProfile(pet.npcId));
     const labels=(hp,attack,hit)=>'最大 HP +'+hp+' ／ 普攻 +'+attack+' ／ 命中 +'+hit;
-    card.append(el('h3','',pet.name+(pet.shop?'（商城）':'')),el('p','', 'Lv.'+stats.level+'　資質 '+stats.aptitude+'／100'),
+    card.style.gap='6px';
+    card.append(MythicPets.portrait(pet.npcId,pet.name),el('h3','',pet.name+(pet.shop?'（商城）':'')),el('p','', 'Lv.'+stats.level+'　資質 '+stats.aptitude+'／100'),
      el('p','', (stats.required?'經驗 '+stats.progress+'／'+stats.required:'已達最高等級')+'　成長倍率 '+(stats.multiplier*100).toFixed(1).replace(/\.0$/,'')+'%'),
      el('p','', '最大 HP '+stats.maxHp+' ／ 普攻 '+stats.physicalAttack+' ／ 命中 '+stats.accuracy),
      el('p','dc-muted','升級累計 '+labels(stats.hp,stats.attack,stats.hit)));
     if(stats.next)card.append(el('p','dc-muted','下次升級 '+labels(...stats.next)));
+    for(const line of card.querySelectorAll("p,h3"))line.style.margin="2px 0";
     card.append(action);
     list.append(card);
    }
