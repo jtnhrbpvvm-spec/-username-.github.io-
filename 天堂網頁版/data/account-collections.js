@@ -16,7 +16,7 @@
  function withShared(kind,own,shared){
   if(kind==='cards')return {...own,owned:shared.owned};
   const {ringOwned,...wuhun}=own?.wuhun||{};
-  return {...own,dolls:{...own?.dolls,owned:shared.dolls.owned},
+  return {...own,pets:shared.pets,dolls:{...own?.dolls,owned:shared.dolls.owned},
    wuhun:{...wuhun,owned:shared.wuhun.owned,ringV:2,ringSlots:shared.wuhun.ringSlots,rings:shared.wuhun.rings}};
  }
  function legacySouls(data){
@@ -24,6 +24,16 @@
   if(souls?.ringV!==2)for(const [id,count] of Object.entries(souls?.ringOwned||{}))
    if(Number.isSafeInteger(count)&&count>0)owned[id]=Math.min(2147483647,(owned[id]||0)+count);
   return owned;
+ }
+ function sharedPets(sources){
+  const pets={};
+  for(const source of sources)for(const [id,pet] of Object.entries(window.MonsterPetCollars?.profiles(source?.pets)||{})){
+   const old=pets[id];
+   const cooldownUntil=Math.max(old?.cooldownUntil||0,pet.cooldownUntil||0);
+   pets[id]={aptitude:Math.max(old?.aptitude||0,pet.aptitude),xp:Math.max(old?.xp||0,pet.xp),
+    ...(cooldownUntil?{cooldownUntil}:{})};
+  }
+  return pets;
  }
  function reconcile(characters,account){
   const participants=characters.filter(Boolean);
@@ -34,6 +44,7 @@
    const sources=archived?.[kind]?[...values,archived[kind]]:values;
    if(!sources.some(Boolean))continue;
    const shared=kind==='cards'?{owned:maxCounts(sources.map(value=>value?.owned))}:{
+    pets:sharedPets(sources),
     dolls:{owned:maxCounts(sources.map(value=>value?.dolls?.owned))},
     wuhun:{owned:maxCounts(sources.map(legacySouls)),
      rings:maxCounts(sources.map(value=>value?.wuhun?.rings)),

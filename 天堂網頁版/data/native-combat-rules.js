@@ -7,7 +7,13 @@ const NativeCombatRules=(()=>{
  function armorClass(){const profile=PlayerClassStats.read(),dex=profile.attributes.dex||0,divisor=dex<10?8:dex<13?7:dex<16?6:dex<18?5:4;return 10-Math.trunc(profile.level/divisor)+(profile.equipmentSets.ac||0)+OwnedInventory.items.filter(e=>e.slot&&e.item.kind==='armor').reduce((n,e)=>n+(e.item.ac||0)-integer(e.enchant),0)+(poly().addAc||0)+(window.playerItemState?.acModifier||0)+(window.ClassBuffs?.ac()||0)+(window.DollEffects?.ac()||0);}
  function defense(){const p=PlayerClassStats.read(),wis=p.attributes.wis||0,mrWis=wis<15?0:wis<17?3:wis===17?6:wis===18?10:wis===19?15:wis===20?21:wis===21?28:wis===22?37:wis===23?47:50,extra=poly();return {status:window.PlayerAbilityRules?.statusResistances(OwnedInventory.items)||{},elements:window.PlayerAbilityRules?.resistances(OwnedInventory.items,p.equipmentSets)||{},ac:armorClass(),role:job,oilDodge:window.ClassBuffs?.oilDodgeBonus()||0,dodge:(window.playerItemState?.dodge||0)+(window.ClassBuffs?.dodge()||0),reduction:Math.max(0,DBGameRules.reduction()+(extra.reduction_dmg||0)),magicReduction:Math.max(0,DBGameRules.reduction()-(window.SoulRings?.bonuses().reduction||0)+(window.SoulRings?.bonuses().magicReduction||0)+(extra.reduction_magic_dmg||0)),mr:Math.max(0,Math.trunc(p.level/2)+mrWis+({王族:10,妖精:25,法師:15}[job]||0)+(window.ClassBuffs?.mr()||0)+(window.DollEffects?.mr()||0)+OwnedInventory.items.filter(e=>e.slot).reduce((n,e)=>n+(e.item.sourceRules?.m_def||0),0)+(p.equipmentSets.mr||0)+(extra.addMr||0))};}
  function physical(npc,def=defense(),rng=Math.random,skill=null){
-  const level=Math.max(1,integer(npc.level,1)),hitRate=level+5+integer(npc.hit),die=rand(20,rng)+1,attackDie=die+hitRate-3-Math.max(0,def.dodge||0),defendDie=def.ac>=0?10-def.ac:11+rand(-def.ac,rng);const hit=attackDie>hitRate+19||attackDie>hitRate&&attackDie>defendDie;
+  const level=Math.max(1,integer(npc.level,1));
+  const hitRate=level+5+integer(npc.hit),die=rand(20,rng)+1;
+  const dodge=Math.max(0,def.dodge||0),defendDie=def.ac>=0?10-def.ac:11+rand(-def.ac,rng);
+  const attackDie=die+(npc.petAccuracy??hitRate)-3-dodge;
+  const hit=npc.petAccuracy===undefined
+   ?attackDie>hitRate+19||attackDie>hitRate&&attackDie>defendDie
+   :die>1&&attackDie>defendDie;
   if(!hit){
    const withoutOil=die+hitRate-3-Math.max(0,(def.dodge||0)-(def.oilDodge||0));
    const oilEvade=def.oilDodge>0&&(withoutOil>hitRate+19||withoutOil>hitRate&&withoutOil>defendDie);
@@ -15,7 +21,7 @@ const NativeCombatRules=(()=>{
   }
   const strength=Math.max(0,integer(npc.str)),strDamage=strength<10?2:Math.floor(strength/2)-2;
   const levelFloor=Math.ceil(level/2);
-  let raw=levelFloor+rand(level-levelFloor+1,rng)+strDamage;const critical=rand(100,rng)<15;if(critical)raw*=2;raw+=integer(npc.dmgup);raw=Math.trunc(raw*(skill?.leverage||10)/10);
+  let raw=npc.petAttack??(levelFloor+rand(level-levelFloor+1,rng)+strDamage);const critical=rand(100,rng)<15;if(critical)raw*=2;raw+=integer(npc.dmgup);raw=Math.trunc(raw*(skill?.leverage||10)/10);
   const cap=Math.max(0,Math.trunc(Math.max(0,10-def.ac)/({騎士:2,妖精:3,王族:5,法師:5}[def.role]||5))),acDefense=cap?rand(cap,rng)+Math.max(1,cap>>3):0;
   return {hit:true,damage:Math.max(0,Math.trunc(raw-acDefense-(def.reduction||0)-(window.DollEffects?.chanceReduction()||0))),critical,acDefense,raw};
  }

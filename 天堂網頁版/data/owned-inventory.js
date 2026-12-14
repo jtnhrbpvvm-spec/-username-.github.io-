@@ -394,11 +394,15 @@ window.OwnedInventory=(()=>{
   return item.kind+':'+(item.id-offset);
  }
  function registerPetCollar(uid,key){
-  if(!window.MonsterPetCollars?.byKey.has(key)||collection.includes(key))return false;
+  const pet=window.MonsterPetCollars?.byKey.get(key);
   const entry=entries.find(row=>row.uid===uid&&row.key===key&&!row.slot);
-  if(!entry)return false;
+  if(!pet||!entry)return false;
+  const registration=pet.registrationKey||pet.key;
   const next=clone(entries);
-  return deduct(next,uid,1)&&transact(next,{collection:[...collection,key],skipAutoSell:true});
+  if(!deduct(next,uid,1))return false;
+  return window.TdjSystems.updatePet(pet.npcId,pet.aptitude,()=>transact(next,{
+   collection:collection.includes(registration)?collection:[...collection,registration],skipAutoSell:true
+  }));
  }
  function hasCollection(key){
   return !!owner&&owner===window.activeCharacterId&&collection.some(saved=>collectionKey(saved)===collectionKey(key));

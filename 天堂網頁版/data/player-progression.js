@@ -89,7 +89,10 @@ const PlayerProgression = (() => {
       if(Math.random()*1000000>=dropChance(mob,drop,weekendActive).chance)continue;
       const low=Math.min(drop.min,drop.max),high=Math.max(drop.min,drop.max);
       const count=Math.floor((low+Math.floor(Math.random()*(high-low+1)))*(coin?adenaRate:1));
-      if(count>0)loot.push({key:item.kind+':'+item.id,count,name:item.name});
+      if(count>0){
+        const rolled=catalog.get(window.MonsterPetCollars?.rollItem(item.id))||item;
+        loot.push({key:rolled.kind+':'+rolled.id,count,name:rolled.name});
+      }
     }
     loot.push(...DBGameRules.killRewards(mob)); loot.push(...(window.TdjSystems?.dolls.potionDrop(mob)||[])); loot.push(...(window.TowerScrolls?.drop(mob)||[])); // 傲慢之塔卷軸／傳送符 // 2026-11-22 魔法娃娃成長藥劑：BOSS 必掉 1～3、一般怪 0.3%
     return {experience:Math.max(0,Math.floor(mob.spawn.npc.exp*xpRate*DBGameRules.xpMultiplier(window.activeCharacterLevel)*potionRate*(1+(window.SoulRings?.bonuses().exp||0)/100))),loot};

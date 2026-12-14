@@ -318,7 +318,9 @@ const TmCloud=(()=>{
   if(debit)mercAssetDebits.delete(debitKey);
   return true;
  }
+ let shopPetDebit=false;
  async function flushAssets(force=false){
+  if(shopPetDebit)return;
   if(!assetsEnabled||!user)return;
   if(assetFlight){await assetFlight;return flushAssets(force);}
   assetFlight=syncAssets(force);
@@ -1098,6 +1100,56 @@ const TmCloud=(()=>{
    throw error;
   }
  }
+ async function shopPetState(action='list',id=null,lease=null,xp=null,characterId=window.activeCharacterId){
+  if(!user||offlineOnly||!characterId)throw Error('請登入雲端角色。');
+  try{
+   return await rpc('tm_shop_pet_state',{p_character_id:characterId,p_action:action,p_pet_id:id,p_lease:lease,p_xp:xp});
+  }catch(e){
+   const messages={TM_PET_BUSY:'這隻寵物正由同帳號的其他角色使用。',TM_PET_COOLDOWN:'寵物仍在召喚冷卻中。',TM_PET_NOT_OWNED:'尚未取得這隻寵物。'};
+   if(e.code==='PGRST202')throw Error('商城寵物雲端功能尚未部署。');
+   throw Error(messages[e.message]||e.message);
+  }
+ }
+ function pendingShopPetDraw(){
+  if(!signedInCharacter())return null;
+  return localStorage.getItem('lineage-shop-pet-draw:'+user.id+':'+window.activeCharacterId);
+ }
+ async function drawShopPet(){
+  if(!signedInCharacter()||offlineOnly||!assetsEnabled||shopPetDebit)throw Error('目前無法使用雲端寵物扭蛋。');
+  const actor=user.id,account=accountKey(),characterId=window.activeCharacterId;
+  const key='lineage-shop-pet-draw:'+actor+':'+characterId,revisionKey='lineage-cloud-assets-revision:'+account;
+  if(!saveActiveCharacter())throw Error('目前無法同步角色存檔。');
+  await flush();
+  if(user?.id!==actor||window.activeCharacterId!==characterId||!signedInCharacter()||shopPetDebit)throw Error('角色已變更，請重新操作。');
+  const request=pendingShopPetDraw()||crypto.randomUUID();
+  const revision=Number(localStorage.getItem(revisionKey)),baseline=assetBaseline&&JSON.parse(assetBaseline);
+  localStorage.setItem(key,request);
+  shopPetDebit=true;
+  try{
+   const award=await rpc('tm_draw_shop_pet',{p_character_id:characterId,p_request_id:request,p_assets_revision:revision||null});
+   if(user?.id===actor&&revision+1===award.assetsRevision&&baseline?.characters[characterId]?.diamonds===award.diamonds+500){
+    const entries=CharacterStore.load(account).map(row=>row?.id===characterId?{...row,diamonds:Math.max(0,(row.diamonds||0)-500)}:row);
+    const saved=prevSave(account,entries);
+    if(entryAccount===account)entryCharacters=saved;
+    baseline.characters[characterId].diamonds=award.diamonds;
+    localStorage.setItem(revisionKey,String(award.assetsRevision));
+    assetBaseline=JSON.stringify(baseline);
+   }else if(user?.id===actor&&revision!==award.assetsRevision){
+    shopPetDebit=false;
+    await flushAssets(true);
+   }
+   localStorage.removeItem(key);
+   notifyDiamondWalletChanged(characterId);
+   return award;
+  }catch(e){
+   const messages={TM_NO_DIAMONDS:'鑽石不足，需要 500 鑽石。',TM_PET_SYNC:'雲端存檔已更新，請重新抽獎。',TM_CHARACTER:'角色已變更，請重新登入。',TM_REQUEST_MISMATCH:'抽獎請求與原角色不符。'};
+   if(messages[e.message]||e.code==='PGRST202'){
+    localStorage.removeItem(key);
+    throw Error(messages[e.message]||'寵物扭蛋尚未部署。');
+   }
+   throw Error('抽獎結果尚未確認，請重試上次抽獎。系統只會扣款一次。');
+  }finally{shopPetDebit=false;}
+ }
  async function drawGacha(kind,count,expectedTickets){
   if(!economyEnabled())throw Error('雲端鑽石百貨尚未開放。');
   const account=user.id,characterId=window.activeCharacterId,key=pendingKey(account,characterId);
@@ -1170,7 +1222,7 @@ const TmCloud=(()=>{
  return {enabled:true,openRegister,openForgot,flush,get giftWarehouseSyncing(){return giftWarehouseLock!==null&&giftWarehouseLock===window.activeCharacterId;},get economyEnabled(){return economyEnabled();},
   get gmMailClaiming(){return gmMailClaimOwner!==null&&gmMailClaimOwner===window.activeCharacterId;},
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
-  offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,deleteGMInboxMessage,claimGMInboxMessage,getAccountCheckIn,claimAccountCheckIn,
+  shopPetState,pendingShopPetDraw,drawShopPet,offlineHuntEnabled,offlineHunt,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,deleteGMInboxMessage,claimGMInboxMessage,getAccountCheckIn,claimAccountCheckIn,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,deliverMercTicketsToBag,getDailyWalletStatus,openDailyWalletChest,
   getMercBoard,getMyMercRegistration,registerMerc,hireMerc,dismissMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

@@ -90,36 +90,13 @@ const DiamondCommerce=(()=>{
   style:{data:styleData,route:'/api/gacha/style',hold:true,video:'assets/interface/style-gacha-summon.mp4?v=1',frame:[445,198,392,335],title:'造型一番賞',noun:'變身卡',desc:'抽取變身卡，沿用變身卡冊獎池與機率。十連無額外保底。',art:'assets/interface/style-gacha-art.png?v=1',colors:{...DOLL_COLOR,唯一:'#fff2bf'},info:styleInfo,short:n=>n,rateName:n=>n,announce:['神話','超越','唯一']},
   wuhun:{data:()=>window.WUHUN_GACHA,route:'/api/gacha/wuhun',hold:true,title:'武魂扭蛋機',noun:'武魂',desc:'召喚上品到四神獸共 42 種武魂。十連無保底。',art:'assets/interface/wuhun/gacha-art.jpg?v=1',colors:TIER_COLOR,info:wuhunInfo,short:n=>n.replace(/^[^-]*-/,''),rateName:n=>n.replace(/^[^-]*-/,'').replace(/武魂$/,''),announce:['上古','四神獸']},
   doll:{data:()=>window.DOLL_GACHA,route:'/api/gacha/doll',video:'assets/interface/dolls/gacha-summon.mp4?v=1',hold:true,title:'魔法娃娃扭蛋機',noun:'魔法娃娃',desc:'召喚 89 種魔法娃娃（一般～超越）。十連無保底。',art:'assets/interface/dolls/gacha-art.webp?v=1',colors:DOLL_COLOR,info:dollInfo,short:n=>n,rateName:n=>n.replace(/^.*：/,''),announce:['神話','超越']},
-  pet:{enabled:false,price:500,data:()=>window.PET_GACHA,route:'/api/gacha/pet',video:'assets/interface/pets/gacha-summon.mp4?v=1',hold:true,title:'寵物扭蛋機',noun:'寵物',desc:'抽取寵物獎勵。',colors:DOLL_COLOR,info:id=>{
-   const item=INTERFACE_CATALOG.items.find(row=>row.kind==='etcitem'&&row.id===id);
-   return {name:item?.name||'寵物 '+id,icon:item?.icon||''};
-  },short:n=>n,rateName:n=>n,announce:[]}
+  pet:{price:500,video:'assets/interface/pets/gacha-summon.mp4?v=1',hold:true,title:'寵物扭蛋機',
+   colors:{商城:'#f3ca72'},info:id=>({name:MythicPets.byId.get(Number(id))?.name||'寵物'}),short:name=>name}
  };
  const gachaState={style:{results:null,rates:false},wuhun:{results:null,rates:false},doll:{results:null,rates:false},pet:{results:null,rates:false}};
  function gachaView(body,kind){
+  if(kind==='pet'){shopPetGacha(body);return;}
   const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data(),online=!!window.LocalServerClient?.online,box=el('div','dc-gacha'),art=el('div',cfg.art?'dc-crystal dc-wuhun-art':'dc-crystal',cfg.art?'':'✦'),detail=el('div','dc-gacha-detail');art.setAttribute('aria-hidden','true');
-  if(kind==='pet'&&(cfg.enabled===false||!G)){
-   art.classList.add('dc-style-art');
-   art.replaceChildren();
-   const preview=el('video','dc-pet-preview');
-   preview.preload='metadata';
-   preview.muted=true;
-   preview.playsInline=true;
-   preview.src=cfg.video;
-   preview.addEventListener('loadedmetadata',()=>{if(preview.duration>.25)preview.currentTime=.25;},{once:true});
-   art.append(preview);
-   detail.append(el('h2','',cfg.title),el('p','dc-muted','寵物扭蛋尚未開放。'));
-   const pool=el('details','dc-pet-pool');
-   const summary=el('summary','dc-button','查看獎池預覽');
-   const list=el('ul','');
-   for(const {name} of MythicPets.pets)list.append(el('li','',name));
-   pool.append(summary,list);detail.append(pool);
-   const actions=el('div','dc-draw-actions');
-   const draw=el('button','dc-button','單抽 💎 '+cfg.price.toLocaleString('zh-TW'));
-   draw.type='button';draw.disabled=true;
-   actions.append(draw);detail.append(actions);
-   box.append(art,detail);body.append(box);return;
-  }
   if(!G){body.append(el('div','dc-empty',cfg.title+'資料載入失敗'));return;}
   if(kind==='style'){art.classList.add('dc-style-art');art.classList.remove('dc-wuhun-art');}
   if(cfg.art){const pic=el('img');pic.src=cfg.art;pic.alt='';art.append(pic);}
@@ -159,6 +136,42 @@ const DiamondCommerce=(()=>{
   if(st.rates){const table=el('table','dc-wuhun-rates');const head=el('tr');for(const h of ['等級','合計機率','每種機率',cfg.noun])head.append(el('th','',h));table.append(head);
    for(const t of G.tiers){const row=el('tr');row.append(el('td','',t.tier),el('td','',t.rate+'%'),el('td','',Math.round(t.rate/t.ids.length*1000)/1000+'%'),el('td','',t.ids.map(id=>cfg.rateName(cfg.info(id).name)).join('、')));row.firstChild.style.color=cfg.colors[t.tier];table.append(row);}body.append(table);}
  }
+ function shopPetGacha(body){
+  const cfg=GACHA.pet,box=el('div','dc-gacha'),art=el('div','dc-crystal dc-style-art'),detail=el('div','dc-gacha-detail');
+  const preview=el('video','dc-pet-preview');
+  preview.preload='metadata';preview.muted=true;preview.playsInline=true;preview.src=cfg.video;
+  preview.addEventListener('loadedmetadata',()=>{if(preview.duration>.25)preview.currentTime=.25;},{once:true});
+  art.append(preview);
+  detail.append(el('h2','',cfg.title),el('p','dc-muted','8 種寵物各 12.5%。資質 50～100 等機率取得。重複抽到同種寵物會保留較高資質與原有進度。'));
+  const pool=el('details','dc-pet-pool'),list=el('ul');
+  for(const {name} of MythicPets.pets)list.append(el('li','',name));
+  pool.append(el('summary','dc-button','查看獎池與機率'),list);detail.append(pool);
+  const online=window.TmCloud?.signedIn&&!window.TmCloud?.offlineOnly;
+  const pending=online&&window.TmCloud.pendingShopPetDraw();
+  const draw=button(pending?'重試上次抽獎':'單抽 💎 500',()=>drawShopPet(Boolean(pending)));
+  draw.disabled=!online||busy||CharacterActions.dead||(!pending&&balance()<cfg.price);
+  const actions=el('div','dc-draw-actions');actions.append(draw);detail.append(actions);
+  if(!online)detail.append(el('p','dc-muted','請登入雲端角色後抽獎。'));
+  box.append(art,detail);body.append(box);
+ }
+ async function drawShopPet(retry){
+  if(busy||window.gameFlowState!=='playing'||CharacterActions.dead||!window.TmCloud?.signedIn)return;
+  if(!retry&&(balance()<500||!window.confirm('花費 500 鑽石抽取一隻商城寵物？')))return;
+  const cfg=GACHA.pet;
+  const character=window.activeCharacterId;
+  busy=true;notice='';render();
+  const film=summonVideo(cfg.video,cfg.hold);
+  try{
+   const award=await window.TmCloud.drawShopPet();
+   if(window.activeCharacterId!==character||window.gameFlowState!=='playing')throw Error('寵物已存入帳號，請從寵物欄查看。');
+   Summons.loadShopPets().catch(()=>{});
+   const shown=await film;
+   if(shown)resultOverlay(shown,cfg,[award]);
+   notice=cfg.info(award.id).name+'（資質 '+award.aptitude+'）已登記到帳號寵物欄。';
+  }catch(error){
+   notice=error.message;document.querySelector('.dc-summon-skip')?.click();film.then(shown=>shown?.close());
+  }finally{busy=false;if(win)render();}
+ }
  function wuhunGacha(body){gachaView(body,'wuhun');}
  // 2026-11-17 使用者：抽卡先跳出召喚影片（assets/interface/wuhun/gacha-summon.mp4，約 10 秒），影片播完才出現抽到的武魂。
  //  按下就開始播（算使用者操作，可以有聲音），同時向伺服器抽；兩邊都好了才顯示結果。點「跳過」或影片出錯就直接進結果。
@@ -173,7 +186,7 @@ const DiamondCommerce=(()=>{
   video.play().catch(()=>{video.muted=true;video.play().catch(finish);});});}
  // 抽到的結果直接疊在召喚影片最後一格上（娃娃扭蛋機），一張一張亮出來，按「確定」關掉影片回扭蛋機畫面。
  function resultOverlay({box,close},cfg,results){const pane=el('div','dc-summon-result'),grid=el('div','dc-summon-cards'+(results.length>1?' many':''));
-  results.forEach((r,i)=>{const info=cfg.info(r.id),card=el('div','dc-wuhun-card'),img=el('img');img.alt='';if(info.icon)img.src=info.icon;const tier=el('span','dc-wuhun-tier',r.tier);tier.style.color=cfg.colors[r.tier]||'';card.style.borderColor=cfg.colors[r.tier]||'';card.style.setProperty('--glow',cfg.colors[r.tier]||'#c9a45a');card.style.animationDelay=(i*.12)+'s';card.append(img,tier,el('span','dc-wuhun-name',cfg.short(info.name)));grid.append(card);});
+  results.forEach((r,i)=>{const info=cfg.info(r.id),card=el('div','dc-wuhun-card'),img=el('img');img.alt='';if(info.icon)img.src=info.icon;const tier=el('span','dc-wuhun-tier',r.tier);tier.style.color=cfg.colors[r.tier]||'';card.style.borderColor=cfg.colors[r.tier]||'';card.style.setProperty('--glow',cfg.colors[r.tier]||'#c9a45a');card.style.animationDelay=(i*.12)+'s';card.append(img,tier,el('span','dc-wuhun-name',cfg.short(info.name)));if(r.aptitude)card.append(el('span','dc-muted','資質 '+r.aptitude+'／100'));grid.append(card);});
   const ok=el('button','dc-summon-ok','確定');ok.type='button';let gone=false;const shut=()=>{if(gone)return;gone=true;document.removeEventListener('keydown',key,true);close();};const key=e=>{if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();shut();}};ok.onclick=shut;document.addEventListener('keydown',key,true);
   pane.append(el('div','dc-summon-title','召喚結果'),grid,ok);box.append(pane);
   if(cfg.frame){box.classList.add('dc-style-summon');pane.classList.add('dc-framed-result');const video=box.querySelector('video');const layout=()=>{const b=box.getBoundingClientRect(),v=video.getBoundingClientRect(),scale=Math.min(v.width/1280,v.height/720),ox=v.left-b.left+(v.width-1280*scale)/2,oy=v.top-b.top+(v.height-720*scale)/2;const [x,y,w,h]=cfg.frame;Object.assign(pane.style,{left:(ox+x*scale)+'px',top:(oy+y*scale)+'px',width:w*scale+'px',height:h*scale+'px'});};const observer=new ResizeObserver(layout);observer.observe(video);const originalClose=close;close=()=>{observer.disconnect();originalClose();};layout();}

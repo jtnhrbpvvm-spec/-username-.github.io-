@@ -198,6 +198,7 @@ begin
     'collection',coalesce(entry->'collection','[]'::jsonb),
     'cards',jsonb_build_object('owned',entry#>'{cards,owned}'),
     'tdj',jsonb_build_object(
+     'pets',coalesce(entry#>'{tdj,pets}','{}'::jsonb),
      'dolls',coalesce(entry#>'{tdj,dolls}','{}'::jsonb)-array['active','until','magicBarrierSpent'],
      'wuhun',coalesce(entry#>'{tdj,wuhun}','{}'::jsonb)-'active')))
   on conflict(user_id) do update set snapshot=excluded.snapshot;

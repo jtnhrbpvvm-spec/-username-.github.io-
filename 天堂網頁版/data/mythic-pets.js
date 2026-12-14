@@ -1,6 +1,12 @@
 // Each pet uses one small atlas and the existing monster animation frame format.
 const MythicPets = (() => {
   const names = ['獨角獸','地獄三頭犬','八岐大蛇','黃金龍','黃金聖獅','金翅大鵬鳥','九尾狐','黑龍'];
+  const attributes = [
+    [[248,25,25],[27,6,7.5]], [[270,30,21],[29,7.5,6.25]],
+    [[290,26,23],[33,6.25,6.75]], [[280,33,24],[30,8,7.25]],
+    [[310,29,19],[35,7,6]], [[235,27,29],[25,6.5,8.5]],
+    [[242,28,27],[26,6.75,8]], [[286,35,22],[32,9,6.5]]
+  ];
   const skills = [
     ['紫晶角光','#d7a1ff','rays',3,36],
     ['三首獄焰','#ff632c','triple',2,40],
@@ -35,9 +41,16 @@ const MythicPets = (() => {
     const [skillName,color,shape,range,damage] = skills[index];
     const skill = {name:skillName,color,shape,range,damage,artIndex:index};
     const npc = {name,gfx:id,kind:'L1Monster',level:30,hp:300,mp:0,ac:-15,str:16,ranged:1,attack:800,walk:420,petSkill:skill};
-    return {id,name,file,npc,frames};
+    const [base,growth]=attributes[index];
+    return {id,name,file,npc,frames,base,growth};
   });
   const byId = new Map(pets.map(pet => [pet.id,pet]));
+  function rollProfile(rng=Math.random){
+    return {aptitude:50+Math.min(50,Math.floor(rng()*51)),xp:0};
+  }
+  function stats(id,profile){
+    return MonsterPetCollars.calculateStats(byId.get(id),profile);
+  }
   let spellArt;
   function register() {
     if(spellArt)return;
@@ -171,7 +184,7 @@ const MythicPets = (() => {
     pen.strokeText(skill.name,x,y-77*scale);pen.fillText(skill.name,x,y-77*scale);
     pen.restore();
   }
-  return {pets,byId,register,paintCast,get spellArtReady(){return !!spellArt?.naturalWidth;}};
+  return {pets,byId,rollProfile,stats,register,paintCast,get spellArtReady(){return !!spellArt?.naturalWidth;}};
 })();
 
 if (['localhost','127.0.0.1'].includes(location.hostname) &&

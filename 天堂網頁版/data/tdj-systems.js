@@ -7,7 +7,7 @@ window.TdjSystems = (() => {
   const wuhunById = new Map(wuhunData.map(w => [w.id, w]));
   let restoredEnchant = null;
   let owner = '', state = null;
-  const blank = () => ({petActive:null,dolls: {owned: {}, active: null}, enchant: {stones: {}, weapons: Object.create(null)}, wuhun: {owned: {}, active: null, ringSlots:Array(6).fill(null), ringV:2, rings: {}}});
+  const blank = () => ({petActive:null,pets:{},dolls: {owned: {}, active: null}, enchant: {stones: {}, weapons: Object.create(null)}, wuhun: {owned: {}, active: null, ringSlots:Array(6).fill(null), ringV:2, rings: {}}});
   // 魂槽升階（2026-11-15 使用者設計）：品級順序；第 i 槽只能獻祭第 i 階武魂（放入即消耗、不能拿回、不給能力）；裝備第 N 階武魂要前 N 槽都已獻祭
   const WUHUN_TIERS = ['下品', '上品', '極品', '千年', '萬年', '上古', '四神獸'];
   function ringMissing(w) { const t = WUHUN_TIERS.indexOf(w?.tier); const out = []; for (let i = 0; i < Math.min(Math.max(t, 0), 6); i++) if (state.wuhun.ringSlots[i] == null) out.push(WUHUN_TIERS[i]); return out; }
@@ -35,6 +35,7 @@ window.TdjSystems = (() => {
         }
       }
       if (saved) {
+        state.pets=window.MonsterPetCollars?.profiles(saved.pets)||{};
         if(window.MonsterPetCollars?.byNpc.has(saved.petActive))state.petActive=saved.petActive;
         for (const [k, n] of Object.entries(saved.dolls?.owned || {})) {const canonical=DOLL_ID_ALIASES[k]||+k;if(dollById.has(canonical)&&Number.isSafeInteger(n)&&n>0)state.dolls.owned[canonical]=Math.min(2147483647,(state.dolls.owned[canonical]||0)+n);}
         const activeDoll=DOLL_ID_ALIASES[saved.dolls?.active]||saved.dolls?.active;if(dollOwned(activeDoll))state.dolls.active=String(activeDoll);
@@ -54,8 +55,31 @@ window.TdjSystems = (() => {
   function save() { if (owner) try { window.AccountCollections.save('tdj',owner,state); } catch (error) { /* 存不了只在本次有效 */ } }
   function setPetActive(id){
     if(!playing()||id!==null&&!window.MonsterPetCollars?.byNpc.has(id))return false;
-    const next={...state,petActive:id};
+    if(id!==null&&MonsterPetCollars.remainingCooldown(state.pets[id]))return false;
+    return commitPetState({...state,petActive:id});
+  }
+  function markPetDead(id){
+    if(!playing()||state.petActive!==id)return false;
+    const profile=state.pets[id]||{aptitude:50,xp:0};
+    const cooldownUntil=Date.now()+MonsterPetCollars.deathCooldownMs;
+    const next={...state,petActive:null,pets:{...state.pets,[id]:{...profile,cooldownUntil}}};
+    return commitPetState(next);
+  }
+  function commitPetState(next){
     if(!window.AccountCollections.commit('tdj',owner,next,()=>window.GameEntry.saveActive()))return false;
+    state=next;
+    return true;
+  }
+  function petProfile(id){return ensure()?state.pets[id]:undefined;}
+  function updatePet(id,aptitude,apply){
+    if(!playing()||!window.MonsterPetCollars?.byNpc.has(id))return false;
+    const previous=state.pets[id];
+    if(aptitude!==null&&(!Number.isInteger(aptitude)||aptitude<1||aptitude>100||previous&&aptitude<=previous.aptitude))return false;
+    const xp=previous?.xp||0;
+    if(aptitude===null&&xp>=MonsterPetCollars.maxXp)return false;
+    const pet={...previous,aptitude:aptitude??previous?.aptitude??50,xp:xp+(aptitude===null?1:0)};
+    const next={...state,pets:{...state.pets,[id]:pet}};
+    if(!window.AccountCollections.commit('tdj',owner,next,apply))return false;
     state=next;
     return true;
   }
@@ -1264,7 +1288,7 @@ window.TdjSystems = (() => {
   }
   const get = () => (ensure(), state);
   return {
-    setPetActive,get petActive(){return ensure()?state.petActive:null;},
+    petProfile,updatePet,setPetActive,markPetDead,get petActive(){return ensure()?state.petActive:null;},
     useItem,
     invalidateSavedState(id){if(owner===id)owner='';},
     isEnchantLoot, creditEnchantLoot,
