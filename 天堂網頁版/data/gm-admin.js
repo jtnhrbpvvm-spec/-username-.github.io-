@@ -217,7 +217,7 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
   if(/^\d+$/.test(raw)){
    const matches=['etcitem','weapon','armor'].map(kind=>kind+':'+raw).filter(key=>catalog.has(key));
    if(matches.length===1)payload.item=matches[0];
-  }else payload.item=raw;
+  }else payload.item=raw==='鑽石'?'diamonds':raw;
   if(!catalog.has(payload.item)&&!['diamonds','raffle_tickets'].includes(payload.item)){
    statusLine.textContent='請選擇遊戲道具，或輸入完整道具編號，例如 etcitem:40011。';return;
   }
@@ -238,7 +238,9 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
   const result=await rpc('tm_gm_action',{p_request_id:id,p_kind:action,p_payload:payload});
   if(broadcastStatus&&result?.recorded!==true)throw Error('後端未確認公告已寫入。');
   retries.delete(form);
-  statusLine.textContent=action==='gift'?'已建立 '+result.recipients+' 位玩家的發放紀錄，待接收 '+result.pendingWarehouse+' 位。':
+  statusLine.textContent=action==='gift'&&payload.item==='diamonds'?
+   (result.pendingWarehouse>0?'已寄出鑽石信件給 '+result.pendingWarehouse+' 位玩家。':result.recipients?'舊版後端未建立鑽石信件，請核對帳本，勿重發。':'沒有符合的收件者。'):
+   action==='gift'?'已建立 '+result.recipients+' 位玩家的發放紀錄，待接收 '+result.pendingWarehouse+' 位。':
    action==='boss'?'召喚指令已加入佇列。':'廣播已寫入後端。';
   if(broadcastStatus)broadcastStatus.textContent='公告已送出。遊戲畫面通常會在 45 秒內顯示。';
  } catch(error) {

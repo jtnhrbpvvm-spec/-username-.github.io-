@@ -60,6 +60,73 @@ begin
  return delivered_count;
 end; $$;
 
+create or replace function public.tm_gm_action(
+ p_request_id uuid,p_kind text,p_payload jsonb
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ actor uuid := public.tm_require_gm();
+ prior public.tm_gm_actions%rowtype;
+ target_user uuid;
+ target_character text;
+ selection record;
+ item_key text;
+ amount integer;
+ processed integer := 0;
+ pending integer := 0;
+ action_result jsonb;
+begin
+ if p_request_id is null or p_kind is null or p_kind not in ('gift','broadcast','boss')
+  or jsonb_typeof(p_payload) is distinct from 'object' or pg_column_size(p_payload)>4096
+  or char_length(btrim(coalesce(p_payload->>'reason',''))) not between 1 and 250 then
+  raise exception 'TM_FORMAT';
+ end if;
+ insert into public.tm_gm_actions(request_id,operator_id,kind,payload)
+ values(p_request_id,actor,p_kind,p_payload) on conflict do nothing;
+ if not found then
+  select * into prior from public.tm_gm_actions where request_id=p_request_id;
+  if (prior.operator_id,prior.kind,prior.payload) is distinct from (actor,p_kind,p_payload) then
+   raise exception 'TM_REQUEST_MISMATCH';
+  end if;
+  return prior.result;
+ end if;
+
+ if p_kind='gift' then
+  if coalesce(p_payload->>'scope','') not in ('one','all') then raise exception 'TM_FORMAT'; end if;
+  if p_payload->>'scope'='one' then
+   target_user:=(p_payload->>'userId')::uuid;
+   target_character:=p_payload->>'characterId';
+   if target_user is null or target_character is null then raise exception 'TM_CHARACTER'; end if;
+  end if;
+  item_key:=case p_payload->>'item' when 'raffle_tickets' then 'etcitem:990105' else p_payload->>'item' end;
+  amount:=(p_payload->>'quantity')::integer;
+  if amount is null or amount not between 1 and 1000000 or item_key is null
+   or (item_key<>'diamonds' and public.tm_gm_item_stackable(item_key) is null)
+   then raise exception 'TM_FORMAT'; end if;
+  for selection in
+   select r.user_id,c.id as character_id from public.tm_player_rosters r
+   cross join lateral (select slot->>'id' as id from jsonb_array_elements(r.characters) with ordinality s(slot,n)
+    where slot->>'id' is not null and (target_character is null or slot->>'id'=target_character) order by n limit 1) c
+   where target_user is null or r.user_id=target_user order by r.user_id
+  loop
+   insert into public.tm_gm_warehouse_deliveries(request_id,user_id,item_key,quantity,delivered,claim_by_mail)
+    values(p_request_id,selection.user_id,item_key,amount,false,true);
+   pending:=pending+1;
+   processed:=processed+1;
+  end loop;
+  if target_user is not null and processed=0 then raise exception 'TM_CHARACTER'; end if;
+  action_result:=jsonb_build_object('recipients',processed,'pendingWarehouse',pending);
+ elsif p_kind='broadcast' then
+  if char_length(btrim(coalesce(p_payload->>'message',''))) not between 1 and 250 then raise exception 'TM_FORMAT'; end if;
+  action_result:=jsonb_build_object('recorded',true);
+ else
+  if coalesce(p_payload->>'mapId','') !~ '^[0-9]{1,9}$'
+   or coalesce(p_payload->>'npcId','') !~ '^[1-9][0-9]{0,8}$' then raise exception 'TM_FORMAT'; end if;
+  action_result:=jsonb_build_object('queued',true);
+ end if;
+ update public.tm_gm_actions set result=action_result where request_id=p_request_id;
+ return action_result;
+end; $$;
+
 create or replace function public.tm_get_gm_inbox()
 returns jsonb
 language sql stable security definer set search_path=''
@@ -102,6 +169,8 @@ declare
  delivery public.tm_gm_warehouse_deliveries%rowtype;
  bag_path text[]:=array['characters',p_character_id,'inventory'];
  bag jsonb;
+ balance bigint;
+ diamond_path text[]:=array['characters',p_character_id,'diamonds'];
  stackable boolean;
  slot_index integer;
  slots_needed integer;
@@ -114,6 +183,15 @@ begin
  bag:=assets.snapshot#>bag_path;
  if assets.revision is null or assets.revision is distinct from p_assets_revision
   or jsonb_typeof(bag) is distinct from 'array' then raise exception 'TM_MAIL_SYNC'; end if;
+ if delivery.item_key='diamonds' then
+  balance:=(assets.snapshot#>>diamond_path)::bigint+delivery.quantity;
+  if balance is null or balance>2147483647 then raise exception 'TM_MAIL_BALANCE'; end if;
+  update public.tm_beta_account_assets set snapshot=jsonb_set(snapshot,diamond_path,to_jsonb(balance)),
+   revision=revision+1,updated_at=now() where user_id=actor returning * into assets;
+  update public.tm_gm_warehouse_deliveries set delivered=true,claimed_character_id=p_character_id
+   where request_id=p_request_id and user_id=actor;
+  return jsonb_build_object('diamonds',balance,'assetsRevision',assets.revision);
+ end if;
  stackable:=public.tm_gm_item_stackable(delivery.item_key);
  if stackable is null then raise exception 'TM_MAIL_UNAVAILABLE'; end if;
  if stackable then

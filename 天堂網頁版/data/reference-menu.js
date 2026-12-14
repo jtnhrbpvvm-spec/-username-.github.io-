@@ -116,6 +116,7 @@ function renderGameMenu(showCharacter = false) {
   gameDialog.setAttribute('aria-label', title);
   gameDialogContent.replaceChildren(menu);
   updateMailDot();
+  if(menu.querySelector('.reference-menu-mail'))window.GMInbox?.checkUnread(true);
   menu.querySelector('button:not(:disabled)').focus();
 }
 

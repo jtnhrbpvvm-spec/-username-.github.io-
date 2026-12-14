@@ -751,14 +751,20 @@ const TmCloud=(()=>{
    const run=async()=>{
     const result=await receive({p_character_id:character,p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
     if(result.alreadyClaimed||result.granted===false||!current())return result;
-    if(!Array.isArray(result.inventory)||!OwnedInventory.applyChange(result.inventory,{skipAutoSell:true,gmMailClaim:true}))
+    if(Number.isSafeInteger(result.diamonds)){
+     const entries=CharacterStore.load(account).map(row=>row?.id===character?{...row,diamonds:result.diamonds}:row);
+     const saved=prevSave(account,entries);
+     if(entryAccount===account)entryCharacters=saved;
+    }else if(!Array.isArray(result.inventory)||!OwnedInventory.applyChange(result.inventory,{skipAutoSell:true,gmMailClaim:true}))
      throw Error('道具已存入雲端背包，請重新進入角色同步。');
     localStorage.setItem(revisionKey,String(result.assetsRevision));
     if(assetBaseline){
      const acknowledged=JSON.parse(assetBaseline);
-     acknowledged.characters[character].inventory=result.inventory;
+     if(Number.isSafeInteger(result.diamonds))acknowledged.characters[character].diamonds=result.diamonds;
+     else acknowledged.characters[character].inventory=result.inventory;
      assetBaseline=JSON.stringify(acknowledged);
     }
+    if(Number.isSafeInteger(result.diamonds))notifyDiamondWalletChanged(character);
     return result;
    };
    assetFlight=run();
@@ -769,6 +775,7 @@ const TmCloud=(()=>{
   try{
    return await applyCloudBagReward(args=>gmInboxRpc('tm_claim_gm_inbox_message',{...args,p_request_id:id}));
   }catch(error){
+   if(error.message==='TM_MAIL_BALANCE')throw Error('鑽石餘額異常或超過上限，獎勵仍保留在信件中。');
    if(error.message==='TM_MAIL_BAG_FULL')throw Error('背包空間不足，整理後可再領取。');
    if(error.message==='TM_MAIL_SYNC')throw Error('背包版本已變更，請稍後再試。');
    if(error.message==='TM_MAIL_UNAVAILABLE')throw Error('這封信目前無法領取。');

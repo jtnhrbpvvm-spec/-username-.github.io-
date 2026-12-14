@@ -2,6 +2,7 @@ window.GMInbox=(()=>{
  const el=(tag,cls,text)=>uiElement(tag,cls,text);
  const formatDate=new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
  let dialog=null,reload=null;
+ let pending=false,sequence=0;
  let checkedAccount=null,checkedAt=0,checking=false,messageIds=[],hasUnread=false;
  const seenKey=account=>'lineage-gm-inbox-seen:'+account;
  function seen(account){
@@ -11,15 +12,16 @@ window.GMInbox=(()=>{
  function updateUnread(account,messages,read=false){
   if(entryAccount!==account)return;
   checkedAccount=account;
+  pending=messages.some(mail=>mail.claimable);
   messageIds=messages.map(mail=>mail.id);
   const previous=seen(account);
   if(read){
    try{localStorage.setItem(seenKey(account),JSON.stringify([...new Set([...messageIds,...previous])].slice(0,200)));}catch{}
   }
-  hasUnread=!read&&messageIds.some(id=>!previous.has(id));
+  hasUnread=pending||!read&&messageIds.some(id=>!previous.has(id));
   window.dispatchEvent(new Event('tianmo-mail-unread'));
  }
- async function checkUnread(){
+ async function checkUnread(force=false){
   if(window.gameFlowState!=='playing'||!window.TmCloud?.signedIn||window.TmCloud.offlineOnly||document.hidden){
    if(checkedAccount!==null&&(window.gameFlowState!=='playing'||window.TmCloud?.offlineOnly||!window.TmCloud?.signedIn)){
     checkedAccount=null;messageIds=[];hasUnread=false;
@@ -28,13 +30,14 @@ window.GMInbox=(()=>{
    return;
   }
   const account=entryAccount;
-  if(checking||checkedAccount===account&&Date.now()-checkedAt<60000)return;
+  if(checking||dialog?.open||!force&&checkedAccount===account&&Date.now()-checkedAt<15000)return;
+  const token=++sequence;
   checking=true;
   if(checkedAccount!==account){messageIds=[];hasUnread=false;}
   checkedAccount=account;checkedAt=Date.now();
   try{
    const messages=await window.TmCloud.getGMInbox();
-   if(window.gameFlowState==='playing')updateUnread(account,messages);
+   if(token===sequence&&window.gameFlowState==='playing')updateUnread(account,messages);
   }catch{}finally{checking=false;}
  }
  function open(){
@@ -71,7 +74,7 @@ window.GMInbox=(()=>{
   async function claimMail(mail,button){
    if(!box.open||entryAccount!==account||refresh.disabled||button.disabled)return;
    button.disabled=refresh.disabled=true;
-   status.textContent='道具領取中…';
+   status.textContent='獎勵領取中…';
    let message;
    try{
     await window.TmCloud.claimGMInboxMessage(mail.id);
@@ -88,6 +91,7 @@ window.GMInbox=(()=>{
     status.textContent='請登入雲端帳號後查看信件。';
     return;
    }
+   ++sequence;
    refresh.disabled=true;status.textContent='讀取信件中…';
    try{
     const messages=await window.TmCloud.getGMInbox();
@@ -96,16 +100,17 @@ window.GMInbox=(()=>{
     updateUnread(account,messages,true);
     list.replaceChildren();
     for(const mail of messages){
+     const diamond=mail.itemKey==='diamonds';
      const item=INTERFACE_CATALOG.items.find(row=>row.kind+':'+row.id===mail.itemKey);
      const card=el('article','dc-product');
      card.style.cssText='min-height:0;align-items:flex-start;text-align:left;gap:5px;padding:12px;overflow-wrap:anywhere';
      const time=Date.parse(mail.sentAt);
      card.append(el('h3','','GM 道具通知'),
-      el('span','',(item?.name||mail.itemKey)+' × '+mail.quantity.toLocaleString('zh-TW')),
-      el('span','dc-muted',mail.claimable?'可領取至目前角色的背包':mail.claimed?'已領取至背包':mail.delivered?'已送達帳號倉庫':'等待送入帳號倉庫'));
+      el('span','',(diamond?'鑽石':item?.name||mail.itemKey)+' × '+mail.quantity.toLocaleString('zh-TW')),
+      el('span','dc-muted',diamond?(mail.claimable?'可領取至目前角色的鑽石餘額':'鑽石已領取'):mail.claimable?'可領取至目前角色的背包':mail.claimed?'已領取至背包':mail.delivered?'已送達帳號倉庫':'等待送入帳號倉庫'));
      if(mail.reason)card.append(el('span','','發放原因：'+mail.reason));
      if(Number.isFinite(time))card.append(el('small','',formatDate.format(time)));
-     const action=el('button','dc-button',mail.claimable?'領取到背包':'刪除信件');
+     const action=el('button','dc-button',mail.claimable?(diamond?'領取鑽石':'領取到背包'):'刪除信件');
      action.type='button';
      action.onclick=mail.claimable?()=>claimMail(mail,action):()=>removeMail(mail,card,action);
      card.append(action);
@@ -129,9 +134,10 @@ window.GMInbox=(()=>{
  window.addEventListener('storage',event=>{
   if(event.key!==seenKey(entryAccount)||checkedAccount!==entryAccount)return;
   const previous=seen(entryAccount);
-  hasUnread=messageIds.some(id=>!previous.has(id));
+  hasUnread=pending||messageIds.some(id=>!previous.has(id));
   window.dispatchEvent(new Event('tianmo-mail-unread'));
  });
+ document.addEventListener('visibilitychange',()=>checkUnread(true));
  setInterval(checkUnread,15000);
  return {open,checkUnread,get unread(){return checkedAccount===entryAccount&&hasUnread;}};
 })();
