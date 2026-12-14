@@ -153,26 +153,44 @@ const OfflineIdle=(()=>{
    row.available-=count;
    spent.set(row.uid,(spent.get(row.uid)||0)+count);
   };
+  const items=new Map(INTERFACE_CATALOG.items.map(item=>[item.kind+':'+item.id,item]));
+  const isArrow=key=>items.get(key)?.type==='arrow';
+  const healingName=key=>window.NativePotions?.isHealing(key)?items.get(key)?.name:null;
+  const assistOffers=window.AssistSystem?.offlineRestock?.()||[];
   const enabled=new Set(Array.isArray(record.autoBuy)?record.autoBuy:[]);
-  const offers=new Map((window.AssistSystem?.offlineRestock?.()||[]).filter(offer=>enabled.has(offer.key))
+  const offers=new Map(assistOffers.filter(offer=>enabled.has(offer.key))
    .map(offer=>[offer.key,offer]));
   // 舊的離線紀錄未列入自動補血，沿用此角色已啟用的補血設定。
-  for(const offer of window.AutoPotion?.offlineRestock?.()||[])offers.set(offer.key,offer);
-  const required=Object.entries(record.supplies||{}).filter(([key,count])=>
-   Number.isSafeInteger(count)&&count>0&&!!window.ITEM_USE_RULES?.definitions?.[key]?.stackable)
-   .map(([key,count])=>({key,count,available:rows.reduce((sum,row)=>sum+(row.key===key?row.available:0),0),offer:offers.get(key)}));
+  const healingOffers=new Map((window.AutoPotion?.offlineRestock?.()||[]).map(offer=>[healingName(offer.key),offer]));
+  const arrowOffer=assistOffers.find(offer=>isArrow(offer.key));
+  const supplies=new Map();
+  for(const [key,count] of Object.entries(record.supplies||{})){
+   if(!Number.isSafeInteger(count)||count<=0||!window.ITEM_USE_RULES?.definitions?.[key]?.stackable||
+    window.ItemEffects?.parse({key,item:items.get(key)})?.kind==='exp')continue;
+   const arrow=isArrow(key),healing=healingName(key),group=arrow?'arrow':healing?'healing:'+healing:key;
+   if(!supplies.has(group)){
+    const inventory=rows.filter(row=>row.key===key||(arrow&&isArrow(row.key))||(healing&&healingName(row.key)===healing));
+    supplies.set(group,{name:arrow?'箭矢':items.get(key)?.name||key,count:0,inventory,
+     available:inventory.reduce((sum,row)=>sum+row.available,0),offer:arrow?arrowOffer:healing?healingOffers.get(healing):offers.get(key),
+     essential:arrow||!!healing});
+   }
+   supplies.get(group).count+=count;
+  }
+  const required=[...supplies.values()].filter(row=>row.essential);
+  const optional=[...supplies.values()].filter(row=>!row.essential);
   const money=rows.find(row=>row.key==='etcitem:40308')?.available||0;
-  function purchasePlan(time){
+  function purchasePlan(time,includeOptional=false){
    let cost=0;
    const stock=[],orders=[];
-   for(const {key,count,available,offer} of required){
+   for(const {count,available,offer,essential} of includeOptional?[...required,...optional]:required){
     if(!offer)continue;
     const used=Math.floor(count*time/duration+1e-8);
     const missing=Math.max(0,Math.ceil(count*time/duration-1e-8)-available);
     if(!missing)continue;
     const batches=Math.ceil(missing/offer.count),quantity=batches*offer.count;
+    if(!essential&&cost+batches*offer.cost>money)continue;
     const remaining=quantity-Math.max(0,used-available);
-    if(remaining)stock.push({key,count:remaining});
+    if(remaining)stock.push({key:offer.key,count:remaining});
     orders.push({name:offer.name,count:quantity});
     cost+=batches*offer.cost;
    }
@@ -185,15 +203,15 @@ const OfflineIdle=(()=>{
    if(purchasePlan(candidate).cost<=money)low=candidate;
    else high=candidate-1;
   }
-  const huntingMs=low,restock=purchasePlan(huntingMs);
+  const huntingMs=low,restock=purchasePlan(huntingMs,true);
   const shortage=huntingMs===ms?'':huntingMs<stockedMs?'天幣不足以購買補給':
    required.filter(({count,available,offer})=>!offer&&Math.floor(available*duration/count)===stockedMs)
-    .map(({key})=>rows.find(row=>row.key===key)?.item?.name||INTERFACE_CATALOG.items.find(item=>item.kind+':'+item.id===key)?.name||key).join('、')+'不足';
-  for(const {key,count,available} of required){
+    .map(({name})=>name).join('、')+'不足';
+  for(const {inventory,count,available} of supplies.values()){
    let remaining=Math.min(available,Math.floor(count*huntingMs/duration+1e-8));
-   for(const row of rows){
+   for(const row of inventory){
     if(!remaining)break;
-    if(row.key!==key||!row.available)continue;
+    if(!row.available)continue;
     const amount=Math.min(remaining,row.available);use(row,amount);remaining-=amount;
    }
   }
