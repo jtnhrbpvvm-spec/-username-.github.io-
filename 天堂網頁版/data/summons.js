@@ -112,8 +112,6 @@ const Summons=(()=>{
   if(!['localhost','127.0.0.1'].includes(window.location.hostname))return null;
   return summonMythicPet(id,{reference:[45267,97022].includes(id)});
  }
- function trialPet(id){return summonMythicPet(id);}
- function recallTrialPet(){release(a=>a.kind==='pet');}
  function prepareShadow(skill){
   const appearance=window.OilParasolAppearance;
   const [x,y]=spot(worldX,worldY);
@@ -307,5 +305,5 @@ const Summons=(()=>{
  setInterval(tick,500);
  function snapshot(){const t=now();return allies.filter(a=>a.kind!=='shadow'&&a.kind!=='pet'&&a.kind!=='petReference'&&a.mob.hp).map(a=>({npcId:a.mob.spawn.npcId,hp:a.mob.hp,cost:a.cost,kind:a.kind,left:a.until===Infinity?null:Math.max(0,Math.round(a.until-t))}));}
  function restore(id,list){pending=Array.isArray(list)&&list.length?{id,list:list.filter(s=>s&&Number.isInteger(s.npcId)&&islandMonsterTemplates[s.npcId]&&s.hp>0).slice(0,12)}:null;}
- return {hatch,previewPet,trialPet,recallTrialPet,prepare,prepareShadow,activeShadow,update,drive,killed,restore,get snapshot(){return owner===window.activeCharacterId?snapshot():[];},release:()=>release(),get mobs(){return allies.map(a=>a.mob);},get list(){return allies.map(a=>({name:a.mob.spawn.npc.name,hp:a.mob.hp,kind:a.kind}))},get room(){return room();},hasRing:()=>hasRing(),useLast(){if(lastChosen===null)return false;chosen=lastChosen;return true;},get lastName(){return lastChosen===null?null:islandMonsterTemplates[RING_IDS[lastChosen]]?.name||null;}};
+ return {hatch,previewPet,prepare,prepareShadow,activeShadow,update,drive,killed,restore,get snapshot(){return owner===window.activeCharacterId?snapshot():[];},release:()=>release(),get mobs(){return allies.map(a=>a.mob);},get list(){return allies.map(a=>({name:a.mob.spawn.npc.name,hp:a.mob.hp,kind:a.kind}))},get room(){return room();},hasRing:()=>hasRing(),useLast(){if(lastChosen===null)return false;chosen=lastChosen;return true;},get lastName(){return lastChosen===null?null:islandMonsterTemplates[RING_IDS[lastChosen]]?.name||null;}};
 })();window.Summons=Summons;

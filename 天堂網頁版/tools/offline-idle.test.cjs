@@ -1,5 +1,25 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'../data',name),'utf8');
+test('離線一小時只有原藥效剩餘五分鐘享有加倍經驗',async()=>{
+ const f=fixture({mapId:0,ms:300000,kills:5,npcs:{45549:{count:5,exp:10}},potion:{left:300000,rate:2}},{offlineMinutes:60});
+ f.c.PlayerProgression.roll=(_,options)=>({experience:10*options.potionRate,loot:[]});
+ await f.claim();
+ assert.equal(f.granted[0].experience,650);
+});
+test('離線補給耗盡會縮短狩獵，開啟自動經驗藥水才從同一筆結算扣除',async()=>{
+ const f=fixture({mapId:0,ms:300000,kills:5,npcs:{45549:{count:5,exp:10}},supplies:{'etcitem:1':10},autoExp:true},{offlineMinutes:60});
+ f.c.ITEM_USE_RULES.definitions['etcitem:1']={stackable:true};
+ f.c.OwnedInventory.items=[
+  {uid:'arrow',key:'etcitem:1',count:10,item:{name:'箭矢'}},
+  {uid:'exp',key:'etcitem:2',count:2,item:{name:'經驗藥水'}}
+ ];
+ f.c.ItemEffects={parse:row=>row.uid==='exp'?{kind:'exp',sec:300,rate:2}:null};
+ f.c.PlayerProgression.roll=(_,options)=>({experience:10*options.potionRate,loot:[]});
+ let transaction;f.c.OwnedInventory.reward=(experience,loot,consume)=>{transaction={experience,consume};return true;};
+ await f.claim();
+ assert.equal(transaction.experience,100);
+ assert.deepEqual(Array.from(transaction.consume,entry=>[entry.uid,entry.count]),[['arrow',10],['exp',1]]);
+});
 function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
  const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],retries=[],rolled=[],granted=[],daily=[];
  let elapsed=0;

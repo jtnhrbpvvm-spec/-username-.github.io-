@@ -93,7 +93,7 @@ window.OwnedInventory=(()=>{
   }else refresh();
   return true;
  }
- function reward(gain,loot,consume=null){
+ function reward(gain,loot,consume=null,potionBuffs){
   const tdj=window.TdjSystems;
   const enchantLoot=tdj ? loot.filter(tdj.isEnchantLoot) : [];
   if(enchantLoot.length)loot=loot.filter(drop=>!tdj.isEnchantLoot(drop));
@@ -116,7 +116,7 @@ window.OwnedInventory=(()=>{
   window.activeCharacterExperience=experience;
   window.activeCharacterLevel=PlayerProgression.levelFor(experience);
   PlayerGrowth.advance(window.activeCharacterLevel);
-  const commit=()=>transact(next,{skills:DBGameRules.automaticSkills(job,window.activeCharacterLevel,skillState)});
+  const commit=()=>transact(next,{skills:DBGameRules.automaticSkills(job,window.activeCharacterLevel,skillState),potionBuffs});
   const result=enchantLoot.length?tdj.creditEnchantLoot(enchantLoot,commit):commit();
   if(!result){window.activeCharacterExperience=oldExperience;window.activeCharacterLevel=oldLevel;hp=previousVitals.hp;mp=previousVitals.mp;maxHp=previousVitals.maxHp;maxMp=previousVitals.maxMp;window.activeVitalGrowth=previousVitals.growth;sync();}
   return result;
@@ -124,9 +124,11 @@ window.OwnedInventory=(()=>{
  function consumeArrow(){
   const next=clone(entries),index=next.findIndex(e=>definition(e).type==='arrow');
   if(index<0)return false;
-  const arrowUid=next[index].uid;
+  const {uid:arrowUid,key}=next[index];
   if(--next[index].count===0)next.splice(index,1);
-  return transact(next,{arrowUid});
+  if(!transact(next,{arrowUid}))return false;
+  window.OfflineIdle?.onSupply(key,1);
+  return true;
  }
  function activate(rows=[],storage=[],skills={ids:[],element:''},collected=[]){const error=validate(rows,job,level());if(error)throw Error(error);owner=window.activeCharacterId||'';entries=clone(capEquipmentEnchants(rows));collection=[...new Set((Array.isArray(collected)?collected:[]).filter(key=>['weapon','armor'].includes(catalog.get(key)?.kind)))];warehouse=clone(capEquipmentEnchants(storage));skillState=DBGameRules.automaticSkills(job,level(),clone(skills));cooldowns.clear();CharacterActions.reset(visualMode(entries));sync()}
  function learnSkill(uid,skill){
@@ -161,7 +163,8 @@ window.OwnedInventory=(()=>{
  function castCost(skill,nextHp){
   const next=clone(entries);
   if(skill.enchantUid){const row=next.find(e=>e.uid===skill.enchantUid&&e.slot==='weapon'&&e.key.startsWith('weapon:'));if(!row||(row.enchant||0)>=6)return false;row.enchant=(row.enchant||0)+1;}
-  if(skill.arrows){let left=skill.arrows;for(const row of [...next])if(definition(row).type==='arrow'){const n=Math.min(left,row.count);if(!deduct(next,row.uid,n))return false;left-=n;if(!left)break;}if(left)return false;}
+  const arrows=[];
+  if(skill.arrows){let left=skill.arrows;for(const row of [...next])if(definition(row).type==='arrow'){const n=Math.min(left,row.count);if(!deduct(next,row.uid,n))return false;arrows.push([row.key,n]);left-=n;if(!left)break;}if(left)return false;}
   const mpCost=window.PlayerAbilityRules?.manaCost(skill)??skill.mp;
   if(mp<mpCost||hp<=skill.hp)return false;
   if(skill.materialCount){
@@ -176,7 +179,9 @@ window.OwnedInventory=(()=>{
    }
    if(remaining)return false;
   }
-  return transact(next,{hp:nextHp??hp-skill.hp,mp:mp-mpCost});
+  if(!transact(next,{hp:nextHp??hp-skill.hp,mp:mp-mpCost}))return false;
+  for(const [key,count] of arrows)window.OfflineIdle?.onSupply(key,count);
+  return true;
  }
  // unid：怪物掉落的祝福／詛咒物品先未鑑定（blessed-item-names.js 給 baseName；item-identify.js 鑑定）
  function nextItemUid(rows){
@@ -334,6 +339,19 @@ window.OwnedInventory=(()=>{
   return true;
  }
  function use(uid){
+  const entry=entries.find(row=>row.uid===uid);
+  const result=useItem(uid);
+  if(result===true&&entry&&!entry.slot){
+   const item=definition(entry), rule=config(entry);
+   const isExp=window.ItemEffects?.isExp({key:entry.key,item});
+   const remaining=entries.find(row=>row.uid===uid)?.count||0;
+   if(!isExp&&(item.type==='food'||item.type==='potion'||rule.useType==='food'||rule.useType==='potion')&&remaining<entry.count){
+    window.OfflineIdle?.onSupply(entry.key,entry.count-remaining);
+   }
+  }
+  return result;
+ }
+ function useItem(uid){
   if(window.gameFlowState!=='playing'||owner!==window.activeCharacterId)return false;const e=entries.find(i=>i.uid===uid);if(!e){toast('背包中沒有這個物品。');return false}if(CharacterActions.dead){toast('倒地時無法使用物品。');return false}
   if(e.key==='etcitem:990103'){
    const current=Number(window.activeCharacterExperience)||0,target=PlayerProgression.experienceForLevel(10);

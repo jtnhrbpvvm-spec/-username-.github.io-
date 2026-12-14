@@ -41,7 +41,19 @@ const OfflineIdle=(()=>{
     entry.levels[level]=(entry.levels[level]||0)+1;
    }
   }
-  return {kills:current.events.length,npcs,sampleWindow:true};
+  current.supplies=(current.supplies||[]).filter(row=>row.at>cutoff);
+  const supplies={};
+  for(const {key,count} of current.supplies)supplies[key]=(supplies[key]||0)+count;
+  const buffs=window.activePotionBuffs;
+  const potion={left:Math.max(0,(Number(buffs?.exp)||0)-Date.now()),rate:Number(buffs?.expRate)||1};
+  return {kills:current.events.length,npcs,sampleWindow:true,supplies,potion,autoExp:!!window.AssistSystem?.snapshot?.expAuto};
+ }
+ function onSupply(key,count){
+  if(streak&&auto()&&streak.mapId===mapId()&&Number.isSafeInteger(count)&&count>0){
+   const at=performance.now(), supplies=streak.supplies??=[];
+   while(supplies.length&&supplies[0].at<=at-QUALIFY_MS)supplies.shift();
+   supplies.push({key,count,at});
+  }
  }
  // 擊殺紀錄（player-progression.js award 成功後呼叫）
  function onKill(mob){
@@ -133,23 +145,69 @@ const OfflineIdle=(()=>{
   }
   return count;
  }
+ function suppliesFor(record,ms,duration){
+  const rows=(OwnedInventory.items||[]).filter(row=>!row.slot).map(row=>({...row,available:row.count}));
+  const spent=new Map();
+  const use=(row,count)=>{
+   row.available-=count;
+   spent.set(row.uid,(spent.get(row.uid)||0)+count);
+  };
+  const required=Object.entries(record.supplies||{}).filter(([key,count])=>
+   Number.isSafeInteger(count)&&count>0&&!!window.ITEM_USE_RULES?.definitions?.[key]?.stackable);
+  const huntingMs=required.reduce((time,[key,count])=>{
+   const stock=rows.filter(row=>row.key===key).reduce((sum,row)=>sum+row.available,0);
+   return Math.min(time,stock*duration/count);
+  },ms);
+  for(const [key,count] of required){
+   let remaining=Math.floor(count*huntingMs/duration+1e-8);
+   for(const row of rows){
+    if(!remaining)break;
+    if(row.key!==key||!row.available)continue;
+    const amount=Math.min(remaining,row.available);use(row,amount);remaining-=amount;
+   }
+  }
+  const left=Math.min(MAX_MS,Math.max(0,Number(record.potion?.left)||0));
+  const rate=Math.min(20,Math.max(1,Number(record.potion?.rate)||1));
+  const auto=record.autoExp===true?rows.map(row=>({row,potion:window.ItemEffects?.parse(row)}))
+   .filter(({potion})=>potion?.kind==='exp'&&potion.rate>1&&potion.sec>=1).sort((a,b)=>b.potion.rate-a.potion.rate):[];
+  const segments=[{end:left,rate}];
+  let end=left,latest=null;
+  // Buy no supplies offline. Consume an XP potion only when it can affect at least one sampled kill.
+  const killRate=record.kills/duration;
+  while(end<huntingMs&&Math.floor(end*killRate)<Math.floor(huntingMs*killRate)){
+   const choice=auto.find(({row})=>row.available>0);
+   if(!choice)break;
+   const {row,potion}=choice;use(row,1);
+   end+=potion.sec*1000;segments.push({end,rate:potion.rate});latest=choice;
+  }
+  const potionBuffs=latest&&end>ms?{...window.activePotionBuffs,exp:Date.now()+end-ms,
+   expRate:latest.potion.rate,expIcon:latest.row.item?.icon||''}:undefined;
+  const consume=[...spent].map(([uid,count])=>({uid,count}));
+  const names=consume.map(({uid,count})=>({name:rows.find(row=>row.uid===uid).item?.name||uid,count}));
+  return {huntingMs,segments,consume,names,potionBuffs};
+ }
  function simulate(record,ms){
   const duration=sampleDuration(record);
-  const kills=duration>0?Math.floor(record.kills*ms/duration):0;
-  const dailyKills=duration>0?Math.min(kills,Math.floor(dailySampleCount(record)*ms/duration)):0;
+  const supplies=duration>0?suppliesFor(record,ms,duration):{huntingMs:0,segments:[],consume:[],names:[]};
+  const {huntingMs,segments}=supplies;
+  const kills=duration>0?Math.floor(record.kills*huntingMs/duration):0;
+  const dailyKills=duration>0?Math.min(kills,Math.floor(dailySampleCount(record)*huntingMs/duration)):0;
   const pool=Object.entries(record.npcs||{}).filter(([,n])=>n.count>0).map(([id,n])=>({count:n.count,mob:offlineMonster(record,+id,n)})),total=pool.reduce((s,n)=>s+n.count,0);
   let experience=0;const loot=new Map();
+  let segment=0;
   for(let i=0;i<kills&&total;i++){
    let r=Math.random()*total,pick=pool[0];for(const p of pool){r-=p.count;if(r<0){pick=p;break}}
-   const res=PlayerProgression.roll(pick.mob());
+   const at=(i+1)*duration/record.kills;
+   while(segment<segments.length&&at>segments[segment].end)segment++;
+   const res=PlayerProgression.roll(pick.mob(),{potionRate:segments[segment]?.rate??1});
    experience+=res.experience;for(const d of res.loot){const o=loot.get(d.key)||{key:d.key,count:0,name:d.name};o.count+=d.count;loot.set(d.key,o)}
   }
-  return {kills,dailyKills,experience,loot:[...loot.values()]};
+  return {kills,dailyKills,experience,loot:[...loot.values()],...supplies};
  }
  function grant(result){
   const stack=key=>ITEM_USE_RULES.definitions[key]?.stackable;
   const tries=[result.loot,result.loot.filter(d=>stack(d.key)),[]];
-  for(const loot of tries)if(OwnedInventory.reward(result.experience,loot))return {loot,dropped:result.loot.length-loot.length};
+  for(const loot of tries)if(OwnedInventory.reward(result.experience,loot,result.consume,result.potionBuffs))return {loot,dropped:result.loot.length-loot.length};
   return null;
  }
  const fmt=ms=>{const m=Math.floor(ms/60000);return (m>=60?Math.floor(m/60)+' 小時 ':'')+(m%60)+' 分鐘'};
@@ -180,11 +238,13 @@ const OfflineIdle=(()=>{
   const result=simulate(record,ms),before=window.activeCharacterLevel,got=grant(result);
   pending=false;
   if(!got){panel('離線掛機獎勵',[uiElement('p','','獎勵尚未領取，請確認背包與存檔後再試。'),btn('重試',()=>claim(id,resume))]);return}
-  save(resume?{...record,serverTime:now}:null);
+  save(resume?{...record,serverTime:now,potion:{left:Math.max(0,(Number(window.activePotionBuffs?.exp)||0)-Date.now()),rate:Number(window.activePotionBuffs?.expRate)||1}}:null);
   if(result.dailyKills>0)window.DailyQuests?.bump('kill',result.dailyKills);
   const lines=[uiElement('p','','掛機地圖：'+record.name),uiElement('p','','離線時間：'+fmt(ms)+(gap>MAX_MS?'（最多計算 12 小時）':'')),uiElement('p','','擊殺：'+result.kills.toLocaleString()+' 隻（依掛機時每分鐘 '+(record.kills/sampleDuration(record)*60000).toFixed(1)+' 隻）'),uiElement('p','','經驗 +'+result.experience.toLocaleString()+(window.activeCharacterLevel>before?'　升至 Lv. '+window.activeCharacterLevel:''))];
   if(got.loot.length)lines.push(uiElement('p','','道具：'+got.loot.map(d=>d.name+' × '+d.count.toLocaleString()).join('、')));else if(!result.loot.length)lines.push(uiElement('p','','道具：沒有掉落'));
   if(got.dropped)lines.push(uiElement('p','','背包放不下，有 '+got.dropped+' 種道具沒有領到。'));
+  if(result.huntingMs<ms)lines.push(uiElement('p','','補給不足，有效狩獵時間 '+fmt(result.huntingMs)+'。'));
+  if(result.names.length)lines.push(uiElement('p','','消耗：'+result.names.map(row=>row.name+' × '+row.count).join('、')));
   panel('離線掛機獎勵',lines);updateReferenceHud?.();
  }
  async function claimCloud(id,resume,retries=4){
@@ -229,6 +289,8 @@ const OfflineIdle=(()=>{
      uiElement('p','','掛機地圖：'+(WorldMaps.name(record.mapId)||'地圖 '+record.mapId)),
      uiElement('p','','離線時間：'+fmt(ms)),
      uiElement('p','','擊殺 '+reward.kills.toLocaleString()+' 隻，經驗 +'+reward.experience.toLocaleString()),
+     ...(reward.huntingMs<ms?[uiElement('p','','補給不足，有效狩獵時間 '+fmt(reward.huntingMs)+'。')]:[]),
+     ...(reward.names.length?[uiElement('p','','消耗：'+reward.names.map(row=>row.name+' × '+row.count).join('、'))]:[]),
      uiElement('p','','道具：'+(got.loot.map(row=>row.name+' × '+row.count.toLocaleString()).join('、')||'沒有掉落'))
     ]);
    }
@@ -247,7 +309,7 @@ const OfflineIdle=(()=>{
  setInterval(tick,1000);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)beat(true);else if(window.gameFlowState==='playing'&&streak?.qualified)claim(window.activeCharacterId,true)});
  window.addEventListener('pagehide',()=>beat(true));
- return {onKill,serverTime,get grantingReceipt(){return grantingReceipt;},get record(){return load()},get streak(){
+ return {onKill,onSupply,serverTime,get grantingReceipt(){return grantingReceipt;},get record(){return load()},get streak(){
   return streak&&{...sample(streak),mapId:streak.mapId,name:streak.name,qualified:streak.qualified,elapsed:performance.now()-streak.start};
  }};
 })();window.OfflineIdle=OfflineIdle;

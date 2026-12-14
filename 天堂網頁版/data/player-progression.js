@@ -77,7 +77,7 @@ const PlayerProgression = (() => {
       result.push({id:drop.id,key:item.kind+':'+item.id,name:item.name,icon:item.icon,source,...dropChance(mob,drop,weekendActive),min:Math.floor(Math.min(drop.min,drop.max)*(coin?adenaRate:1)),max:Math.floor(Math.max(drop.min,drop.max)*(coin?adenaRate:1))});
     }return result;
   }
-  function roll(mob){
+  function roll(mob,{potionRate=window.ItemEffects?.expRate()||1}={}){
     const loot=[],weekendActive=rates.weekend&&weekend();
     const adenaRate=weekendActive?(rates.WeekendRateDropAdena??rates.RateDropAdena):rates.RateDropAdena;
     const xpRate=weekendActive?(rates.WeekendRateXp??rates.RateXp):rates.RateXp;
@@ -92,7 +92,7 @@ const PlayerProgression = (() => {
       if(count>0)loot.push({key:item.kind+':'+item.id,count,name:item.name});
     }
     loot.push(...DBGameRules.killRewards(mob)); loot.push(...(window.TdjSystems?.dolls.potionDrop(mob)||[])); loot.push(...(window.TowerScrolls?.drop(mob)||[])); // 傲慢之塔卷軸／傳送符 // 2026-11-22 魔法娃娃成長藥劑：BOSS 必掉 1～3、一般怪 0.3%
-    return {experience:Math.max(0,Math.floor(mob.spawn.npc.exp*xpRate*DBGameRules.xpMultiplier(window.activeCharacterLevel)*(window.ItemEffects?.expRate()||1)*(1+(window.SoulRings?.bonuses().exp||0)/100))),loot}; // 經驗藥水倍率
+    return {experience:Math.max(0,Math.floor(mob.spawn.npc.exp*xpRate*DBGameRules.xpMultiplier(window.activeCharacterLevel)*potionRate*(1+(window.SoulRings?.bonuses().exp||0)/100))),loot};
   }
   function award(mob){
     if(window.gameFlowState!=='playing'||CharacterActions.dead||OwnedInventory.owner!==window.activeCharacterId)return false;
