@@ -464,6 +464,7 @@ const TmCloud=(()=>{
       window.TdjSystems?.invalidateSavedState(id);
      }
      enter();
+     syncPresence();
     }
    }).catch(error=>{
     selectionMessage(offlineOnly?offlineOnlyMessage:error.message==='TM_CHARACTER_DISABLED'?'此角色已停用，請聯絡 GM。':error.message==='TM_FORMAT'?'本次角色存檔未通過驗證，請聯絡 GM。':'無法同步角色資料，請確認網路後重試。');
@@ -471,7 +472,9 @@ const TmCloud=(()=>{
     .finally(()=>{enterSyncing=false;});
    return false;
   }
-  return enter();
+  const entered=enter();
+  syncPresence();
+  return entered;
  }
  async function login(email,password){
   if(authBusy||recoveryOpen)return false;
@@ -520,6 +523,22 @@ const TmCloud=(()=>{
    throw error;
   }
  }
+ const presenceSession=crypto.randomUUID();
+ let presenceCharacter=null,presenceAt=0,presenceFlight=null;
+ function syncPresence(leaving=false){
+  if(presenceFlight)return leaving?presenceFlight.then(()=>syncPresence(true)):presenceFlight;
+  if(!user)return Promise.resolve();
+  const id=!leaving&&!offlineOnly&&window.gameFlowState==='playing'?window.activeCharacterId:null;
+  const previous=presenceCharacter;
+  if(id===previous&&(!id||Date.now()-presenceAt<60000))return Promise.resolve();
+  presenceCharacter=id;
+  presenceAt=Date.now();
+  presenceFlight=(async()=>{
+   if(previous&&previous!==id)await rpc('tm_update_player_presence',{p_character:previous,p_session:presenceSession,p_online:false}).catch(()=>{});
+   if(id)await rpc('tm_update_player_presence',{p_character:id,p_session:presenceSession,p_online:true}).catch(()=>{});
+  })().finally(()=>{presenceFlight=null;});
+  return presenceFlight;
+ }
  async function logout(){
   if(offlineOnly){offlineOnly=false;return prevLogout();}
   if(!user)return prevLogout();
@@ -528,6 +547,7 @@ const TmCloud=(()=>{
   try{
    if((progressEnabled||assetsEnabled)&&window.gameFlowState==='playing')saveActiveCharacter();
    await flush();
+   await syncPresence(true);
    const {error}=await (await sdk()).auth.signOut({scope:'local'});
    if(error)throw error;
    user=null;revision=0;acknowledged='';progressQueue.clear();mercAssetDebits.clear();assetBaseline=null;
@@ -1133,6 +1153,7 @@ const TmCloud=(()=>{
  });
  if(assetsEnabled)setInterval(()=>{
   if(user&&window.gameFlowState==='playing')flush().catch(()=>{});
+  if(!authBusy)syncPresence();
  },20000);
  if(checkpointEnabled)setInterval(()=>{
   if(user&&window.gameFlowState==='playing')saveActiveCharacter();

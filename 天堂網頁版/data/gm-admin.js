@@ -27,11 +27,44 @@ async function request(path,data) {
  return result;
 }
 const rpc = (name,data) => request('/rest/v1/rpc/'+name,data);
+const onlineDrawer=document.querySelector('#online-players');
+const onlineList=document.querySelector('#online-player-list');
+const onlineCount=document.querySelector('#online-player-count');
+const onlineStatus=document.querySelector('#online-player-status');
+const onlineRefresh=document.querySelector('#refresh-online-players');
+let onlineRequest=0;
+async function refreshOnlinePlayers(){
+ if(!token||!onlineDrawer.open||onlineRefresh.disabled)return;
+ const requestId=++onlineRequest;
+ onlineRefresh.disabled=true;
+ onlineStatus.textContent='讀取連線玩家…';
+ try{
+  const players=await rpc('tm_gm_online_players',{});
+  if(requestId!==onlineRequest)return;
+  onlineList.replaceChildren(...players.map(player=>{
+   const line=document.createElement('li');
+   line.append(player.name+'｜'+player.role+'｜ID '+player.characterId);
+   if(player.gm){const badge=document.createElement('strong');badge.textContent=' GM';line.append(badge);}
+   return line;
+  }));
+  onlineCount.textContent='（'+players.length+'）';
+  onlineStatus.textContent=players.length?'':'目前沒有連線玩家。';
+ }catch(error){
+  if(requestId!==onlineRequest)return;
+  onlineCount.textContent='';onlineList.replaceChildren();
+  onlineStatus.textContent=/tm_gm_online_players/.test(error.message)?'連線玩家功能尚未部署。':error.message;
+ }finally{if(requestId===onlineRequest)onlineRefresh.disabled=false;}
+}
+onlineDrawer.addEventListener('toggle',refreshOnlinePlayers);
+onlineRefresh.onclick=refreshOnlinePlayers;
+setInterval(()=>{if(!document.hidden)refreshOnlinePlayers();},30000);
 function showError(error) {
  statusLine.textContent = error.message==='TM_GM_REQUIRED'?'此帳號沒有 GM 權限。':error.message;
 }
 function logout() {
  token='';
+ onlineRequest++;onlineRefresh.disabled=false;onlineDrawer.open=false;
+ onlineList.replaceChildren();onlineCount.textContent=onlineStatus.textContent='';
  selected=null;
  document.querySelector('#target').textContent='尚未選取玩家';
  document.querySelector('#results').replaceChildren();
@@ -72,30 +105,6 @@ function characterSafety(player,row){
     '帳號的網路功能可使用';
   }catch(error){accountStatus.textContent=error.message;}
  }
-function accountCheckIn(player){
- const section=document.createElement('section');
- const button=document.createElement('button');
- const progress=document.createElement('p');
- const history=document.createElement('ul');
- button.type='button';button.textContent='查詢帳號簽到';
- progress.setAttribute('role','status');
- button.onclick=async()=>{
-  button.disabled=true;progress.textContent='讀取帳號簽到…';history.replaceChildren();
-  try{
-   const result=await rpc('tm_gm_account_check_in',{p_user:player.userId});
-   progress.textContent='累計 '+result.days+' / 30 天｜最後簽到 '+(result.lastDay||'尚無紀錄');
-   for(const entry of result.history){
-    const line=document.createElement('li');
-    const item=catalog.get('etcitem:'+entry.itemId)||'道具 '+entry.itemId;
-    line.textContent=entry.date+'｜第 '+entry.day+' 天｜'+item+' × '+entry.quantity+'｜角色 ID '+entry.characterId;
-    history.append(line);
-   }
-  }catch(error){progress.textContent=error.message;}
-  finally{button.disabled=false;}
- };
- section.append(button,progress,history);
- return section;
-}
  async function update(command){
   status.textContent='讀取角色狀態…';action.disabled=true;
   try{
@@ -123,6 +132,30 @@ function accountCheckIn(player){
  section.append(status,reason,action,logs,accountStatus);
  return section;
  }
+function accountCheckIn(player){
+ const section=document.createElement('section');
+ const button=document.createElement('button');
+ const progress=document.createElement('p');
+ const history=document.createElement('ul');
+ button.type='button';button.textContent='查詢帳號簽到';
+ progress.setAttribute('role','status');
+ button.onclick=async()=>{
+  button.disabled=true;progress.textContent='讀取帳號簽到…';history.replaceChildren();
+  try{
+   const result=await rpc('tm_gm_account_check_in',{p_user:player.userId});
+   progress.textContent='累計 '+result.days+' / 30 天｜最後簽到 '+(result.lastDay||'尚無紀錄');
+   for(const entry of result.history){
+    const line=document.createElement('li');
+    const item=catalog.get('etcitem:'+entry.itemId)||'道具 '+entry.itemId;
+    line.textContent=entry.date+'｜第 '+entry.day+' 天｜'+item+' × '+entry.quantity+'｜角色 ID '+entry.characterId;
+    history.append(line);
+   }
+  }catch(error){progress.textContent=error.message;}
+  finally{button.disabled=false;}
+ };
+ section.append(button,progress,history);
+ return section;
+}
 const search=document.querySelector('#player-search');
 search.onsubmit=async event=>{
  event.preventDefault();

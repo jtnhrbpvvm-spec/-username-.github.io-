@@ -9,6 +9,11 @@
  section,form{display:grid;gap:.7rem;margin-bottom:1.2rem;padding:1rem;border:1px solid #56606d;border-radius:.5rem}
  label{display:grid;gap:.3rem}input,select,button,textarea{font:inherit;padding:.55rem}
  button{width:fit-content}h2{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+ #online-players{border:1px solid #56606d;border-radius:.5rem;padding:.7rem}
+ #online-players summary{cursor:pointer;font-weight:600}
+ #online-player-list{list-style:none;margin:.6rem 0 0;padding:0;max-height:18rem;overflow:auto}
+ #online-player-list li{padding:.5rem 0;border-top:1px solid #39434e;overflow-wrap:anywhere}
+ #online-player-list strong{color:#f2d186}
 </style>
 <h1>天堂 GM 管理</h1>
 <form id="sign-in">
@@ -21,6 +26,12 @@
  <button id="sign-out">登出</button>
  <form id="player-search">
   <h2>查詢玩家與裝備</h2>
+  <details id="online-players">
+   <summary>連線玩家 <span id="online-player-count"></span></summary>
+   <p id="online-player-status" role="status"></p>
+   <button id="refresh-online-players" type="button">重新整理</button>
+   <ul id="online-player-list"></ul>
+  </details>
   <label>角色名稱<input name="name"></label><button>查詢</button>
   <div id="results"></div>
  </form>
@@ -50,5 +61,5 @@
 <script src="data/interface-catalog.js"></script>
 <script src="data/item-use-data.js"></script>
 <script src="data/daily-items.js?v=raffle-warehouse1"></script>
-<script src="data/gm-admin.js?v=character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in1" defer></script>
+<script src="data/gm-admin.js?v=character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1" defer></script>
 </html>
