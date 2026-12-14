@@ -39,25 +39,13 @@ const DailyQuests=(()=>{
   return near.sort((a,b)=>a.id-b.id);
  }
  const huntLabel=m=>EVA_STARFISH.has(m.id)?EVA_STARFISH_LABEL:'擊殺 '+m.name;
- function dropTask(order,pick){
-  const candidates=[];
-  for(const m of order){
-   const seen=new Set();
-   for(const drop of PlayerProgression.dropInfo({spawn:m.spawn})){
-    if(drop.source!=='monster'||drop.id===40308||drop.baseChance<10000||drop.max<1||seen.has(drop.key))continue;
-    seen.add(drop.key);
-    candidates.push({type:'drop',target:m.id,itemKey:drop.key,count:1,label:'從 '+m.name+' 取得 '+drop.name});
-   }
-  }
-  return candidates.length?pick(candidates):{type:'kill',count:1000,label:'累計擊殺 1,000 隻怪物'};
- }
  function generate(){
   const L=lv(),r=rng(dayKey()+'|'+window.activeCharacterId),pick=a=>a[Math.floor(r()*a.length)],pool=huntPool(L);
   const order=pool.map(m=>[r(),m]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
   let hi=0;
   const hunt=()=>{const m=order[hi++%order.length];return m?{type:'hunt',target:m.id,count:20+Math.floor(r()*3)*10,label:huntLabel(m)}:{type:'kill',count:50,label:'擊殺任意怪物'};};
   const killN=pick([1000,5000]);
-  const tasks=[{type:'kill',count:killN,label:'累計擊殺 '+killN.toLocaleString('en-US')+' 隻怪物'},hunt(),dropTask(order,pick),
+  const tasks=[{type:'kill',count:killN,label:'累計擊殺 '+killN.toLocaleString('en-US')+' 隻怪物'},hunt(),hunt(),
    L>=20?{type:'dungeon',count:30,label:'在地監擊殺怪物'}:hunt(),
    {type:'strong',count:10,label:'擊殺比自己等級高的怪物'},
    window.LocalServerClient?.online?{type:'merc',count:1,label:'雇用傭兵或派傭兵任務'}:hunt(),
@@ -68,11 +56,21 @@ const DailyQuests=(()=>{
   return {day:dayKey(),tasks:tasks.map((t,i)=>({id:i,progress:0,done:false,...t})),chest:false,claimed:0};
  }
  function updateSavedHunts(){
-  const allowedIds=new Set(islandMonsterSpawns.filter(eligibleSpawn).map(s=>s.npcId));
+  const eligible=new Map(islandMonsterSpawns.filter(eligibleSpawn).map(s=>[s.npcId,s.npc||islandMonsterTemplates[s.npcId]]));
   let changed=false;
   for(const task of state.tasks){
-   if(task.type!=='hunt'||task.done)continue;
-   if(!allowedIds.has(task.target)){
+   if(task.done)continue;
+   if(task.type==='drop'){
+    const npc=eligible.get(task.target);
+    if(npc)Object.assign(task,{type:'hunt',label:huntLabel({id:task.target,name:npc.name}),count:20,progress:0});
+    else{
+     Object.assign(task,{type:'kill',label:'擊殺任意怪物',count:20,progress:0});
+     delete task.target;
+    }
+    delete task.itemKey;changed=true;continue;
+   }
+   if(task.type!=='hunt')continue;
+   if(!eligible.has(task.target)){
     Object.assign(task,{type:'kill',label:'擊殺任意怪物',count:Math.max(20,task.count),progress:0});
     delete task.target;changed=true;
    }else if(EVA_STARFISH.has(task.target)&&task.label!==EVA_STARFISH_LABEL){
@@ -112,7 +110,6 @@ const DailyQuests=(()=>{
   bump('kill');
   if(excludedMap(mob.spawn.mapId))return ok;
   bump('hunt',1,t=>matchesHunt(t.target,mob.spawn));
-  for(const item of mob.reward.loot)bump('drop',item.count,t=>t.target===mob.spawn.npcId&&t.itemKey===item.key);
   if((window.activeMapId||0)!==0&&(window.activeMapId||0)!==4)bump('dungeon');
   if(mob.spawn.npc.level>lv())bump('strong');
   return ok;
