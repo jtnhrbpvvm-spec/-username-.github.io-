@@ -71,6 +71,12 @@ const DBGameRules = (() => {
     ...[53,54,55,56].map(map=>[map,{ids:clothDrops,chance:20000}]),
     ...[35,36].map(map=>[map,{ids:dragonValleyGear,chance:2000}])
   ]);
+  const spiritTombElementDrops=new Map([
+    [350106,[45416,45508,45592]], // 土靈元素
+    [350107,[45419,45500,45591]], // 水靈元素
+    [350108,[45424,45511,45594]], // 火靈元素
+    [350109,[45418,45510,45593]] // 風靈元素
+  ].flatMap(([item,npcs])=>npcs.map(npc=>[npc,item])));
   const towerParasolDrops=new Map([
     [45513,980024],[45547,980029],[45606,980034],[45650,980039],
     [45652,980024],[45653,980029],[45654,980034],[45618,980039],
@@ -119,7 +125,8 @@ const DBGameRules = (() => {
     return [...floorsByItem].map(([id,floors])=>byId.get(id).name+'（'+[...floors].sort((a,b)=>a-b).join('、')+' 樓首領）');
   }
   const supplementalDropNames=(map,x,y)=>[
-    ...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y)
+    ...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y),
+    ...(map===430?new Set(spiritTombElementDrops.values()):[])
   ].map(id=>byId.get(id).name).concat(towerBossDropNames(map));
   const bossWeaponOwners=new Map([[58,[55182]],[59,[45618]],[121,[46141]]]);
   const isBossWeaponDrop=id=>bossWeaponOwners.has(id);
@@ -171,6 +178,8 @@ const DBGameRules = (() => {
     const dropsBlessingScroll=template?.kind==='L1Monster'&&template.level>=60&&!spawn.resident&&!spawn.ally&&!spawn.bot;
     const proof=39189;
     const enchantStone=boss?bossEnchantStoneByNpc.get(spawn.npcId):null;
+    const element=map===430&&template?.kind==='L1Monster'&&!spawn.resident&&!spawn.ally&&!spawn.bot
+      ?spiritTombElementDrops.get(spawn.npcId):null;
     return [
       // 2026-11-18 使用者：武魂結晶（39287）掉落提高 → 0.5% 改 5%（50000／1000000），數量仍 1～3；平均約 1 萬隻怪做一個下品武魂（結晶×1000）
       ...rows('怪物掉落全圖設置').map(row=>({id:row['道具'],min:row['最小量'],max:row['最大量'],chance:row['道具']===39287?50000:row['機率'],fixedRate:true})),
@@ -181,6 +190,7 @@ const DBGameRules = (() => {
       ...(boss?[{id:proof,min:1,max:1,chance:200000,fixedRate:true},...bossSupplyDrops,...bossEquipmentDrops]:[]),
       ...(dragonCaveMaterials.get(map)||[]).map(id=>({id,min:1,max:1,chance:20000,fixedRate:true})),
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
+      ...(element?[{id:element,min:1,max:1,chance:20000,fixedRate:true}]:[]),
       ...parasolDrops(map,spawn,template,boss),
       ...(window.LevelQuests?.drops(mob)||[]) // 等級任務補的掉落（data/level-quests.js）
     ].filter(drop=>drop.id!==39288&&!/娃娃/.test(byId.get(drop.id)?.name||''));
