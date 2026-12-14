@@ -196,10 +196,12 @@
   const header=pane.querySelector('.classic-window-header'),filter=pane.querySelector('.classic-filter'),scroll=pane.querySelector('.classic-grid-scroll'),grid=pane.querySelector('.classic-item-grid'),query=filter?.querySelector('input'),tools=pane.lastElementChild;
   const bar=tabs([['all','全部',OwnedInventory.items.length],['weapon','武器'],['armor','防具'],['etcitem','道具']],catalogKind,k=>{
    catalogKind=k;query?.dispatchEvent(new Event('input'))});
-  const info=el('div','qy-bag-info'),w=weightPct(),wd=el('div','w');wd.append('負重 ',el('b','',w+'%'),meter(w));const cap=el('span','cap');cap.append('格數 ',el('b','',OwnedInventory.items.length+'/'+(ITEM_USE_RULES.maxSizeExclusive-1)));const ac=el('span');ac.append('防禦 ',el('b','',String(previewArmorClass())));info.append(wd,cap,ac);
+  const info=el('div','qy-bag-info'),w=weightPct(),wd=el('div','w');wd.append('負重 ',el('b','',w+'%'),meter(w));const ac=el('span');ac.append('防禦 ',el('b','',String(previewArmorClass())));info.append(wd,ac);
   const foot=el('div','qy-bag-foot');if(filter)foot.append(filter);if(tools&&tools!==filter&&tools!==scroll&&!tools.classList.contains('classic-item-detail'))foot.append(tools);
   // 2026-11-17 使用者：背包用天地劫天堂客戶端的背包圖（Sprite.idx 538c.img，223×336，4×8 格），物品排在原圖格子裡、可捲動；下方 S.power／M.resist。
   const frame=el('div','qy-bagframe');if(scroll)frame.append(scroll);
+  const capacity=ITEM_USE_RULES.maxSizeExclusive-1;
+  frame.append(el('span','qy-bf-capacity','背包格數 '+OwnedInventory.items.length+' / '+capacity));
   {const p=PlayerClassStats.read(),d=window.NativeCombatRules?.defense?.()||{};const sp=el('span','qy-bf-sp',String(PlayerAbilityRules.intelligencePower(p.attributes?.int)+(p.sp||0))),mr=el('span','qy-bf-mr',String(d.mr||0));frame.append(sp,mr);}
   {const close=el('button','qy-bf-close');close.type='button';close.setAttribute('aria-label','關閉背包');close.onclick=()=>pane.querySelector('.classic-close')?.click();frame.append(close);} // 原圖左上角畫的「Close」也能按
   // 2026-11-17 使用者：原版道具框要看得清楚、分類放側邊 → 左側直排分類＋負重資訊，右側道具框用整個高度
@@ -289,6 +291,7 @@
  .qy-win.qy-bag .qy-bagframe .classic-item-grid .item-slot:not(.empty):hover,.qy-win.qy-bag .qy-bagframe .classic-item-grid .item-slot[aria-pressed=true]{border-color:#d7b464!important;box-shadow:inset 0 0 6px #d7b46488}
  .qy-bagframe .qy-bf-sp,.qy-bagframe .qy-bf-mr{position:absolute;top:91.4%;height:3.6%;display:flex;align-items:center;justify-content:center;font-size:4.6cqw;color:#f1e6c8;text-shadow:1px 1px 0 #000}
  .qy-bagframe .qy-bf-sp{left:34.5%;width:13%}.qy-bagframe .qy-bf-mr{left:72.2%;width:17.9%}
+ .qy-bagframe .qy-bf-capacity{position:absolute;top:1%;left:23.9%;width:61.4%;height:4.1%;display:grid;place-items:center;color:#f3d590;font:700 3.8cqw/1 system-ui;font-variant-numeric:tabular-nums;text-shadow:1px 1px 1px #000;white-space:nowrap;pointer-events:none}
  .qy-win.qy-bag.qy-bag-frameonly{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
  .qy-win.qy-bag.qy-bag-frameonly>.classic-window-header,.qy-bag-frameonly .qy-bag-side,.qy-bag-frameonly .qy-bag-foot{display:none!important}
  .qy-bag-frameonly .qy-bag-main{margin:0;gap:0;height:100%}
