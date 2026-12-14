@@ -22,7 +22,12 @@ const WorldMaps=(()=>{
  function activate(id){const m=get(id);if(!m)return false;window.activeMapId=id;island=m.info;scene=m.scene;terrain=m.terrain;root=m.root;cache.clear();terrainForegroundRoot.replaceChildren();terrainRasterView=null;renderedSceneView=null;paintedView=null;terrainDirty=true;sceneStarted=false;preview.src=m.preview?m.root+m.preview:blank;document.querySelector('.location strong').textContent=island.name;document.querySelector('.location small').textContent='MAP '+id;return true;}
  function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('目的地場景讀取失敗，天幣未扣除。'));img.src=src;});}
  async function prepare(id,x,y){if(window.NativeWorld)return NativeWorld.prepare(id,x,y);const m=get(id);if(!m||m.dungeon||!cell(id,x,y)||(cell(id,x,y)&128))throw Error('目的地目前無法抵達，天幣未扣除。');const dx=x-m.info.startX,dy=y-m.info.startY,px=(dx+dy)*24+(id===4?24:0),py=(dy-dx+m.info.width)*12;const rect=game.getBoundingClientRect(),z=viewportLayout(rect.width,rect.height).defaultZoom,rx=rect.width/(2*z)+400,ry=rect.height/z+400;const pages=m.scene.pages.filter(p=>p.pixelOrigin[0]<px+rx&&p.pixelOrigin[0]+3072>px-rx&&p.pixelOrigin[1]<py+ry&&p.pixelOrigin[1]+1536>py-ry);await Promise.all([loadImage(m.root+m.preview),...pages.flatMap(p=>[p.file,p.foreground].filter(Boolean).map(f=>loadImage(m.root+f)))]);return true;}
- function arrived(){IslandCombat.resetAfterTeleport();IslandCombat.stop();IslandMonsters.setTarget(null);cancelPointerGesture();stopMovement();cancelNavigation();resetMovementState();CharacterActions.reset(CharacterActions.weapon);recenter();refreshCharacter();updateTargetControls();}
+ function arrived({continueAuto=false}={}){
+  if(!continueAuto)IslandCombat.stop();
+  IslandCombat.resetAfterTeleport();
+  cancelPointerGesture();stopMovement();cancelNavigation();resetMovementState();
+  CharacterActions.reset(CharacterActions.weapon);recenter();refreshCharacter();updateTargetControls();
+ }
  // Cross-map move: load the destination first, then switch and save position (with `inventory` when the move also uses an item).
  async function travel(id,x,y,inventory=OwnedInventory.snapshot){
   await prepare(id,x,y);

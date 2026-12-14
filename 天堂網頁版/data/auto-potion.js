@@ -31,6 +31,12 @@ const AutoPotion=(()=>{
  function sync(){button.hidden=window.gameFlowState!=='playing';if(button.hidden)return;const n=count(),signature=[owner,state.key,state.skillId,state.enabled,state.threshold,state.homeEnabled,state.homeThreshold,n,mp].join('|');if(signature===lastSignature)return;lastSignature=signature;const skill=state.skillId?playerSkillData.skills[state.skillId]:null,item=skill?interfaceCatalog.skills.find(s=>s.id===state.skillId)||skill:catalog.get(state.key);button.replaceChildren();if(item)button.append(itemIcon(item));else button.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 3h6m-5 0v7L8 21a7 7 0 0 0 13 5 7 7 0 0 0 3-5L18 10V3M11 18h11"/></svg>';button.append(uiElement('small','',state.threshold+'%'));if(item)button.append(uiElement('b','',skill?'MP '+(window.PlayerAbilityRules?.manaCost(skill)??skill.mp):String(n)));button.title='自動補血：'+(item?item.name:'未選擇')+' · HP ≤ '+state.threshold+'% · '+(state.enabled?'開啟':'關閉')+(state.homeEnabled?'；HP ≤ '+state.homeThreshold+'% 自動回家':'');button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed',String(state.enabled));button.classList.toggle('empty',skill?mp<(window.PlayerAbilityRules?.manaCost(skill)??skill.mp):!n);position();}
  function configure(next,replace=false){if(window.gameFlowState!=='playing'||owner!==window.activeCharacterId)return false;const old=state;state=validate(replace?next:{...state,...next});if(state.enabled&&!state.key||state.second.enabled&&!state.second.key||state.magic.enabled&&!state.magic.skillId){state=old;return false;}if(!GameEntry.saveActive()){state=old;return false;}lastSignature='';sync();return true;}
  function potionCount(key){return OwnedInventory.items.reduce((count,item)=>count+(item.key===key&&!item.slot?item.count:0),0);}
+ function offlineRestock(){
+  if(!state||owner!==window.activeCharacterId||OwnedInventory.owner!==owner)return [];
+  const keys=new Set([state,state.second].filter(setting=>setting.enabled).map(setting=>setting.key));
+  return (window.AssistSystem?.healingOffers()||[]).filter(offer=>keys.has(offer.key))
+   .map(offer=>({...offer,name:catalog.get(offer.key).name}));
+ }
  function restock(key,manual=false){
   if(!key||OwnedInventory.owner!==owner||potionCount(key))return;
   const now=Date.now();
@@ -152,5 +158,5 @@ const AutoPotion=(()=>{
  }
  state=validate();
  setInterval(tick,100);
- return {activate,configure,tick,sync,open,close,healingControls,get snapshot(){return {...state,second:{...state.second},magic:{...state.magic},order:[...state.order]};}};
+ return {activate,configure,tick,sync,open,close,healingControls,offlineRestock,get snapshot(){return {...state,second:{...state.second},magic:{...state.magic},order:[...state.order]};}};
 })();window.AutoPotion=AutoPotion;

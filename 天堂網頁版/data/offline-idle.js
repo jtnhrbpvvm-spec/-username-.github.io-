@@ -46,7 +46,7 @@ const OfflineIdle=(()=>{
   for(const {key,count} of current.supplies)supplies[key]=(supplies[key]||0)+count;
   const buffs=window.activePotionBuffs;
   const potion={left:Math.max(0,(Number(buffs?.exp)||0)-Date.now()),rate:Number(buffs?.expRate)||1};
-  const autoBuy=(window.AssistSystem?.offlineRestock?.()||[]).map(offer=>offer.key);
+  const autoBuy=[...new Set([...(window.AssistSystem?.offlineRestock?.()||[]),...(window.AutoPotion?.offlineRestock?.()||[])].map(offer=>offer.key))];
   return {kills:current.events.length,npcs,sampleWindow:true,supplies,potion,autoBuy,autoExp:!!window.AssistSystem?.snapshot?.expAuto};
  }
  function onSupply(key,count){
@@ -156,6 +156,8 @@ const OfflineIdle=(()=>{
   const enabled=new Set(Array.isArray(record.autoBuy)?record.autoBuy:[]);
   const offers=new Map((window.AssistSystem?.offlineRestock?.()||[]).filter(offer=>enabled.has(offer.key))
    .map(offer=>[offer.key,offer]));
+  // 舊的離線紀錄未列入自動補血，沿用此角色已啟用的補血設定。
+  for(const offer of window.AutoPotion?.offlineRestock?.()||[])offers.set(offer.key,offer);
   const required=Object.entries(record.supplies||{}).filter(([key,count])=>
    Number.isSafeInteger(count)&&count>0&&!!window.ITEM_USE_RULES?.definitions?.[key]?.stackable)
    .map(([key,count])=>({key,count,available:rows.reduce((sum,row)=>sum+(row.key===key?row.available:0),0),offer:offers.get(key)}));
@@ -176,13 +178,17 @@ const OfflineIdle=(()=>{
    }
    return {cost,stock,orders};
   }
-  let low=0,high=Math.floor(required.reduce((time,{count,available,offer})=>offer?time:Math.min(time,available*duration/count),ms));
+  const stockedMs=Math.floor(required.reduce((time,{count,available,offer})=>offer?time:Math.min(time,available*duration/count),ms));
+  let low=0,high=stockedMs;
   while(low<high){
    const candidate=Math.floor((low+high+1)/2);
    if(purchasePlan(candidate).cost<=money)low=candidate;
    else high=candidate-1;
   }
   const huntingMs=low,restock=purchasePlan(huntingMs);
+  const shortage=huntingMs===ms?'':huntingMs<stockedMs?'天幣不足以購買補給':
+   required.filter(({count,available,offer})=>!offer&&Math.floor(available*duration/count)===stockedMs)
+    .map(({key})=>rows.find(row=>row.key===key)?.item?.name||INTERFACE_CATALOG.items.find(item=>item.kind+':'+item.id===key)?.name||key).join('、')+'不足';
   for(const {key,count,available} of required){
    let remaining=Math.min(available,Math.floor(count*huntingMs/duration+1e-8));
    for(const row of rows){
@@ -209,7 +215,7 @@ const OfflineIdle=(()=>{
    expRate:latest.potion.rate,expIcon:latest.row.item?.icon||''}:undefined;
   const consume=[...spent].map(([uid,count])=>({uid,count}));
   const names=consume.map(({uid,count})=>({name:rows.find(row=>row.uid===uid).item?.name||uid,count}));
-  return {huntingMs,segments,consume,names,potionBuffs,restock};
+  return {huntingMs,segments,consume,names,potionBuffs,restock,shortage};
  }
  function simulate(record,ms){
   const duration=sampleDuration(record);
@@ -273,7 +279,7 @@ const OfflineIdle=(()=>{
   const lines=[uiElement('p','','掛機地圖：'+record.name),uiElement('p','','離線時間：'+fmt(ms)+(gap>MAX_MS?'（最多計算 12 小時）':'')),uiElement('p','','擊殺：'+result.kills.toLocaleString()+' 隻（依掛機時每分鐘 '+(record.kills/sampleDuration(record)*60000).toFixed(1)+' 隻）'),uiElement('p','','經驗 +'+result.experience.toLocaleString()+(window.activeCharacterLevel>before?'　升至 Lv. '+window.activeCharacterLevel:''))];
   if(got.loot.length)lines.push(uiElement('p','','道具：'+got.loot.map(d=>d.name+' × '+d.count.toLocaleString()).join('、')));else if(!result.loot.length)lines.push(uiElement('p','','道具：沒有掉落'));
   if(got.dropped)lines.push(uiElement('p','','背包放不下，有 '+got.dropped+' 種道具沒有領到。'));
-  if(result.huntingMs<ms)lines.push(uiElement('p','','補給不足，有效狩獵時間 '+fmt(result.huntingMs)+'。'));
+  if(result.huntingMs<ms)lines.push(uiElement('p','',(result.shortage||'補給不足')+'，有效狩獵時間 '+fmt(result.huntingMs)+'。'));
   if(result.names.length)lines.push(uiElement('p','','消耗：'+result.names.map(row=>row.name+' × '+row.count).join('、')));
   lines.push(...restockLine(result));
   panel('離線掛機獎勵',lines);updateReferenceHud?.();
@@ -320,7 +326,7 @@ const OfflineIdle=(()=>{
      uiElement('p','','掛機地圖：'+(WorldMaps.name(record.mapId)||'地圖 '+record.mapId)),
      uiElement('p','','離線時間：'+fmt(ms)),
      uiElement('p','','擊殺 '+reward.kills.toLocaleString()+' 隻，經驗 +'+reward.experience.toLocaleString()),
-     ...(reward.huntingMs<ms?[uiElement('p','','補給不足，有效狩獵時間 '+fmt(reward.huntingMs)+'。')]:[]),
+     ...(reward.huntingMs<ms?[uiElement('p','',(reward.shortage||'補給不足')+'，有效狩獵時間 '+fmt(reward.huntingMs)+'。')]:[]),
      ...(reward.names.length?[uiElement('p','','消耗：'+reward.names.map(row=>row.name+' × '+row.count).join('、'))]:[]),
      ...restockLine(reward),
      uiElement('p','','道具：'+(got.loot.map(row=>row.name+' × '+row.count.toLocaleString()).join('、')||'沒有掉落'))

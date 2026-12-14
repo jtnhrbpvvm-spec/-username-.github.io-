@@ -557,7 +557,9 @@ const IslandMonsters = (() => {
   // 2026-11-19 iPhone 地監打怪每隔幾秒頓 70～100ms：打中／擊殺／換目標時原本「立刻」整層重畫怪物（含牆壁遮擋），
   //  同一格畫面內等於多畫 2～3 次。改成交給下一格畫面：沒在走時 monsterFrame 每格都會畫，走路中由場景排程一起畫。
   function visibleInViewport(mob){
-    const view=getRenderedSceneView();
+    const rendered=getRenderedSceneView();
+    // 背景掛機仍會移動，但瀏覽器可能暫停繪製，鏡頭需以目前人物位置推算。
+    const view=document.hidden&&rendered?sceneViewAt(rendered.width,rendered.height):rendered;
     if(!mob?.hp||mob.spawn.decoration||(mob.spawn.mapId||0)!==(window.activeMapId||0)||!view)return false;
     const step=mob.step;
     const phase=step?Math.max(0,Math.min(1,(movementTime()-step.start)/(step.end-step.start))):0;

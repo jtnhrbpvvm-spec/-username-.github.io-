@@ -314,7 +314,12 @@ const ClassBuffs=(()=>{
   if(!CharacterActions.play('skill'))return false;
   const t=now();cooldowns.set(id,t+(skill.reuse||0));invisible=kind==='invisible';
   IslandMonsters.playEffect(skill.gfx,mob?mob.x:worldX,mob?mob.y:worldY,t);
-  if(kind==='teleport'){if(OwnedInventory.applyChange(OwnedInventory.snapshot,{position:teleportPosition})){WorldMaps.arrived();window.DungeonPortals?.settle();IslandMonsters.playEffect(169,worldX,worldY,now());}}
+  if(kind==='teleport'){
+   if(!OwnedInventory.applyChange(OwnedInventory.snapshot,{position:teleportPosition}))return say('瞬間移動失敗，請再試一次。');
+   WorldMaps.arrived({continueAuto:true});
+   window.DungeonPortals?.settle();
+   IslandMonsters.playEffect(169,worldX,worldY,now());
+  }
   if(kind==='mother')WorldMaps.travel(4,33051,32337).then(ok=>{if(ok)window.DungeonPortals?.settle();});
   if(kind==='cure'||kind==='purify'){window.IslandNpcAi?.curePoison?.();if(window.playerItemState){delete playerItemState.poison;delete playerItemState.poisoned;}if(id===37)window.IslandNpcAi?.cureStone?.();}
   if(kind==='sense')say(mob.spawn.npc.name+'　體力 '+mob.hp+' / '+mob.spawn.npc.hp+'　等級 '+mob.spawn.npc.level);

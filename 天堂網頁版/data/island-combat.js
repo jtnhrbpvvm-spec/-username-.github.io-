@@ -2,6 +2,7 @@ const IslandCombat=(()=>{
   let mode=null,target=null,pending=null,owner=null,followUp=null,retaliation=null;
   const huntLimit=40;
   let returningToPoint=false,returnPointKey='',returnRetryAt=0;
+  let autoNoticeAt=-Infinity;
   const insideHuntPoint=(point,x,y)=>!point||Math.max(Math.abs(point.x-x),Math.abs(point.y-y))<=huntLimit;
   let autoScanRange=32;
   try{const saved=Number(localStorage.getItem('lineage-auto-range'));if(saved>=12&&saved<=48)autoScanRange=saved;}catch{}
@@ -25,13 +26,14 @@ const IslandCombat=(()=>{
     mode=null;target=null;retaliation=null;returningToPoint=false;returnPointKey='';returnRetryAt=0;
   }
   function begin(kind,mob){
-    if(window.gameFlowState!=='playing'||CharacterActions.dead||!TransformCards.canAttack())return false;
+    if(window.gameFlowState!=='playing'||CharacterActions.dead)return false;
     if(window.PlayerStall?.active){toast('擺攤中不能戰鬥，請先收攤。');return false;}
+    if(kind!=='auto'&&!TransformCards.canAttack())return false;
     if(kind!=='auto'&&!mob?.hp)return false;
     if(mob?.hp&&ranged()&&!bowTargetVisible(mob))return false;
     if(mob?.spawn.bot&&!window.FakePlayers?.canAttack(mob))return false;
     if(owner!==window.activeCharacterId){owner=window.activeCharacterId;pending=null;followUp=null;}
-    stop();mode=kind;target=mob||null;tick();return true;
+    stop();mode=kind;target=mob||null;autoNoticeAt=-Infinity;noTargetUntil=0;tick();return true;
   }
   function canRetaliate(mob){
     return mode==='auto'&&!!retaliation&&retaliation.mob===mob&&owner===window.activeCharacterId&&
@@ -59,12 +61,13 @@ const IslandCombat=(()=>{
     }
     return true;
   }
-  function walkTo(mob,range){
+  function walkTo(mob,range,approach=false){
     if(movementAnimating()||navigationPath.length)return true;
     const candidates=[];
     for(let dx=-range;dx<=range;dx++)for(let dy=-range;dy<=range;dy++){
       if(!dx&&!dy)continue;
       const x=mob.x+dx,y=mob.y+dy;
+      if(approach&&x===worldX&&y===worldY)continue;
       if(tile(x,y)&&!(tile(x,y)&128)&&clearShot(x,y,mob.x,mob.y))candidates.push([x,y]);
     }
     candidates.sort((a,b)=>distance(...a)-distance(...b));
@@ -177,11 +180,6 @@ const IslandCombat=(()=>{
       returningToPoint=false;returnRetryAt=0;returnPointKey=key;
     }
     if(!point)return false;
-    if(point.mapId!==(window.activeMapId||0)){
-      if(navigationStepAllowed)cancelNavigation();
-      if(target){target=null;IslandMonsters.setTarget(null);}
-      return true;
-    }
     if(!returningToPoint&&insideHuntPoint(point,worldX,worldY))return false;
     if(!returningToPoint){
       returningToPoint=true;target=null;retaliation=null;IslandMonsters.setTarget(null);cancelNavigation();
@@ -190,8 +188,15 @@ const IslandCombat=(()=>{
     if(movementAnimating()||navigationPath.length||movementTime()<returnRetryAt)return true;
     if(!startAutoNavigation(findWalkingPath(worldX,worldY,point.x,point.y,{allowStep:autoPortalStep,maxNodes:16000}),autoPortalStep)){
       returnRetryAt=movementTime()+3000;
+      autoNotice('AUTO 無法走回掛機地點，請重新設定掛機地點。');
     }
     return true;
+  }
+  function autoNotice(message){
+    const now=performance.now();
+    if(now-autoNoticeAt<10000)return;
+    autoNoticeAt=now;
+    toast(message);
   }
   function tick(){
     const id=window.gameFlowState==='playing'?window.activeCharacterId:null;
@@ -227,7 +232,16 @@ const IslandCombat=(()=>{
       // 2026-11-19 手機：擊殺結算（經驗、掉寶、存檔、介面）和「找下一隻怪」擠在同一格會頓一下，找怪延到下一個節拍（0.1 秒）
       if(!target?.hp&&mode==='auto')return;
     }
-    if(mode&&!TransformCards.canAttack()){stop();return;}
+    if(mode&&!TransformCards.canAttack()){
+      if(mode!=='auto'){stop();return;}
+      if(navigationPath.length)cancelNavigation();
+      window.AssistSystem?.tick();
+      if(!TransformCards.canAttack()){
+        autoNotice(ranged()&&!OwnedInventory.items.some(e=>e.item.type==='arrow'&&e.count>0)
+          ?'AUTO 等待箭矢補給，請確認背包或自動購買箭矢設定。':'AUTO 無法使用目前武器攻擊，請確認變身與武器是否相容。');
+        return;
+      }
+    }
     if(!mode||pending||CharacterActions.attackBlocked())return;
     const huntPoint=mode==='auto'?window.AssistSystem?.huntPoint:null;
     if(mode==='auto'&&handleHuntReturn(huntPoint))return;
@@ -237,11 +251,11 @@ const IslandCombat=(()=>{
       if(performance.now()<noTargetUntil)return;
       {const r=Math.max(autoScanRange,attackRange()),ok=mob=>insideHuntPoint(huntPoint,mob.x,mob.y)&&!(retryAfter.get(mob)>movementTime())&&!window.AssistSystem?.skip(mob),first=window.AssistSystem?.prefer?.(); // 名單「優先打」先找（2026-11-18）
       target=pickAutoTarget(r,ok,first);} // 輔助系統怪物名單：不打／瞬移的怪不主動找
-      if(!target){noTargetUntil=performance.now()+500;return;}
+      if(!target){noTargetUntil=performance.now()+500;autoNotice('AUTO 找不到可走到的狩獵目標。');return;}
     }
     if(mode==='auto'&&ranged()&&!bowTargetVisible(target)){
       IslandMonsters.setTarget(null);
-      if(!walkTo(target,1)){
+      if(!walkTo(target,1,true)){
         retryAfter.set(target,movementTime()+3000);
         target=null;
       }
@@ -270,6 +284,6 @@ const IslandCombat=(()=>{
     CharacterActions.play('attack',{interruptMovement:true});
   }
   setInterval(tick,100);
-  function resetAfterTeleport(){const auto=mode==='auto';stop();pending=null;followUp=null;IslandMonsters.setTarget(null);if(auto)mode='auto';}
+  function resetAfterTeleport(){const auto=mode==='auto';stop();pending=null;followUp=null;noTargetUntil=0;IslandMonsters.setTarget(null);if(auto)mode='auto';}
   return {resetAfterTeleport,tick,begin,stop,attack,canRetaliate,retaliateAgainst,finishRetaliation,clearShot,setAutoRange,pickAutoTarget,get autoRange(){return autoScanRange},get range(){return attackRange()},get mode(){return mode}};
 })();
