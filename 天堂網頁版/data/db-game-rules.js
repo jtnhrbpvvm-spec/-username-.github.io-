@@ -192,6 +192,7 @@ const DBGameRules = (() => {
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
       ...(element?[{id:element,min:1,max:1,chance:20000,fixedRate:true}]:[]),
       ...parasolDrops(map,spawn,template,boss),
+      ...(window.MonsterPetCollars?.drop(spawn)||[]),
       ...(window.LevelQuests?.drops(mob)||[]) // 等級任務補的掉落（data/level-quests.js）
     ].filter(drop=>drop.id!==39288&&!/娃娃/.test(byId.get(drop.id)?.name||''));
   }

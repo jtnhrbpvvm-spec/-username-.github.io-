@@ -14,7 +14,7 @@ const menuLayout = [
   ['關閉', '×', 'close'], ['社交', '♧', 'social'], ['設定', '⚙', 'settings'], ['傭兵團', '⚔', 'mercenary'], ['記憶座標', '⌖'],
   ['變身', '◈', 'transforms'], ['魔法娃娃', '✧', 'dolls'], ['BOSS附魔', '⚔', 'enchant'], ['武魂真身', '♜', 'wuhun'], ['收藏', '▤', 'collection'], ['鑽石交易所', '⚖', 'exchange'], ['登出', '⇥', 'logout'],
   ['鑽石百貨公司', '◈', 'gacha'], ['製作', '⚒', 'craft'], ['任務', '❖', 'quests'], ['擺攤', '⛺', 'stall'], ['返回選擇英雄', '‹', 'roles'],
-  ['每日簽到', '▦', 'daily-check-in']
+  ['每日簽到', '▦', 'daily-check-in'], ['寵物欄', '🥚', 'pets']
 ];
 const characterMenuLayout = [
   ['裝備', '⚔', 'equipment'], ['狀態', '♙', 'status'], ['返回選單', '‹', 'menu'], ['關閉', '×', 'close']
@@ -30,6 +30,7 @@ window.addEventListener('tianmo-mail-unread',updateMailDot);
 
 function runGameMenuAction(action) {
   if(action==='mail'){closePanel();window.GMInbox?.open();return;}
+  if(action==='pets'){closePanel();window.PetCollection?.open();return;}
   if(action==='daily-check-in'){closePanel();window.DailyCheckIn?.open();return;}
   if(action==='areaLoot'){closePanel();window.AreaLoot?.open();return;}
   if(action==='portableTeleport'){closePanel();window.PortableTeleport?.open();return;}

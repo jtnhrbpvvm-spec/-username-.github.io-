@@ -39,9 +39,13 @@
      rings:maxCounts(sources.map(value=>value?.wuhun?.rings)),
      ringSlots:Array.from({length:6},(_,i)=>sources.find(value=>value?.wuhun?.ringV===2&&value.wuhun.ringSlots?.[i]!=null)?.wuhun.ringSlots[i]??null)}
    };
-   const occupied={cards:new Set(),dolls:new Set(),wuhun:new Set()};
+   const occupied={cards:new Set(),dolls:new Set(),wuhun:new Set(),pets:new Set()};
    participants.forEach((row,i)=>{
     const next=withShared(kind,values[i],shared);
+    if(kind==='tdj'&&next.petActive!=null){
+     if(occupied.pets.has(next.petActive))next.petActive=null;
+     else occupied.pets.add(next.petActive);
+    }
     for(const [slot,record] of kind==='cards'?[['cards',next]]:[['dolls',next.dolls],['wuhun',next.wuhun]]){
      if(record.active==null)continue;
      const id=String(slot==='dolls'?dollId(record.active):record.active);
@@ -79,7 +83,7 @@
   return !!id&&rows().some(row=>{
    if(row.id===window.activeCharacterId)return false;
    const saved=read(kind==='cards'?'cards':'tdj',row.id);
-   const active=kind==='cards'?saved?.active:saved?.[kind]?.active;
+   const active=kind==='cards'?saved?.active:kind==='pets'?saved?.petActive:saved?.[kind]?.active;
    return active!=null&&String(canonical(active))===String(canonical(id));
   });
  }

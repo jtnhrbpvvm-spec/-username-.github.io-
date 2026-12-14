@@ -24,6 +24,12 @@ const DROP_ONLY_REMOVED_IDS=new Set([17,18,167,20140,20141,20142,20143]);
  const shopPrune=list=>{if(!Array.isArray(list))return;for(let i=list.length-1;i>=0;i--)if(SHOP_REMOVED.has(Array.isArray(list[i])?list[i][0]:list[i]?.id))list.splice(i,1)};
  if(typeof NATIVE_NPC_DIALOGS!=='undefined')for(const k in NATIVE_NPC_DIALOGS.shops)shopPrune(NATIVE_NPC_DIALOGS.shops[k]);
  if(typeof islandNpcServiceData!=='undefined')shopPrune(islandNpcServiceData.shop);
+ const petCaptureItems=new Set([82203,82204,41423,41424]);
+ const disablePetCaptureSales=list=>{
+  for(const row of list||[])if(petCaptureItems.has(row[0])&&row[2]>=0)row[2]=-1;
+ };
+ if(typeof NATIVE_NPC_DIALOGS!=='undefined')for(const k in NATIVE_NPC_DIALOGS.shops)disablePetCaptureSales(NATIVE_NPC_DIALOGS.shops[k]);
+ if(typeof islandNpcServiceData!=='undefined')disablePetCaptureSales(islandNpcServiceData.shop);
  if(typeof killRewardData!=='undefined')for(const k in killRewardData.drops){
   killRewardData.drops[k]=killRewardData.drops[k].filter(row=>keep(row)&&!DROP_ONLY_REMOVED_IDS.has(row.id));
  }

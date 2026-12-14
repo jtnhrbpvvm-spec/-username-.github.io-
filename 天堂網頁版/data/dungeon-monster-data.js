@@ -145,3 +145,18 @@ for(const spawn of islandMonsterSpawns){
  spawn.decoration=true;
  spawn.npc={...spawn.npc,kind:'decoration'};
 }
+
+// 新遺忘之島的海洋飛龍使用原有圖集，可用迷魅術馴服。
+{
+ const npcId=97096,npc=islandMonsterTemplates[npcId];
+ npc.raw.tamable=1;
+ const groups=[
+  {spawnId:900170096,point:[32890,32846],bounds:[32865,32821,32915,32871]},
+  {spawnId:900170097,point:[32930,32773],bounds:[32905,32748,32955,32798]}
+ ];
+ for(const region of groups){
+  const spawn={mapId:1700,npcId,zone:npc.name,count:3,group:0,random:[0,0],heading:0,respawn:[60,120],movement:50,...region};
+  dungeonMonsterSpawns.push(spawn);
+  islandMonsterSpawns.push({...spawn,npc});
+ }
+}

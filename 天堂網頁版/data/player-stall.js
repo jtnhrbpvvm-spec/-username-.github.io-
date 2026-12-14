@@ -16,7 +16,7 @@ const PlayerStall=(()=>{
   if(!refPrices){refPrices=new Map();for(const rows of [...Object.values((typeof NATIVE_NPC_DIALOGS!=='undefined'?NATIVE_NPC_DIALOGS:null)?.shops||{}),(typeof islandNpcServiceData!=='undefined'?islandNpcServiceData:null)?.shop||[]])for(const [id,,buy,pack,,ench] of rows){if(!(buy>0)||ench)continue;const u=buy/Math.max(1,pack|0);if(!refPrices.has(id)||u<refPrices.get(id))refPrices.set(id,u);}}
   const id=Number(key.split(':')[1]);if(refPrices.has(id))return Math.max(1,Math.round(refPrices.get(id)));
   const sell=(typeof AUTO_SELL_DATA!=='undefined'?AUTO_SELL_DATA:null)?.prices?.[key];return sell>0?sell*4:100;}
- function sellable(){const seen=new Map();for(const e of OwnedInventory.items){if(e.slot||e.key==='etcitem:40308'||!OwnedInventory.canDiscard(e.uid))continue;const r=seen.get(e.key);if(r)r.count+=e.count;else seen.set(e.key,{key:e.key,item:e.item,count:e.count});}return [...seen.values()];}
+ function sellable(){const seen=new Map();for(const e of OwnedInventory.items){if(e.slot||e.key==='etcitem:40308'||window.MonsterPetCollars?.byKey.has(e.key)||!OwnedInventory.canDiscard(e.uid))continue;const r=seen.get(e.key);if(r)r.count+=e.count;else seen.set(e.key,{key:e.key,item:e.item,count:e.count});}return [...seen.values()];}
  // ---- 擺攤中：招牌、不能移動 ----
  function showSign(){sign?.remove();if(!active)return;const box=document.querySelector('#actor .ovh');sign=el('button','ps-sign','▼');sign.type='button';sign.title='開啟自己的攤位';sign.setAttribute('aria-label',sign.title);sign.addEventListener('click',event=>{event.stopPropagation();open();});(box||document.querySelector('#actor'))?.prepend(sign);}
  function start(){
