@@ -26,7 +26,7 @@ const AssistSystem=(()=>{
  const BUYS=[['tp','一般瞬間移動卷軸',10],['home','傳送回家的卷軸',5],['haste','綠色藥水',5],['brave','二段加速',5],['meat','肉',20],['barrier','魔法屏障卷軸',5],['antidote','解毒藥水',5],['wisdom','慎重藥水',5],['blue','藍色藥水',5],['arrow','箭（裝備弓時）',1000]];
  const DIRECT_BUYS=new Set([...POTIONS.map(([key])=>key).filter(key=>key!=='cake'),'meat','antidote','barrier']);
  const MANA_SKILLS=[[130,'心靈轉換'],[146,'魂體轉換'],[39,'魔力奪取']];
- const base=()=>({huntPoint:null,retaliateRed:false,noMobTp:false,noMobSec:10,tpScrollType:'normal',potions:Object.fromEntries(POTIONS.map(([k])=>[k,false])),attackOn:false,attackSkill:null,attackMp:30,buffs:[],list:{},escape:false,healFallback:false,arrowBuyKey:ARROW_KEYS[0],cureOn:false,cureMethod:CURES[0][0],morph:false,morphCard:null,morphLost:false,openOn:false,openSkill:null,openMp:50,aoeOn:false,aoeSkill:null,aoeRange:3,aoeCount:3,aoeMp:50,mindOn:false,mindSkill:130,mindHp:80,mindMp:40,summonOn:false,ringOn:false,expAuto:false,barrierScroll:false,eatOn:false,eatAt:30,returnOn:false,returnHp:80,returnSpot:null,fullOn:false,fullWeight:80,fullSlots:10,fullAct:'home',presets:[null,null,null],dangerOn:false,dangerBoss:true,dangerPlayer:'red',dangerRange:8,dollOn:false,dollId:null,pick:Object.fromEntries(POTIONS.map(([k])=>[k,null])),buy:Object.fromEntries(BUYS.map(([k,,n])=>[k,{on:false,n}]))});
+ const base=()=>({openHp:0,aoeHp:0,attackHp:0,huntPoint:null,retaliateRed:false,noMobTp:false,noMobSec:10,tpScrollType:'normal',potions:Object.fromEntries(POTIONS.map(([k])=>[k,false])),attackOn:false,attackSkill:null,attackMp:30,buffs:[],list:{},escape:false,healFallback:false,arrowBuyKey:ARROW_KEYS[0],cureOn:false,cureMethod:CURES[0][0],morph:false,morphCard:null,morphLost:false,openOn:false,openSkill:null,openMp:50,aoeOn:false,aoeSkill:null,aoeRange:3,aoeCount:3,aoeMp:50,mindOn:false,mindSkill:130,mindHp:80,mindMp:40,summonOn:false,ringOn:false,expAuto:false,barrierScroll:false,eatOn:false,eatAt:30,returnOn:false,returnHp:80,returnSpot:null,fullOn:false,fullWeight:80,fullSlots:10,fullAct:'home',presets:[null,null,null],dangerOn:false,dangerBoss:true,dangerPlayer:'red',dangerRange:8,dollOn:false,dollId:null,pick:Object.fromEntries(POTIONS.map(([k])=>[k,null])),buy:Object.fromEntries(BUYS.map(([k,,n])=>[k,{on:false,n}]))});
  let stoneQueue=null;
  let buyOpen=false;
  let state=base(),owner='',dialog=null,tab='hunt',idleSince=0,lastTp=0,retry=new Map(),escapes=[],lostMorph=null,seenMorph=null,lastOpen=null;
@@ -50,6 +50,7 @@ const AssistSystem=(()=>{
   const skillOk=id=>Number.isInteger(id)&&playerSkillData.skills[id]?id:null;s.openSkill=skillOk(v.openSkill);s.aoeSkill=skillOk(v.aoeSkill);
   if(MANA_SKILLS.some(([id])=>id===v.mindSkill))s.mindSkill=v.mindSkill;
   s.openMp=int(v.openMp,0,99,50);s.aoeRange=int(v.aoeRange,1,8,3);s.aoeCount=int(v.aoeCount,2,10,3);s.aoeMp=int(v.aoeMp,0,99,50);s.mindHp=int(v.mindHp,1,99,80);s.mindMp=int(v.mindMp,1,99,40);
+  for(const key of ['openHp','aoeHp','attackHp'])s[key]=int(v[key],0,100,0);
   for(const k of Object.keys(s.pick))s.pick[k]=typeof v.pick?.[k]==='string'&&catalog.has(v.pick[k])?v.pick[k]:null;
   // 舊存檔若指定三段加速道具，就把該選擇移到新的三段設定。
   if(s.pick.brave&&ITEM_USE_RULES.definitions[s.pick.brave]?.handler?.includes('BraveCake')){
@@ -147,6 +148,7 @@ const AssistSystem=(()=>{
   return false;
  }
  const pctOf=(v,m)=>m?v*100/m:0;
+ const meetsAssistHp=threshold=>threshold===0||pctOf(hp,maxHp)>=threshold;
  const dragonDebuffs=[183,188,193];
  const attackSkills=ids=>ids.filter(id=>PlayerSkills.supports(id)&&(
   !/治癒|恢復/.test(playerSkillData.skills[id].name)&&!ClassBuffs.handles(id)||
@@ -319,13 +321,15 @@ const AssistSystem=(()=>{
   if(fighting&&t!==lastOpen){
    const opener=state.openSkill;
    if(!state.openOn||!opener||!learned().includes(opener)||t.hp<t.spawn.npc.hp)lastOpen=t;
-   else if(meetsAssistMp(opener,state.openMp)){
-    if(castAssistSkill(opener,job==='龍騎士')){lastOpen=t;return;}
-   }else if(!oilSkill(opener))lastOpen=t;
+   else if(meetsAssistHp(state.openHp)){
+    if(meetsAssistMp(opener,state.openMp)){
+     if(castAssistSkill(opener,job==='龍騎士')){lastOpen=t;return;}
+    }else if(!oilSkill(opener))lastOpen=t;
+   }
   }
   // 範圍技能：周圍 N 格有 M 隻以上
-  if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&PlayerSkills.areaTargets(state.aoeSkill,t,state.aoeRange).length>=state.aoeCount){retry.set('aoe',now+1000);if(castAssistSkill(state.aoeSkill,true))return;}
-  if(state.attackOn&&id&&learned().includes(id)&&fighting&&(maxMp||dragonHpSkill(id))&&meetsAssistMp(id,state.attackMp)&&(retry.get('a')||0)<=now){
+  if(fighting&&state.aoeOn&&state.aoeSkill&&learned().includes(state.aoeSkill)&&meetsAssistHp(state.aoeHp)&&pctOf(mp,maxMp)>=state.aoeMp&&(retry.get('aoe')||0)<=now&&PlayerSkills.areaTargets(state.aoeSkill,t,state.aoeRange).length>=state.aoeCount){retry.set('aoe',now+1000);if(castAssistSkill(state.aoeSkill,true))return;}
+  if(state.attackOn&&id&&learned().includes(id)&&fighting&&meetsAssistHp(state.attackHp)&&(maxMp||dragonHpSkill(id))&&meetsAssistMp(id,state.attackMp)&&(retry.get('a')||0)<=now){
    if(!oilSkill(id)){retry.set('a',now+800);castAssistSkill(id,job==='龍騎士');}
    else if(castAssistSkill(id))retry.set('a',now+800);
   }
@@ -518,16 +522,18 @@ const AssistSystem=(()=>{
   p.append(drawer,content);return p;}
 
  function magicPage(){const p=el('div'),ids=learned(),sk=id=>playerSkillData.skills[id];
+  const hpRow=(field,label)=>row('♥','血量門檻',state[field]?'血量低於 '+state[field]+'% 時不施放':'不限血量',
+   slider(state[field],0,100,v=>save({[field]:v})&&void render(),'%',label+'血量門檻'));
   const pickSkill=(field,label)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option('（選擇'+label+'）',''));for(const id of skillChoices(ids,field))s.append(new Option(sk(id).name+(dragonHpSkill(id)?' · HP '+sk(id).hp:' · MP '+sk(id).mp),String(id),false,state[field]===id));s.onchange=()=>{save({[field]:s.value?Number(s.value):null});render();};return s;};
   const atk=pickSkill('attackSkill','攻擊技能');
-  p.append(head('開怪技能'),group(row(sico(state.openSkill,4),'開怪技能','換到新目標（滿血）先放一次',pickSkill('openSkill','開怪技能')),row('💧','魔力 '+state.openMp+'% 以上',null,slider(state.openMp,0,99,v=>save({openMp:v})&&void render(),'%','開怪技能魔力門檻'),switcher(state.openOn,on=>save({openOn:on}),'自動開怪技能'))));
+  p.append(head('開怪技能'),group(row(sico(state.openSkill,4),'開怪技能','換到新目標（滿血）先放一次',pickSkill('openSkill','開怪技能')),row('💧','魔力 '+state.openMp+'% 以上',null,slider(state.openMp,0,99,v=>save({openMp:v})&&void render(),'%','開怪技能魔力門檻'),switcher(state.openOn,on=>save({openOn:on}),'自動開怪技能')),hpRow('openHp','開怪技能')));
   const area=PlayerSkills.attackArea(state.aoeSkill);
   const areaHint=area?(area.self?'以角色為中心':'以目標為中心')+'，在 '+Math.min(area.radius,state.aoeRange)+' 格內有 '+state.aoeCount+' 隻以上時施放':'可設定已學會的範圍攻擊或控場技能';
   p.append(head('範圍技能'),group(row(sico(state.aoeSkill,53),'範圍技能',areaHint,pickSkill('aoeSkill','範圍技能')),
    row('📏','範圍 '+state.aoeRange+' 格',null,slider(state.aoeRange,1,8,v=>save({aoeRange:v})&&void render(),' 格','範圍格數')),
    row('👥',state.aoeCount+' 隻以上',null,slider(state.aoeCount,2,10,v=>save({aoeCount:v})&&void render(),' 隻','怪物數量')),
-   row('💧','魔力 '+state.aoeMp+'% 以上',null,slider(state.aoeMp,0,99,v=>save({aoeMp:v})&&void render(),'%','範圍技能魔力門檻'),switcher(state.aoeOn,on=>save({aoeOn:on}),'自動範圍技能'))));
-  p.append(head('攻擊魔法'),group(row(sico(state.attackSkill,4),'攻擊技能',dragonHpSkill(state.attackSkill)?'打怪時消耗生命施放':'打怪時魔力 '+state.attackMp+'% 以上施放',atk),row('💧','魔力門檻',null,slider(state.attackMp,0,99,v=>save({attackMp:v})&&void render(),'%','攻擊技能魔力門檻'),switcher(state.attackOn,on=>save({attackOn:on}),'自動攻擊技能'))));
+   row('💧','魔力 '+state.aoeMp+'% 以上',null,slider(state.aoeMp,0,99,v=>save({aoeMp:v})&&void render(),'%','範圍技能魔力門檻'),switcher(state.aoeOn,on=>save({aoeOn:on}),'自動範圍技能')),hpRow('aoeHp','範圍技能')));
+  p.append(head('攻擊技能'),group(row(sico(state.attackSkill,4),'攻擊技能',dragonHpSkill(state.attackSkill)?'打怪時消耗生命施放':'打怪時魔力 '+state.attackMp+'% 以上施放',atk),row('💧','魔力門檻',null,slider(state.attackMp,0,99,v=>save({attackMp:v})&&void render(),'%','攻擊技能魔力門檻'),switcher(state.attackOn,on=>save({attackOn:on}),'自動攻擊技能')),hpRow('attackHp','攻擊技能')));
   const buffIds=ids.filter(id=>ClassBuffs.selfBuff(id));
   if(buffIds.length){const g=el('div','qy-set-group assist-buffs');for(const id of buffIds)g.append(row(sico(id,''),sk(id).name,null,switcher(state.buffs.includes(id),on=>save({buffs:on?[...state.buffs,id]:state.buffs.filter(x=>x!==id)}),sk(id).name)));p.append(head('輔助魔法'),g,el('p','assist-note',job==='油傘女'?'裝備傘類武器並開啟 AUTO 後，效果消失時自動補放。':'效果沒了就補；沒開 AUTO 也會。'));}
   else p.append(head('輔助魔法'),el('p','assist-note','還沒有學會可以自動施放的輔助魔法。'));
