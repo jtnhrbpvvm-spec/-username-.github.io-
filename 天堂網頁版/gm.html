@@ -9,8 +9,14 @@
  section,form{display:grid;gap:.7rem;margin-bottom:1.2rem;padding:1rem;border:1px solid #56606d;border-radius:.5rem}
  label{display:grid;gap:.3rem}input,select,button,textarea{font:inherit;padding:.55rem}
  button{width:fit-content}h2{margin:0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
- #online-players{border:1px solid #56606d;border-radius:.5rem;padding:.7rem}
- #online-players summary{cursor:pointer;font-weight:600}
+ .gm-drawers{display:grid;gap:.55rem;margin-top:.8rem}
+ .gm-drawer{min-width:0;border:1px solid #56606d;border-radius:.5rem;background:#1a2027}
+ .gm-drawer>summary{cursor:pointer;font-weight:700;padding:.8rem 1rem;color:#eef0f2}
+ .gm-drawer[open]>summary{border-bottom:1px solid #39434e;color:#f2d186}
+ .gm-drawer>summary:focus-visible{outline:2px solid #f2d186;outline-offset:-3px}
+ .gm-drawer>.gm-drawer-body,.gm-drawer>form{padding:1rem}
+ .gm-drawer>form{margin:0;border:0}
+ #online-player-status:empty{display:none}
  #online-player-list{list-style:none;margin:.6rem 0 0;padding:0;max-height:18rem;overflow:auto}
  #online-player-list li{padding:.5rem 0;border-top:1px solid #39434e;overflow-wrap:anywhere}
  #online-player-list strong{color:#f2d186}
@@ -24,19 +30,25 @@
 <p id="status" role="status"></p>
 <main hidden>
  <button id="sign-out">登出</button>
- <form id="player-search">
-  <h2>查詢玩家與裝備</h2>
-  <details id="online-players">
+ <div class="gm-drawers">
+  <details id="online-players" class="gm-drawer" name="gm-tools">
    <summary>連線玩家 <span id="online-player-count"></span></summary>
-   <p id="online-player-status" role="status"></p>
-   <button id="refresh-online-players" type="button">重新整理</button>
-   <ul id="online-player-list"></ul>
+   <div class="gm-drawer-body">
+    <p id="online-player-status" role="status"></p>
+    <button id="refresh-online-players" type="button">重新整理</button>
+    <ul id="online-player-list"></ul>
+   </div>
   </details>
+  <details class="gm-drawer" name="gm-tools">
+  <summary>查詢玩家與裝備</summary>
+ <form id="player-search">
   <label>角色名稱<input name="name"></label><button>查詢</button>
   <div id="results"></div>
  </form>
+ </details>
+ <details class="gm-drawer" id="gm-gift" name="gm-tools">
+  <summary>贈送禮物</summary>
  <form data-kind="gift">
-  <h2>發放禮物</h2>
   <label>對象<select name="scope"><option value="one">選取的玩家</option><option value="all">全體玩家</option></select></label>
   <output id="target">尚未選取玩家</output>
   <label>禮物<input name="item" list="gift-types" required placeholder="輸入遊戲道具編號"></label>
@@ -44,22 +56,30 @@
   <label>數量<input type="number" name="quantity" value="1" min="1" max="1000000" required></label>
   <label>發放原因<input name="reason" maxlength="250" required></label><button>發放</button>
  </form>
+ </details>
+ <details class="gm-drawer" name="gm-tools">
+  <summary>世界廣播</summary>
  <form data-kind="broadcast">
-  <h2>全體伺服器廣播</h2>
   <label>訊息<textarea name="message" maxlength="250" required></textarea></label>
   <label>原因<input name="reason" maxlength="250" required></label><button>送出</button>
   <p data-broadcast-status role="status">請填寫公告訊息與原因。</p>
  </form>
+ </details>
+ <details class="gm-drawer" name="gm-tools">
+  <summary>召喚 BOSS</summary>
  <form data-kind="boss">
-  <h2>指定區域召喚 BOSS</h2>
   <label>地圖 ID<input type="number" name="mapId" min="0" required></label>
   <label>BOSS NPC ID<input type="number" name="npcId" min="1" required></label>
   <label>原因<input name="reason" maxlength="250" required></label><button>加入召喚佇列</button>
  </form>
+ </details>
+ </div>
 </main>
 <script src="data/cloud-account-config.js"></script>
 <script src="data/interface-catalog.js"></script>
 <script src="data/item-use-data.js"></script>
+<script src="data/db-native-catalog.js?v=1-lastabad-boxes1-darkelf-weapon1-army-boxes-20261129"></script>
+<script src="data/oil-parasol-rules.js?v=1-parasol-review1-no-level1-oil-books1-oil-ten1-oil-icons-dream-stats1-dex-melee1-oil-shield-recharge2-parasol-shield-gear2-shield-level-wis1"></script>
 <script src="data/daily-items.js?v=raffle-warehouse1"></script>
-<script src="data/gm-admin.js?v=character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1" defer></script>
+<script src="data/gm-admin.js?v=character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1" defer></script>
 </html>

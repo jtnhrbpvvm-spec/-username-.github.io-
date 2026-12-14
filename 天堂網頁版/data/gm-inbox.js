@@ -2,6 +2,41 @@ window.GMInbox=(()=>{
  const el=(tag,cls,text)=>uiElement(tag,cls,text);
  const formatDate=new Intl.DateTimeFormat('zh-TW',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Taipei'});
  let dialog=null,reload=null;
+ let checkedAccount=null,checkedAt=0,checking=false,messageIds=[],hasUnread=false;
+ const seenKey=account=>'lineage-gm-inbox-seen:'+account;
+ function seen(account){
+  try{return new Set(JSON.parse(localStorage.getItem(seenKey(account))||'[]'));}
+  catch{return new Set();}
+ }
+ function updateUnread(account,messages,read=false){
+  if(entryAccount!==account)return;
+  checkedAccount=account;
+  messageIds=messages.map(mail=>mail.id);
+  const previous=seen(account);
+  if(read){
+   try{localStorage.setItem(seenKey(account),JSON.stringify([...new Set([...messageIds,...previous])].slice(0,200)));}catch{}
+  }
+  hasUnread=!read&&messageIds.some(id=>!previous.has(id));
+  window.dispatchEvent(new Event('tianmo-mail-unread'));
+ }
+ async function checkUnread(){
+  if(window.gameFlowState!=='playing'||!window.TmCloud?.signedIn||window.TmCloud.offlineOnly||document.hidden){
+   if(checkedAccount!==null&&(window.gameFlowState!=='playing'||window.TmCloud?.offlineOnly||!window.TmCloud?.signedIn)){
+    checkedAccount=null;messageIds=[];hasUnread=false;
+    window.dispatchEvent(new Event('tianmo-mail-unread'));
+   }
+   return;
+  }
+  const account=entryAccount;
+  if(checking||checkedAccount===account&&Date.now()-checkedAt<60000)return;
+  checking=true;
+  if(checkedAccount!==account){messageIds=[];hasUnread=false;}
+  checkedAccount=account;checkedAt=Date.now();
+  try{
+   const messages=await window.TmCloud.getGMInbox();
+   if(window.gameFlowState==='playing')updateUnread(account,messages);
+  }catch{}finally{checking=false;}
+ }
  function open(){
   if(window.gameFlowState!=='playing'||dialog?.open)return;
   const box=el('dialog','diamond-commerce daily-check-in');
@@ -57,6 +92,8 @@ window.GMInbox=(()=>{
    try{
     const messages=await window.TmCloud.getGMInbox();
     if(!box.open||entryAccount!==account)return;
+    checkedAt=Date.now();
+    updateUnread(account,messages,true);
     list.replaceChildren();
     for(const mail of messages){
      const item=INTERFACE_CATALOG.items.find(row=>row.kind+':'+row.id===mail.itemKey);
@@ -86,6 +123,15 @@ window.GMInbox=(()=>{
   },{once:true});
   load();
  }
- window.addEventListener('tianmo-gm-warehouse-delivered',()=>reload?.());
- return {open};
+ window.addEventListener('tianmo-gm-warehouse-delivered',()=>{
+  if(reload)reload();else{checkedAt=0;checkUnread();}
+ });
+ window.addEventListener('storage',event=>{
+  if(event.key!==seenKey(entryAccount)||checkedAccount!==entryAccount)return;
+  const previous=seen(entryAccount);
+  hasUnread=messageIds.some(id=>!previous.has(id));
+  window.dispatchEvent(new Event('tianmo-mail-unread'));
+ });
+ setInterval(checkUnread,15000);
+ return {open,checkUnread,get unread(){return checkedAccount===entryAccount&&hasUnread;}};
 })();

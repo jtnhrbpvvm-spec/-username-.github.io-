@@ -19,6 +19,14 @@ const menuLayout = [
 const characterMenuLayout = [
   ['裝備', '⚔', 'equipment'], ['狀態', '♙', 'status'], ['返回選單', '‹', 'menu'], ['關閉', '×', 'close']
 ];
+function updateMailDot(){
+  const button=gameDialogContent.querySelector('.reference-menu-mail');
+  if(!button)return;
+  const unread=!!window.GMInbox?.unread;
+  button.querySelector('.reference-menu-mail-dot').hidden=!unread;
+  button.setAttribute('aria-label',unread?'信件（有未讀信件）':'信件');
+}
+window.addEventListener('tianmo-mail-unread',updateMailDot);
 
 function runGameMenuAction(action) {
   if(action==='mail'){closePanel();window.GMInbox?.open();return;}
@@ -95,10 +103,18 @@ function renderGameMenu(showCharacter = false) {
       button.title = '尚未開放';
     }
     if (action === 'close') button.classList.add('reference-menu-close');
+    if(action==='mail'){
+      button.classList.add('reference-menu-mail');
+      const dot=uiElement('span','reference-menu-mail-dot');
+      dot.setAttribute('aria-hidden','true');
+      dot.hidden=true;
+      button.append(dot);
+    }
     menu.append(button);
   }
   gameDialog.setAttribute('aria-label', title);
   gameDialogContent.replaceChildren(menu);
+  updateMailDot();
   menu.querySelector('button:not(:disabled)').focus();
 }
 

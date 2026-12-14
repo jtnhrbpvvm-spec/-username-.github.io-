@@ -5,6 +5,11 @@ const login = document.querySelector('#sign-in');
 const statusLine = document.querySelector('#status');
 const panel = document.querySelector('main');
 const catalog = new Map(INTERFACE_CATALOG.items.map(item => [item.kind+':'+item.id,item.name]));
+const equipmentSlotLabels=new Map(Object.entries({
+ weapon:'武器',weapon2:'副手武器',helm:'頭盔',armor:'盔甲',tshirt:'內衣',pants:'褲子',
+ cloak:'斗篷',glove:'手套',boots:'鞋子',shield:'盾牌',necklace:'項鍊',belt:'腰帶',
+ earring:'耳環',ring1:'戒指 1',ring2:'戒指 2',ring3:'戒指 3',ring4:'戒指 4'
+}));
 const types = document.querySelector('#gift-types');
 for (const [key,name] of catalog) {
  if (!/^(etcitem|weapon|armor):/.test(key)) continue;
@@ -63,7 +68,8 @@ function showError(error) {
 }
 function logout() {
  token='';
- onlineRequest++;onlineRefresh.disabled=false;onlineDrawer.open=false;
+ onlineRequest++;onlineRefresh.disabled=false;
+ for(const drawer of panel.querySelectorAll('.gm-drawer[open]'))drawer.open=false;
  onlineList.replaceChildren();onlineCount.textContent=onlineStatus.textContent='';
  selected=null;
  document.querySelector('#target').textContent='尚未選取玩家';
@@ -177,10 +183,20 @@ search.onsubmit=async event=>{
     '基礎 HP 上限 '+(player.baseMaxHp??'—')+'｜基礎 MP 上限 '+(player.baseMaxMp??'—'),
     '存檔 HP '+(player.hp??'—')+' / '+(player.maxHp??'—')+'｜存檔 MP '+(player.mp??'—')+' / '+(player.maxMp??'—')
    ].join('\n');
-   equipment.textContent=player.equipment.map(item=>item.slot+' '+(catalog.get(item.key)||item.key)+' +'+(item.enchant||0)).join('\n')||'目前無已同步的穿戴裝備。';
+   equipment.textContent=player.equipment.map(item=>{
+    const slot=equipmentSlotLabels.get(item.slot)||'其他欄位';
+    const name=catalog.get(item.key)||'未知裝備';
+    return slot+' '+name+' +'+(item.enchant||0);
+   }).join('\n')||'目前無已同步的穿戴裝備。';
    pick.type='button';
    pick.textContent='選為贈禮對象';
-   pick.onclick=()=>{selected=player;document.querySelector('#target').textContent=player.name;};
+   pick.onclick=()=>{
+    selected=player;
+    document.querySelector('#target').textContent=player.name;
+    const gift=document.querySelector('#gm-gift');
+    gift.open=true;
+    gift.querySelector('summary').focus();
+   };
    row.append(title,vitals,equipment,pick,characterSafety(player,row),accountCheckIn(player));
    results.append(row);
   }
