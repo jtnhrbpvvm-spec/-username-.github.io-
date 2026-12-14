@@ -1,8 +1,7 @@
-// 每日任務（使用者 2026-11-17 定）：每天 10 個任務、清晨 5 點重置、不能重抽；每完成 1 個給 10 鑽（每日最多 100 鑽）；
-//  10 個全部完成給「每日獎勵箱」，內容見 CHEST_ITEMS。
+// 每天抽出 10 個任務，清晨 5 點重置。每完成一個給 10 鑽，全部完成給每日獎勵箱。
 //  傭兵任務令牌：每日免費接取用完後，可額外接取傭兵任務。
 //  任務依角色等級、日期、角色編號固定抽出（同一天同一角色永遠是同一組）。進度存在角色存檔 character.daily。
-//  鑽石：本機離線版加在角色存檔（entry-flow.js saveActiveCharacter 收 takeDiamonds）；連線版走伺服器 /api/daily/claim（伺服器限每日 10 次）。
+//  鑽石：本機離線版加在角色存檔（entry-flow.js saveActiveCharacter 收 takeDiamonds）；連線版走伺服器 /api/daily/claim。
 //  進度來源：擊殺＝PlayerProgression.award、製作＝DBGameRules.craft、治癒藥水／食物／獎勵箱＝OwnedInventory.use、娃娃＝TdjSystems.dolls.active 計時、
 //  傭兵＝LocalServerClient.act('/api/merc/hire')。都是包一層物件方法，不改原本流程。載入順序：上述系統之後。
 const DailyQuests=(()=>{
@@ -39,6 +38,14 @@ const DailyQuests=(()=>{
   return near.sort((a,b)=>a.id-b.id);
  }
  const huntLabel=m=>EVA_STARFISH.has(m.id)?EVA_STARFISH_LABEL:'擊殺 '+m.name;
+ function goldTasks(){
+  const random=rng(dayKey()+'|'+window.activeCharacterId+'|gold');
+  const task=(type,label,targets)=>{
+   const count=targets[Math.floor(random()*targets.length)];
+   return {type,label:label+' '+count.toLocaleString('zh-TW')+' 金幣',count};
+  };
+  return [task('huntGold','打怪取得',[100000,500000]),task('sellGold','販賣道具取得',[100000,500000,1000000])];
+ }
  function generate(){
   const L=lv(),r=rng(dayKey()+'|'+window.activeCharacterId),pick=a=>a[Math.floor(r()*a.length)],pool=huntPool(L);
   const order=pool.map(m=>[r(),m]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
@@ -52,8 +59,11 @@ const DailyQuests=(()=>{
    {type:'craft',count:1,label:'製作任意道具'},
    {type:'doll',count:30,label:'召喚魔法娃娃（分鐘）'},
    {type:'potion',count:10,label:'使用治癒藥水'},
-   {type:'food',count:3,label:'吃食物'}];
-  return {day:dayKey(),tasks:tasks.map((t,i)=>({id:i,progress:0,done:false,...t})),chest:false,claimed:0};
+   {type:'food',count:3,label:'吃食物'},...goldTasks()];
+  const draw=rng(dayKey()+'|'+window.activeCharacterId+'|task-pool');
+  const omitted=new Set();
+  while(omitted.size<tasks.length-10)omitted.add(Math.floor(draw()*tasks.length));
+  return {day:dayKey(),tasks:tasks.filter((_,i)=>!omitted.has(i)).map((t,i)=>({id:i,progress:0,done:false,...t})),chest:false,claimed:0};
  }
  function updateSavedHunts(){
   const eligible=new Map(islandMonsterSpawns.filter(eligibleSpawn).map(s=>[s.npcId,s.npc||islandMonsterTemplates[s.npcId]]));
@@ -82,7 +92,7 @@ const DailyQuests=(()=>{
  function ensure(){
   if(!playing())return false;
   if(owner!==window.activeCharacterId){owner=window.activeCharacterId;const c=window.GameEntry?.characters.find(x=>x?.id===owner);state=c?.daily&&c.daily.day===dayKey()&&Array.isArray(c.daily.tasks)?c.daily:null;pendingDiamonds=0;if(state)updateSavedHunts();}
-  if(!state||state.day!==dayKey()){state=generate();window.GameEntry?.saveActive();if(typeof toast==='function')toast('每日任務已更新（共 10 個，清晨 5 點重置）');}
+  if(!state||state.day!==dayKey()){state=generate();window.GameEntry?.saveActive();if(typeof toast==='function')toast('每日任務已更新（共 '+state.tasks.length+' 個，清晨 5 點重置）');}
   return true;
  }
  async function payDiamonds(){
@@ -106,7 +116,9 @@ const DailyQuests=(()=>{
  }
  PlayerProgression.award=function(mob){
   const alreadyClaimed=mob?.reward?.claimed,ok=award(mob);
-  if(!ok||alreadyClaimed||!countsAsKill(mob.spawn))return ok;
+  if(!ok||alreadyClaimed)return ok;
+  recordHuntGold(mob.reward.loot);
+  if(!countsAsKill(mob.spawn))return ok;
   bump('kill');
   if(excludedMap(mob.spawn.mapId))return ok;
   bump('hunt',1,t=>matchesHunt(t.target,mob.spawn));
@@ -114,6 +126,10 @@ const DailyQuests=(()=>{
   if(mob.spawn.npc.level>lv())bump('strong');
   return ok;
  };
+ function recordHuntGold(loot){
+  const count=loot.reduce((sum,item)=>sum+(item.key==='etcitem:40308'?item.count:0),0);
+  if(count>0)bump('huntGold',count);
+ }
  // 製作
  const craft=DBGameRules.craft.bind(DBGameRules);DBGameRules.craft=function(...a){const msg=craft(...a);if(msg==='製作成功。'||msg==='製作失敗。')bump('craft');return msg;};
  const craftBatch=DBGameRules.craftBatch.bind(DBGameRules);DBGameRules.craftBatch=function(...args){
@@ -148,6 +164,6 @@ const DailyQuests=(()=>{
   if(owner!==id||!state){const c=window.GameEntry?.characters.find(x=>x?.id===id);return c?.daily&&typeof c.daily==='object'?c.daily:undefined;}
   return state.day?JSON.parse(JSON.stringify(state)):undefined;
  }
- return {get snapshot(){return snapshot();},takeDiamonds(){const n=pendingDiamonds;pendingDiamonds=0;return n;},
+ return {recordHuntGold,get snapshot(){return snapshot();},takeDiamonds(){const n=pendingDiamonds;pendingDiamonds=0;return n;},
   list:()=>ensure()?state.tasks.map(t=>({...t})):[],get chest(){return !!state?.chest;},bump,countsAsKill};
 })();window.DailyQuests=DailyQuests;

@@ -91,6 +91,8 @@ window.OwnedInventory=(()=>{
    sync();
    refreshBagItemCount(arrow.uid,arrow.count);
   }else refresh();
+  const saleGold=(effect.saleGold||0)+(autoResult?.total||0);
+  if(saleGold>0)window.DailyQuests?.bump('sellGold',saleGold);
   return true;
  }
  function reward(gain,loot,consume=null,potionBuffs,restock){
@@ -120,7 +122,7 @@ window.OwnedInventory=(()=>{
   window.activeCharacterExperience=experience;
   window.activeCharacterLevel=PlayerProgression.levelFor(experience);
   PlayerGrowth.advance(window.activeCharacterLevel);
-  const commit=()=>transact(next,{skills:DBGameRules.automaticSkills(job,window.activeCharacterLevel,skillState),potionBuffs});
+  const commit=()=>transact(next,{skills:DBGameRules.automaticSkills(job,window.activeCharacterLevel,skillState),potionBuffs,saleGold:autoLoot?.total});
   const result=enchantLoot.length?tdj.creditEnchantLoot(enchantLoot,commit):commit();
   if(!result){window.activeCharacterExperience=oldExperience;window.activeCharacterLevel=oldLevel;hp=previousVitals.hp;mp=previousVitals.mp;maxHp=previousVitals.maxHp;maxMp=previousVitals.maxMp;window.activeVitalGrowth=previousVitals.growth;sync();}
   return result;
@@ -292,7 +294,7 @@ window.OwnedInventory=(()=>{
    if(!pay(next,price))return '天幣不足。';
    if(!addItems(next,key,count))return '背包欄位不足或堆疊已滿。';
   }
-  return transact(next)?'':'存檔失敗，交易未完成。';
+  return transact(next,{saleGold:sell?price:0})?'':'存檔失敗，交易未完成。';
  }
  function unequip(uid){const e=entries.find(e=>e.uid===uid);if(!e?.slot)return false;const r=config(e);if(r.bless===2){toast('被詛咒的裝備無法卸下。');return false}if(characterMovementBlocked()||movementAnimating()){toast('請等目前動作結束。');return false}
   const next=clone(entries);next.find(i=>i.uid===uid).slot=null;return transact(next);

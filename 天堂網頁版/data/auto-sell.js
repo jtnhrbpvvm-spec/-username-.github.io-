@@ -11,8 +11,8 @@ const AutoSell=(()=>{
 const a=action(row.key);if(a.kind==='keep'){kept.push(row);continue;}total+=a.price*row.count;if(!Number.isSafeInteger(total)||total>2147483647)return {error:'自動販賣超過天幣上限，物品未處理。'};}
   return {rows:kept,total};
  }
- function processRows(rows){const result=convert(rows);if(result.error)return result;const next=result.rows.map(e=>({...e}));if(result.total){const coins=next.find(e=>e.key===money&&!e.slot);if(coins){if(coins.count+result.total>2147483647)return {error:'天幣已達上限，物品未處理。'};coins.count+=result.total;}else next.push({uid:globalThis.crypto?.randomUUID?.()||'autosell-'+Date.now()+'-'+Math.random(),key:money,count:result.total,slot:null});}return {rows:next};}
- function prepareLoot(loot){const r=convert(loot);if(r.error)return r;return {rows:r.total?[...r.rows,{key:money,count:r.total,name:'自動販賣天幣'}]:r.rows};}
+ function processRows(rows){const result=convert(rows);if(result.error)return result;const next=result.rows.map(e=>({...e}));if(result.total){const coins=next.find(e=>e.key===money&&!e.slot);if(coins){if(coins.count+result.total>2147483647)return {error:'天幣已達上限，物品未處理。'};coins.count+=result.total;}else next.push({uid:globalThis.crypto?.randomUUID?.()||'autosell-'+Date.now()+'-'+Math.random(),key:money,count:result.total,slot:null});}return {rows:next,total:result.total};}
+ function prepareLoot(loot){const r=convert(loot);if(r.error)return r;return {rows:r.total?[...r.rows,{key:money,count:r.total,name:'自動販賣天幣'}]:r.rows,total:r.total};}
  function commit(next){if(window.gameFlowState!=='playing'||OwnedInventory.owner!==window.activeCharacterId)return false;const old=state;state=validate(next);if(!GameEntry.saveActive()){state=old;message='設定儲存失敗，已保留原設定。';return false;}message='設定已儲存。';if(state.enabled&&!OwnedInventory.applyChange(OwnedInventory.snapshot)){message='設定已儲存，物品處理失敗；背包內容未變更。';return false;}return true;}
  function add(key){if(key===money||!catalog.has(key)||action(key).kind==='keep')return false;if(state.keys.includes(key))return true;return commit({...state,keys:[...state.keys,key]});}
  function remove(key){return commit({...state,keys:state.keys.filter(k=>k!==key)});}

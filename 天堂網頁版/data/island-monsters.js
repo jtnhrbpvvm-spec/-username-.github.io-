@@ -1,3 +1,4 @@
+const monsterRespawnMinimum=mapId=>mapId===410||mapId===783?10:0;
 const IslandMonsters = (() => {
   const surface=document.createElement('canvas');
   surface.className='island-monster-layer';
@@ -580,7 +581,8 @@ const IslandMonsters = (() => {
     const phase=mob.step?Math.max(0,Math.min(1,(at-mob.step.start)/(mob.step.end-mob.step.start))):0;
     const x=mob.x+(mob.step?mob.step.x-mob.x:0)*phase,y=mob.y+(mob.step?mob.step.y-mob.y:0)*phase;
     const [min,max]=mob.spawn.respawn;
-    mob.respawnAt=Math.max(respawnAt??at+1000*(Math.min(min,max)+Math.random()*Math.abs(max-min)),at+duration+1500);
+    const minimum=monsterRespawnMinimum(mob.spawn.mapId)*1000;
+    mob.respawnAt=Math.max(respawnAt??at+1000*(Math.min(min,max)+Math.random()*Math.abs(max-min)),at+minimum,at+duration+1500);
     mob.death=frames?{start:at,end:at+duration,until:Math.min(mob.respawnAt,at+duration+12000),x,y}:null;
     if(mob.spawn.boss)saveBossTimer(mob.spawn,Date.now()+(mob.respawnAt-at));
     if(frames)for(const frame of frames)loadSheet(frame[0]);
