@@ -58,8 +58,10 @@ const Summons=(()=>{
   const [sx,sy]=shadow?[x,y]:spot(x,y);
   const spawn={mapId:window.activeMapId||0,spawnId:-npcId,zone:'召喚',count:1,npcId,group:0,point:[sx,sy],random:[0,0],bounds:[0,0,0,0],heading:0,respawn:[0,0],movement:0,npc,ally:true};
   if(shadow)spawn.shadow=true;
+  if(kind==='pet')spawn.petPreview=true;
   const mob={spawn,region:[sx,sy,sx,sy],x:sx,y:sy,homeX:sx,homeY:sy,hp:Math.min(npc.hp,hp||npc.hp),mp:npc.mp,heading:4,rest:0,phase:Math.random()*1800,step:null,pack:null};
   mob.lastRegen=now();IslandNpcAi.reset(mob);mob.ready=0;
+  if(spawn.petPreview)mob.petSkillReady=now()+1600;
   IslandMonsters.addAlly(mob);
   const a={mob,cost,kind,until:kind==='tame'||kind==='zombie'?Infinity:now()+(shadow?.duration??LIFE)};allies.push(a);
   if(!quiet)IslandMonsters.playEffect(169,sx,sy,now());
@@ -90,6 +92,28 @@ const Summons=(()=>{
   if(owner!==window.activeCharacterId||window.gameFlowState!=='playing'||CharacterActions.dead)return null;
   return allies.find(a=>a.kind==='shadow'&&a.mob.hp&&a.until>now()&&a.mob.spawn.mapId===(window.activeMapId||0))?.mob||null;
  }
+ function summonMythicPet(id,{reference=false}={}){
+  if(window.gameFlowState!=='playing'||CharacterActions.dead||!window.activeCharacterId)return null;
+  if(!reference){
+   if(!MythicPets.byId.has(id))return null;
+   MythicPets.register();
+  }
+  const npc=summonTemplate(id);
+  if(!npc||!islandMonsterFrames[npc.gfx])return null;
+  tick();
+  const active=allies.find(a=>(a.kind==='pet'||a.kind==='petReference')&&a.mob.spawn.npcId===id);
+  if(active)return active.mob;
+  const pet=create(id,worldX,worldY,0,reference?'petReference':'pet',undefined,undefined,{quiet:true});
+  if(!pet)return null;
+  release(a=>(a.kind==='pet'||a.kind==='petReference')&&a!==pet);
+  return pet.mob;
+ }
+ function previewPet(id){
+  if(!['localhost','127.0.0.1'].includes(window.location.hostname))return null;
+  return summonMythicPet(id,{reference:[45267,97022].includes(id)});
+ }
+ function trialPet(id){return summonMythicPet(id);}
+ function recallTrialPet(){release(a=>a.kind==='pet');}
  function prepareShadow(skill){
   const appearance=window.OilParasolAppearance;
   const [x,y]=spot(worldX,worldY);
@@ -178,18 +202,55 @@ const Summons=(()=>{
   if(next&&stepToward(mob,next[0],next[1],t))return true;
   mob.path=null;return false;
  }
+ function faceEnemy(mob,target){
+  const dx=Math.sign(target.x-mob.x),dy=Math.sign(target.y-mob.y);
+  const heading=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([x,y])=>x===dx&&y===dy);
+  if(heading>=0)mob.heading=heading;
+ }
+ function castPetSkill(mob,target,skill,t){
+  faceEnemy(mob,target);
+  const action={clip:'cast',start:t,end:t+1200,skill,target,released:false};
+  mob.action=action;
+  mob.ready=action.end;
+  mob.petSkillReady=t+6500;
+  setTimeout(()=>{
+   if(!mob.hp||!target.hp||mob.action!==action||!allies.some(a=>a.mob===mob)||
+      !IslandMonsters.hasMob(target)||mob.spawn.mapId!==target.spawn.mapId||
+      dist(target.x,target.y,mob.x,mob.y)>skill.range||!IslandCombat.clearShot(mob.x,mob.y,target.x,target.y))return;
+   action.released=true;
+   if(!target.spawn.resident&&!target.allyTarget)target.allyTarget=mob;
+   const before=target.hp;
+   IslandMonsters.damage(target,window.ClassBuffs?.allyOut?.(mob,skill.damage)??skill.damage);
+   if(target.hp<before)mob.lastPetSkillHit={name:skill.name,damage:before-target.hp};
+  },600);
+ }
  function update(mob,t,stepToward){
   if(mob.spawn.shadow)return;
   if(!mob.hp||mob.step)return;
-  const npc=mob.spawn.npc,target=enemyFor(mob);
+  const npc=mob.spawn.npc,enemy=enemyFor(mob);
+  const target=mob.spawn.petPreview&&(enemy?.spawn.bot||enemy?.spawn.resident)?null:enemy;
   if(target){
+   if(mob.action?.clip==='cast'&&t<mob.action.end)return;
+   const skill=mob.spawn.petPreview&&npc.petSkill;
+   if(skill&&t>=mob.petSkillReady&&t>=(mob.ready||0)&&!target.spawn.bot&&
+      dist(target.x,target.y,mob.x,mob.y)<=skill.range&&IslandCombat.clearShot(mob.x,mob.y,target.x,target.y)){
+    castPetSkill(mob,target,skill,t);return;
+   }
    const range=Math.max(1,npc.ranged||1);
    if(dist(target.x,target.y,mob.x,mob.y)<=range&&IslandCombat.clearShot(mob.x,mob.y,target.x,target.y)){
     if(t<(mob.ready||0))return;
-    const dx=Math.sign(target.x-mob.x),dy=Math.sign(target.y-mob.y);const h=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([x,y])=>x===dx&&y===dy);if(h>=0)mob.heading=h;
+    faceEnemy(mob,target);
     const duration=npc.attack||1000;mob.action={clip:'attack',start:t,end:t+duration};mob.ready=t+duration;
     const r=NativeCombatRules.physical(npc,{ac:target.spawn.npc.ac||0,dodge:0,reduction:0,role:''});
-    setTimeout(()=>{if(!target.hp||!mob.hp)return;if(!target.spawn.resident&&!target.allyTarget)target.allyTarget=mob;if(r.hit&&r.damage>0)IslandMonsters.damage(target,window.ClassBuffs?.allyOut?.(mob,r.damage)??r.damage);},duration*.45);
+    setTimeout(()=>{
+     if(!target.hp||!mob.hp||mob.spawn.petPreview&&!allies.some(a=>a.mob===mob))return;
+     if(!target.spawn.resident&&!target.allyTarget)target.allyTarget=mob;
+     if(r.hit&&r.damage>0){
+      const before=target.hp;
+      IslandMonsters.damage(target,window.ClassBuffs?.allyOut?.(mob,r.damage)??r.damage);
+      if(mob.spawn.petPreview&&target.hp<before)target.petImpactAt=now();
+     }
+    },duration*.45);
     return;
    }
    moveToward(mob,target.x,target.y,t,stepToward);return;
@@ -244,7 +305,7 @@ const Summons=(()=>{
   if(allies.some(expired))release(expired);
  }
  setInterval(tick,500);
- function snapshot(){const t=now();return allies.filter(a=>a.kind!=='shadow'&&a.mob.hp).map(a=>({npcId:a.mob.spawn.npcId,hp:a.mob.hp,cost:a.cost,kind:a.kind,left:a.until===Infinity?null:Math.max(0,Math.round(a.until-t))}));}
+ function snapshot(){const t=now();return allies.filter(a=>a.kind!=='shadow'&&a.kind!=='pet'&&a.kind!=='petReference'&&a.mob.hp).map(a=>({npcId:a.mob.spawn.npcId,hp:a.mob.hp,cost:a.cost,kind:a.kind,left:a.until===Infinity?null:Math.max(0,Math.round(a.until-t))}));}
  function restore(id,list){pending=Array.isArray(list)&&list.length?{id,list:list.filter(s=>s&&Number.isInteger(s.npcId)&&islandMonsterTemplates[s.npcId]&&s.hp>0).slice(0,12)}:null;}
- return {hatch,prepare,prepareShadow,activeShadow,update,drive,killed,restore,get snapshot(){return owner===window.activeCharacterId?snapshot():[];},release:()=>release(),get mobs(){return allies.map(a=>a.mob);},get list(){return allies.map(a=>({name:a.mob.spawn.npc.name,hp:a.mob.hp,kind:a.kind}))},get room(){return room();},hasRing:()=>hasRing(),useLast(){if(lastChosen===null)return false;chosen=lastChosen;return true;},get lastName(){return lastChosen===null?null:islandMonsterTemplates[RING_IDS[lastChosen]]?.name||null;}};
+ return {hatch,previewPet,trialPet,recallTrialPet,prepare,prepareShadow,activeShadow,update,drive,killed,restore,get snapshot(){return owner===window.activeCharacterId?snapshot():[];},release:()=>release(),get mobs(){return allies.map(a=>a.mob);},get list(){return allies.map(a=>({name:a.mob.spawn.npc.name,hp:a.mob.hp,kind:a.kind}))},get room(){return room();},hasRing:()=>hasRing(),useLast(){if(lastChosen===null)return false;chosen=lastChosen;return true;},get lastName(){return lastChosen===null?null:islandMonsterTemplates[RING_IDS[lastChosen]]?.name||null;}};
 })();window.Summons=Summons;

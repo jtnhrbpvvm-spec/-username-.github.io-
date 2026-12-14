@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>八種寵物本機測試</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#10140f;color:#ead9ac;font:16px system-ui}main{width:min(1060px,96%);margin:24px auto}
+  h1{font-size:26px}p{line-height:1.5}#pets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+  button{background:#272b20;color:#f0dfb6;border:1px solid #a1844e;border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer}
+  button[aria-pressed=true]{background:#725225}canvas{width:100%;height:auto;display:block;border:1px solid #a1844e}
+</style>
+<main>
+  <h1>八種寵物本機測試</h1>
+  <p id="status" role="status">載入寵物圖集…</p>
+  <canvas id="scene" width="1000" height="620" aria-label="寵物動作測試畫面"></canvas>
+  <div id="pets"></div>
+  <button id="move" disabled>移動角色</button>
+  <button id="fight" disabled>攻擊木樁</button>
+  <button id="capture" disabled>儲存測試畫面</button>
+</main>
+<script src="/pets.js"></script><script src="/summons.js"></script><script src="/combat.js"></script><script src="/preview.js"></script>
+</html>

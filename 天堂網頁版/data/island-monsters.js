@@ -75,7 +75,7 @@ const IslandMonsters = (() => {
     if(spawn.bot){const c=tile(x,y);return !!c&&!(c&128)&&steps.some(([dx,dy])=>canTraverse(x,y,dx,dy));}
     if(spawn.resident)return !!WorldMaps.cell(spawn.mapId||0,x,y)&&steps.some(([dx,dy])=>canTraverse(x,y,dx,dy));
     const cell=tile(x,y);
-    return !!cell&&!(cell&128)&&(town(spawn.npc.gfx)||!WorldMaps.monsterSafe(spawn.mapId||0,x,y))
+    return !!cell&&!(cell&128)&&(spawn.petPreview||town(spawn.npc.gfx)||!WorldMaps.monsterSafe(spawn.mapId||0,x,y))
       &&steps.some(([dx,dy])=>canTraverse(x,y,dx,dy));
   }
   const dreamIslandLevels = Object.freeze([6, 70]);
@@ -352,8 +352,32 @@ const IslandMonsters = (() => {
         pen.strokeStyle='#f0bc65';pen.lineWidth=2;pen.stroke();
       }
       if(mob.spawn.shadow){pen.save();pen.globalAlpha=.66;pen.filter='grayscale(1) sepia(1) hue-rotate(190deg) saturate(2)';}
-      pen.drawImage(sheet,sx,sy,sw,sh,left,top,width,height); // 紅名只有名字紅色，身體不染色（使用者 2026-11-14）
+      let strikeX=0,strikeY=0;
+      if(mob.spawn.petPreview&&mob.action?.clip==='attack'&&now<mob.action.end){
+        const progress=Math.max(0,(now-mob.action.start)/(mob.action.end-mob.action.start));
+        const distance=progress<.35?-4*Math.sin(progress/.35*Math.PI):12*Math.sin((progress-.35)/.65*Math.PI);
+        const [dx,dy]=steps[mob.heading],[px,py]=project(mob.x+dx,mob.y+dy),[ox,oy]=project(mob.x,mob.y);
+        const length=Math.hypot(px-ox,py-oy)||1;
+        strikeX=(px-ox)/length*distance*spriteScale;
+        strikeY=(py-oy)/length*distance*spriteScale;
+      }
+      pen.drawImage(sheet,sx,sy,sw,sh,left+strikeX,top+strikeY,width,height); // 紅名只有名字紅色，身體不染色（使用者 2026-11-14）
       if(mob.spawn.shadow)pen.restore();
+      if(mob.spawn.petPreview&&mob.action?.clip==='cast'&&now<mob.action.end){
+        const [tx,ty]=project(mob.action.target.x,mob.action.target.y);
+        MythicPets.paintCast(pen,mob.action,now,x,y,tx*view.zoom+view.ox,ty*view.zoom+view.oy,spriteScale);
+      }
+      const impactAge=now-(mob.petImpactAt??-Infinity);
+      if(impactAge>=0&&impactAge<240){
+        const radius=(8+impactAge/18)*spriteScale,centerY=y-Math.min(23,height*.4);
+        pen.save();
+        pen.globalAlpha=1-impactAge/240;
+        pen.strokeStyle='#ffdc96';pen.lineWidth=Math.max(1,2.5*spriteScale);
+        pen.beginPath();
+        pen.moveTo(x-radius,centerY+radius*.48);pen.lineTo(x+radius,centerY-radius*.48);
+        pen.moveTo(x-radius*.55,centerY-radius*.62);pen.lineTo(x+radius*.55,centerY+radius*.62);
+        pen.stroke();pen.restore();
+      }
       const vx=mob.death&&!mob.hp?mob.death.x:mob.step?mob.x+(mob.step.x-mob.x)*phase:mob.x,vy=mob.death&&!mob.hp?mob.death.y:mob.step?mob.y+(mob.step.y-mob.y)*phase:mob.y;window.NativeWorld?.paintEntity(pen,view,vx,vy,{left,top,width,height});
       mob.screenHead=[left+width/2,top,now];
       if(!mob.hp||mob.spawn.decoration)continue; // 屍體不顯示名牌、血條，也不能被點選。
