@@ -506,7 +506,13 @@ const DBGameRules = (() => {
   ];
   const isElvenCraft=recipe=>elvenNpcIds.has(recipe.npcid);
   const fireRefiningRemovedWeapons=new Set([12,86,190,410129,410130]);
-  const baseCraftRecipes=rows('system_item_blend').map(recipe=>{
+  // 三系第一階只保留 +9 抗魔法頭盔，停用格蘭肯直升第五階與指定的神聖頭盔配方。
+  const removedHelmetRecipes=new Set([
+    118,119,120,121,122,123,124,125,126,766,767,768,769,770,771,772,773,774,
+    127,129,135,137,143,145,775,777,783,785,791,793,
+    156,157,158,159,849,850,851,852
+  ]);
+  const baseCraftRecipes=rows('system_item_blend').filter(recipe=>!removedHelmetRecipes.has(recipe.id)).map(recipe=>{
     if(recipe.npcid!==148387||recipe.new_item<62000||recipe.new_item>62015)return recipe;
     const crystalIndex=split(recipe.materials).indexOf(39287);
     if(crystalIndex<0)return recipe;
