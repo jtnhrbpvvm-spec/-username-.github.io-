@@ -273,6 +273,7 @@ const DBGameRules = (() => {
   }
   function openBox(uid){
     const entry=OwnedInventory.items.find(e=>e.uid===uid),id=entry?.item.id;
+    if(RETIRED_GOLD_IDS.has(id))return false;
     const availableReward=row=>row.box_item_id===id&&(typeof REMOVED_ITEM_IDS==='undefined'||!REMOVED_ITEM_IDS.has(row.get_item_id));
     const fixed=rows('etcitem_boxs').filter(availableReward);
     const random=rows('etcitem_box').filter(availableReward);
@@ -303,6 +304,7 @@ const DBGameRules = (() => {
   const lockedChestContents=new Map([[49095,49096],[49099,49100],[49274,49284],[49275,49285]]);
   const usableBoxIds=new Set([...lockedChestContents.keys()]);
   for(const row of [...rows('etcitem_box'),...rows('etcitem_boxs')]){
+    if(RETIRED_GOLD_IDS.has(row.box_item_id))continue;
     if(typeof REMOVED_ITEM_IDS==='undefined'||!REMOVED_ITEM_IDS.has(row.get_item_id))usableBoxIds.add(row.box_item_id);
   }
   const canUseAllBoxes=entry=>entry?.item?.kind==='etcitem'&&!entry.slot&&usableBoxIds.has(entry.item.id);

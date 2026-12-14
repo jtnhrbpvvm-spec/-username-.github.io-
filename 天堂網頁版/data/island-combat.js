@@ -85,17 +85,21 @@ const IslandCombat=(()=>{
     return (x,y)=>{const i=at(x,y);return i<0?-1:dist[i]};
   }
   function pickAutoTarget(r,ok,first){
-    const bow=ranged(),list=[];IslandMonsters.nearest(r,mob=>{if(ok(mob)&&(!bow||bowTargetVisible(mob)))list.push(mob);return false}); // 只借 nearest 的篩選條件收集候選怪
+    const bow=ranged(),list=[];IslandMonsters.nearest(r,mob=>{if(ok(mob))list.push(mob);return false}); // 只借 nearest 的篩選條件收集候選怪
     if(!list.length)return null;
     const range=attackRange(),steps=walkSteps(r+range+2,mode==='auto'?window.AssistSystem?.huntPoint:null);
-    const cost=mob=>{
-      if(distance(mob.x,mob.y)<=range&&clearShot(worldX,worldY,mob.x,mob.y))return 0; // 站著就打得到
+    const cost=(mob,visible)=>{
+      if(visible&&distance(mob.x,mob.y)<=range&&clearShot(worldX,worldY,mob.x,mob.y))return 0;
+      const approachRange=visible?range:1;
       let best=-1;
-      for(let dx=-range;dx<=range;dx++)for(let dy=-range;dy<=range;dy++){const x=mob.x+dx,y=mob.y+dy,s=steps(x,y);if(s<0||best>=0&&s>=best)continue;if(clearShot(x,y,mob.x,mob.y))best=s;}
+      for(let dx=-approachRange;dx<=approachRange;dx++)for(let dy=-approachRange;dy<=approachRange;dy++){if(!dx&&!dy)continue;const x=mob.x+dx,y=mob.y+dy,s=steps(x,y);if(s<0||!visible&&s===0||best>=0&&s>=best)continue;if(clearShot(x,y,mob.x,mob.y))best=s;}
       return best; // -1＝被牆隔開、走不到能打的位置
     };
-    const scored=list.map(mob=>({mob,c:cost(mob),pri:first?.(mob)?0:1})).filter(e=>e.c>=0);
-    scored.sort((a,b)=>a.pri-b.pri||a.c-b.c||Math.hypot(a.mob.x-worldX,a.mob.y-worldY)-Math.hypot(b.mob.x-worldX,b.mob.y-worldY));
+    const scored=list.map(mob=>{
+      const visible=!bow||bowTargetVisible(mob);
+      return {mob,visible,c:cost(mob,visible),pri:first?.(mob)?0:1};
+    }).filter(e=>e.c>=0);
+    scored.sort((a,b)=>Number(b.visible)-Number(a.visible)||a.pri-b.pri||a.c-b.c||Math.hypot(a.mob.x-worldX,a.mob.y-worldY)-Math.hypot(b.mob.x-worldX,b.mob.y-worldY));
     return scored[0]?.mob||null;
   }
   function clearShot(x,y,tx,ty){
@@ -227,15 +231,23 @@ const IslandCombat=(()=>{
     if(!mode||pending||CharacterActions.attackBlocked())return;
     const huntPoint=mode==='auto'?window.AssistSystem?.huntPoint:null;
     if(mode==='auto'&&handleHuntReturn(huntPoint))return;
-    if(target&&(!insideHuntPoint(huntPoint,target.x,target.y)||ranged()&&!bowTargetVisible(target))){target=null;IslandMonsters.setTarget(null);cancelNavigation();}
+    if(target&&(!insideHuntPoint(huntPoint,target.x,target.y)||mode!=='auto'&&ranged()&&!bowTargetVisible(target))){target=null;IslandMonsters.setTarget(null);cancelNavigation();}
     if(!target?.hp){
       if(mode!=='auto'){stop();return;}
       if(performance.now()<noTargetUntil)return;
       {const r=Math.max(autoScanRange,attackRange()),ok=mob=>insideHuntPoint(huntPoint,mob.x,mob.y)&&!(retryAfter.get(mob)>movementTime())&&!window.AssistSystem?.skip(mob),first=window.AssistSystem?.prefer?.(); // 名單「優先打」先找（2026-11-18）
       target=pickAutoTarget(r,ok,first);} // 輔助系統怪物名單：不打／瞬移的怪不主動找
       if(!target){noTargetUntil=performance.now()+500;return;}
-      IslandMonsters.setTarget(target);
     }
+    if(mode==='auto'&&ranged()&&!bowTargetVisible(target)){
+      IslandMonsters.setTarget(null);
+      if(!walkTo(target,1)){
+        retryAfter.set(target,movementTime()+3000);
+        target=null;
+      }
+      return;
+    }
+    if(mode==='auto')IslandMonsters.setTarget(target);
     if(target?.spawn.bot&&!window.FakePlayers?.canAttack(target)){stop();return;}
     // 在下一次普攻或追怪前，先讓掛機輔助使用已就緒的技能。
     if(mode==='auto'&&!movementAnimating()&&window.AssistSystem){

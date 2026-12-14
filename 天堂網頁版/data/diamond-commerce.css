@@ -34,7 +34,10 @@
 
 /* 造型一番賞：使用指定原圖，完整顯示人物與寶箱。 */
 .dc-crystal.dc-style-art{flex:0 0 40%;min-width:0;font-size:0;line-height:0;text-shadow:none}
-.dc-style-art img{display:block;width:100%;height:auto;border:1px solid #806039;border-radius:6px;box-sizing:border-box}
+.dc-style-art img,.dc-pet-preview{display:block;width:100%;height:auto;border:1px solid #806039;border-radius:6px;box-sizing:border-box}
+.dc-pet-preview{aspect-ratio:16/9;object-fit:cover;background:#14100d}
+.dc-pet-pool summary{display:inline-block;cursor:pointer}
+.dc-pet-pool ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:10px 0;padding-left:22px}
 @media(max-width:700px){.dc-gacha:has(.dc-style-art){flex-direction:column;align-items:stretch}.dc-crystal.dc-style-art{flex:none;width:100%;max-width:440px;margin:0 auto}}
 
 /* 變身卡結果覆蓋片尾金框內的問號；尺寸跟隨實際影片畫面。 */

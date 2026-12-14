@@ -10,6 +10,9 @@ REMOVED_ITEM_IDS.add(82213);
 // 停止四種憑證的取得，保留舊存檔的道具定義。
 const RETIRED_VOUCHER_IDS=new Set([86200,80328,80331,44150]);
 for(const id of RETIRED_VOUCHER_IDS)REMOVED_ITEM_IDS.add(id);
+// 高額兌幣道具停止取得、出售與開啟，保留舊存檔定義。
+const RETIRED_GOLD_IDS=new Set([39187,39188]);
+for(const id of RETIRED_GOLD_IDS)REMOVED_ITEM_IDS.add(id);
 const DROP_ONLY_REMOVED_IDS=new Set([17,18,167,20140,20141,20142,20143]);
 (()=>{const keep=r=>!REMOVED_ITEM_IDS.has(Array.isArray(r)?r[0]:r?.id);
  const prune=list=>{if(!Array.isArray(list))return;for(let i=list.length-1;i>=0;i--)if(!keep(list[i]))list.splice(i,1)};

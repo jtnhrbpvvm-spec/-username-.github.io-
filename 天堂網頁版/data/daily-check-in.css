@@ -1,8 +1,8 @@
-.daily-check-in{position:fixed;inset:4% 3%;width:min(94vw,1320px);height:fit-content;max-height:92dvh;margin:auto}
+dialog.daily-check-in{position:fixed;inset:0;width:min(94vw,1320px);height:min(92dvh,760px);max-height:92dvh;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .daily-check-in:not([open]){display:none}
 .daily-check-in::backdrop{background:#0009}
 .daily-check-in .dc-heading{border-bottom:1px solid #73532d;padding-bottom:10px}
-.daily-check-in .dc-body{min-height:0;overflow:auto}
+.daily-check-in .dc-body{min-width:0;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
 .daily-check-in-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));min-width:740px;gap:10px;padding:4px}
 .daily-check-in-card.dc-product{display:block;min-height:88px;text-align:left;min-width:0;padding:8px}
 .daily-check-in-card.milestone{border-color:#b58b47}
@@ -17,3 +17,10 @@
 .daily-check-in-icon img{width:34px;height:34px;object-fit:contain}
 .daily-check-in-footer{text-align:center;margin-top:10px}
 .daily-check-in-footer button{min-width:160px}
+@media(max-height:520px){
+ dialog.daily-check-in{height:94dvh;max-height:94dvh;padding:8px 12px}
+ .daily-check-in .dc-heading{min-height:38px;margin-bottom:5px;padding-bottom:4px}
+ .daily-check-in .dc-close{width:36px;height:36px}
+ .daily-check-in-footer{margin-top:5px}
+ .daily-check-in-footer .dc-notice{margin-top:3px}
+}

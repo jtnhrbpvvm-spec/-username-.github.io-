@@ -99,8 +99,26 @@ const DiamondCommerce=(()=>{
  function gachaView(body,kind){
   const cfg=GACHA[kind],st=gachaState[kind],G=cfg.data(),online=!!window.LocalServerClient?.online,box=el('div','dc-gacha'),art=el('div',cfg.art?'dc-crystal dc-wuhun-art':'dc-crystal',cfg.art?'':'✦'),detail=el('div','dc-gacha-detail');art.setAttribute('aria-hidden','true');
   if(kind==='pet'&&(cfg.enabled===false||!G)){
-   detail.append(el('h2','',cfg.title),el('p','dc-muted','寵物扭蛋尚未開放。開放後單抽 '+cfg.price+' 鑽石。'));
-   box.append(detail);body.append(box);return;
+   art.classList.add('dc-style-art');
+   art.replaceChildren();
+   const preview=el('video','dc-pet-preview');
+   preview.preload='metadata';
+   preview.muted=true;
+   preview.playsInline=true;
+   preview.src=cfg.video;
+   preview.addEventListener('loadedmetadata',()=>{if(preview.duration>.25)preview.currentTime=.25;},{once:true});
+   art.append(preview);
+   detail.append(el('h2','',cfg.title),el('p','dc-muted','寵物扭蛋尚未開放。'));
+   const pool=el('details','dc-pet-pool');
+   const summary=el('summary','dc-button','查看獎池預覽');
+   const list=el('ul','');
+   for(const {name} of MythicPets.pets)list.append(el('li','',name));
+   pool.append(summary,list);detail.append(pool);
+   const actions=el('div','dc-draw-actions');
+   const draw=el('button','dc-button','單抽 💎 '+cfg.price.toLocaleString('zh-TW'));
+   draw.type='button';draw.disabled=true;
+   actions.append(draw);detail.append(actions);
+   box.append(art,detail);body.append(box);return;
   }
   if(!G){body.append(el('div','dc-empty',cfg.title+'資料載入失敗'));return;}
   if(kind==='style'){art.classList.add('dc-style-art');art.classList.remove('dc-wuhun-art');}

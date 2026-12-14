@@ -17,6 +17,10 @@ window.ShopEconomy=(()=>{
  }
  for(const item of INTERFACE_CATALOG.items){
   const {kind,id,type}=item,key=kind+':'+id;
+  if(RETIRED_GOLD_IDS.has(id)){
+   delete AUTO_SELL_DATA.prices[key];
+   continue;
+  }
   if(kind==='armor'&&type==='belt'){
    beltResale.set(id,6000);
    AUTO_SELL_DATA.prices[key]=6000;
