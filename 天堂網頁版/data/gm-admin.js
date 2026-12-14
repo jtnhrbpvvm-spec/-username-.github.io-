@@ -72,6 +72,30 @@ function characterSafety(player,row){
     '帳號的網路功能可使用';
   }catch(error){accountStatus.textContent=error.message;}
  }
+function accountCheckIn(player){
+ const section=document.createElement('section');
+ const button=document.createElement('button');
+ const progress=document.createElement('p');
+ const history=document.createElement('ul');
+ button.type='button';button.textContent='查詢帳號簽到';
+ progress.setAttribute('role','status');
+ button.onclick=async()=>{
+  button.disabled=true;progress.textContent='讀取帳號簽到…';history.replaceChildren();
+  try{
+   const result=await rpc('tm_gm_account_check_in',{p_user:player.userId});
+   progress.textContent='累計 '+result.days+' / 30 天｜最後簽到 '+(result.lastDay||'尚無紀錄');
+   for(const entry of result.history){
+    const line=document.createElement('li');
+    const item=catalog.get('etcitem:'+entry.itemId)||'道具 '+entry.itemId;
+    line.textContent=entry.date+'｜第 '+entry.day+' 天｜'+item+' × '+entry.quantity+'｜角色 ID '+entry.characterId;
+    history.append(line);
+   }
+  }catch(error){progress.textContent=error.message;}
+  finally{button.disabled=false;}
+ };
+ section.append(button,progress,history);
+ return section;
+}
  async function update(command){
   status.textContent='讀取角色狀態…';action.disabled=true;
   try{
@@ -124,7 +148,7 @@ search.onsubmit=async event=>{
    pick.type='button';
    pick.textContent='選為贈禮對象';
    pick.onclick=()=>{selected=player;document.querySelector('#target').textContent=player.name;};
-   row.append(title,vitals,equipment,pick,characterSafety(player,row));
+   row.append(title,vitals,equipment,pick,characterSafety(player,row),accountCheckIn(player));
    results.append(row);
   }
   statusLine.textContent='找到 '+players.length+' 名角色。';
