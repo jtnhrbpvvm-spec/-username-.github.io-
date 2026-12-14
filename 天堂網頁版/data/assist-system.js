@@ -120,6 +120,17 @@ const AssistSystem=(()=>{
   const {count,cost}=quote(offer,state.buy[kind].n);
   return (offer.key===key?'':catalog.get(offer.key).name+' · ')+'補貨 ×'+count+' · '+cost.toLocaleString()+' 天幣';
  }
+ function offlineRestock(){
+  if(owner!==window.activeCharacterId)return [];
+  const offers=[];
+  for(const [kind] of BUYS){
+   const setting=state.buy[kind],direct=DIRECT_BUYS.has(kind)?directSupply(kind):null;
+   if(!(direct?direct.enabled:setting.on)||kind==='arrow'&&!bowEquipped())continue;
+   const productOffer=direct?directOffer(kind,direct.key):product(kind);
+   if(productOffer)offers.push({key:productOffer.key,name:catalog.get(productOffer.key).name,...quote(productOffer,setting.n)});
+  }
+  return offers;
+ }
  function autoBuy(now){
   for(const [k] of BUYS){
    const b=state.buy[k],direct=DIRECT_BUYS.has(k)?directSupply(k):null;
@@ -583,5 +594,5 @@ const AssistSystem=(()=>{
   body=el('div','assist-body');dialog.append(h,tabs,body);game.append(dialog);hud.setAttribute('aria-pressed','true');render();return true;}
  function close(){dialog?.remove();dialog=null;buyOpen=false;hud.setAttribute('aria-pressed','false');}
  addEventListener('keydown',e=>{if(e.key==='Escape'&&dialog)close();});
- return {activate,open,close,skip,prefer,tick,healingOffers,get huntPoint(){return owner===window.activeCharacterId?state.huntPoint:null;},get stats(){return JSON.parse(JSON.stringify(stats));},get retaliateRed(){return state.retaliateRed&&owner===window.activeCharacterId;},get escapeFirst(){return state.escape&&owner===window.activeCharacterId;},get healFallback(){return state.healFallback&&owner===window.activeCharacterId;},get snapshot(){return JSON.parse(JSON.stringify(state));}};
+ return {activate,open,close,skip,prefer,tick,healingOffers,offlineRestock,get huntPoint(){return owner===window.activeCharacterId?state.huntPoint:null;},get stats(){return JSON.parse(JSON.stringify(stats));},get retaliateRed(){return state.retaliateRed&&owner===window.activeCharacterId;},get escapeFirst(){return state.escape&&owner===window.activeCharacterId;},get healFallback(){return state.healFallback&&owner===window.activeCharacterId;},get snapshot(){return JSON.parse(JSON.stringify(state));}};
 })();window.AssistSystem=AssistSystem;

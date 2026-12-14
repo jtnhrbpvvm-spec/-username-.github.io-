@@ -556,6 +556,17 @@ const IslandMonsters = (() => {
   }
   // 2026-11-19 iPhone 地監打怪每隔幾秒頓 70～100ms：打中／擊殺／換目標時原本「立刻」整層重畫怪物（含牆壁遮擋），
   //  同一格畫面內等於多畫 2～3 次。改成交給下一格畫面：沒在走時 monsterFrame 每格都會畫，走路中由場景排程一起畫。
+  function visibleInViewport(mob){
+    const view=getRenderedSceneView();
+    if(!mob?.hp||mob.spawn.decoration||(mob.spawn.mapId||0)!==(window.activeMapId||0)||!view)return false;
+    const step=mob.step;
+    const phase=step?Math.max(0,Math.min(1,(movementTime()-step.start)/(step.end-step.start))):0;
+    const [px,py]=step?project(mob.x+(step.x-mob.x)*phase,mob.y+(step.y-mob.y)*phase):project(mob.x,mob.y);
+    const x=px*view.zoom+view.ox,y=py*view.zoom+view.oy;
+    const frame=mob.lastDrawn,scale=characterRenderScale()*(mob.fp?.look?.renderScale??1);
+    const left=x+((frame?.fx||0)-(frame?.cx||0))*scale,top=y+((frame?.fy||0)-(frame?.cy||0))*scale;
+    return left<view.width&&top<view.height&&left+(frame?.sw||1)*scale>0&&top+(frame?.sh||1)*scale>0;
+  }
   function redrawSoon(){if(typeof movementAnimating==='function'&&movementAnimating()&&typeof schedule==='function')schedule();}
   function setTarget(mob){if(mob?.spawn.decoration)mob=null;if(selected===mob)return;selected=mob;redrawSoon();}
   function supportOk(mob){return !!mob&&!mob.spawn.decoration&&mob.hp>0&&mobs.includes(mob)&&(mob.spawn.mapId||0)===(window.activeMapId||0)&&!mob.fp?.hidden&&!mob.fp?.vanish;}
@@ -607,7 +618,7 @@ const IslandMonsters = (() => {
   // 等級任務（data/level-quests.js）：目前地圖加入／移除任務怪
   function addQuestSpawns(list){ensurePopulation();for(const spawn of list)if(!mobs.some(m=>m.spawn===spawn))seedSpawn(spawn);}
   function removeQuestSpawns(keep){ensurePopulation();for(let i=mobs.length-1;i>=0;i--)if(mobs[i].spawn.quest&&!keep(mobs[i].spawn)){if(selected===mobs[i])selected=null;mobs.splice(i,1);}}
-  return {dreamIslandLevelRange,dreamIslandHpAtLevel,setSupport,get support(){if(support&&!supportOk(support))support=null;return support;},get all(){ensurePopulation();return mobs.filter(m=>!m.spawn.decoration);},addQuestSpawns,removeQuestSpawns,get residentPositions(){ensurePopulation();return mobs.filter(m=>m.spawn.resident).map(m=>({id:m.spawn.npcId,spawnId:m.spawn.spawnId,x:m.x,y:m.y,point:[...m.spawn.point],sourcePoint:[...(m.spawn.sourcePoint||m.spawn.point)],random:[...m.spawn.random]}))},get audit(){return {mapId:populationMap,spawned:mobs.length,sourceRows:islandMonsterSpawns.length,fullCounts:true}},occupied:(x,y)=>{ensurePopulation();const tick=Math.floor(movementTime()/50);if(tick!==occupancyTick){occupancyTick=tick;occupancy.clear();for(const m of mobs)if(m.hp&&!m.spawn.decoration){occupancy.add(m.x+","+m.y);if(m.step)occupancy.add(m.step.x+","+m.step.y)}}return occupancy.has(x+","+y)},around:(x,y,r)=>{ensurePopulation();return mobs.filter(m=>m.hp&&!m.spawn.decoration&&!m.spawn.resident&&!m.spawn.ally&&!m.spawn.bot&&(m.spawn.mapId||0)===(window.activeMapId||0)&&Math.max(Math.abs(m.x-x),Math.abs(m.y-y))<=r)},addAlly:(mob)=>{ensurePopulation();if(!mobs.includes(mob))mobs.push(mob);return mob;},removeAlly:(mob)=>{for(const list of [mobs,...populations.values(),...incomingBots.values()]){const i=list.indexOf(mob);if(i>=0)list.splice(i,1);}if(selected===mob)selected=null;},hasMob:(mob)=>mobs.includes(mob),
+  return {visibleInViewport,dreamIslandLevelRange,dreamIslandHpAtLevel,setSupport,get support(){if(support&&!supportOk(support))support=null;return support;},get all(){ensurePopulation();return mobs.filter(m=>!m.spawn.decoration);},addQuestSpawns,removeQuestSpawns,get residentPositions(){ensurePopulation();return mobs.filter(m=>m.spawn.resident).map(m=>({id:m.spawn.npcId,spawnId:m.spawn.spawnId,x:m.x,y:m.y,point:[...m.spawn.point],sourcePoint:[...(m.spawn.sourcePoint||m.spawn.point)],random:[...m.spawn.random]}))},get audit(){return {mapId:populationMap,spawned:mobs.length,sourceRows:islandMonsterSpawns.length,fullCounts:true}},occupied:(x,y)=>{ensurePopulation();const tick=Math.floor(movementTime()/50);if(tick!==occupancyTick){occupancyTick=tick;occupancy.clear();for(const m of mobs)if(m.hp&&!m.spawn.decoration){occupancy.add(m.x+","+m.y);if(m.step)occupancy.add(m.step.x+","+m.step.y)}}return occupancy.has(x+","+y)},around:(x,y,r)=>{ensurePopulation();return mobs.filter(m=>m.hp&&!m.spawn.decoration&&!m.spawn.resident&&!m.spawn.ally&&!m.spawn.bot&&(m.spawn.mapId||0)===(window.activeMapId||0)&&Math.max(Math.abs(m.x-x),Math.abs(m.y-y))<=r)},addAlly:(mob)=>{ensurePopulation();if(!mobs.includes(mob))mobs.push(mob);return mob;},removeAlly:(mob)=>{for(const list of [mobs,...populations.values(),...incomingBots.values()]){const i=list.indexOf(mob);if(i>=0)list.splice(i,1);}if(selected===mob)selected=null;},hasMob:(mob)=>mobs.includes(mob),
     preload(files){for(const f of files)loadSheet(f);},
     botHit(mob,amount,options={}){if(options.attacker)amount=window.ClassBuffs?.allyOut?.(options.attacker,amount)??amount;if(!mob?.hp||mob.spawn.decoration||mob.spawn.resident||mob.spawn.ally||mob.spawn.bot)return false;if(options.party&&amount>=mob.hp&&!PlayerProgression.award(mob))return false;mob.hp=Math.max(0,mob.hp-amount);CombatSound.monsterHit(mob);if(mob.hp&&options.attacker)IslandNpcAi.provokeBot(mob,options.attacker);
      if(!mob.hp)markDead(mob);return true;},

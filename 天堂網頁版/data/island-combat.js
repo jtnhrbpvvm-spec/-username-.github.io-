@@ -13,6 +13,7 @@ const IslandCombat=(()=>{
   const panelOpen=()=>!document.querySelector('#panel').hidden;
   const distance=(x,y)=>Math.max(Math.abs(worldX-x),Math.abs(worldY-y));
   const ranged=()=>['bow','singlebow'].includes(OwnedInventory.equippedWeaponType);
+  const bowTargetVisible=mob=>IslandMonsters.visibleInViewport(mob);
   function attackRange(){
     const weapon=OwnedInventory.items.find(e=>e.slot==='weapon')?.item;
     if(!weapon)return 1;
@@ -27,6 +28,7 @@ const IslandCombat=(()=>{
     if(window.gameFlowState!=='playing'||CharacterActions.dead||!TransformCards.canAttack())return false;
     if(window.PlayerStall?.active){toast('擺攤中不能戰鬥，請先收攤。');return false;}
     if(kind!=='auto'&&!mob?.hp)return false;
+    if(mob?.hp&&ranged()&&!bowTargetVisible(mob))return false;
     if(mob?.spawn.bot&&!window.FakePlayers?.canAttack(mob))return false;
     if(owner!==window.activeCharacterId){owner=window.activeCharacterId;pending=null;followUp=null;}
     stop();mode=kind;target=mob||null;tick();return true;
@@ -34,11 +36,11 @@ const IslandCombat=(()=>{
   function canRetaliate(mob){
     return mode==='auto'&&!!retaliation&&retaliation.mob===mob&&owner===window.activeCharacterId&&
       !!window.AssistSystem?.retaliateRed&&movementTime()<retaliation.until&&
-      mob.fp?.red&&mob.fp.pk&&!mob.fp.retreatUntil&&mob.fp.enemyId===owner&&distance(mob.x,mob.y)<=14;
+      mob.fp?.red&&mob.fp.pk&&!mob.fp.retreatUntil&&mob.fp.enemyId===owner&&distance(mob.x,mob.y)<=14&&(!ranged()||bowTargetVisible(mob));
   }
   function retaliateAgainst(mob){
     if(mode!=='auto'||!window.AssistSystem?.retaliateRed||!mob?.fp?.red||
-      mob.fp.enemyId!==owner||!mob.fp.pk||CharacterActions.dead||!window.FakePlayers?.canFight(mob))return false;
+      mob.fp.enemyId!==owner||!mob.fp.pk||CharacterActions.dead||!window.FakePlayers?.canFight(mob)||ranged()&&!bowTargetVisible(mob))return false;
     retaliation={mob,until:movementTime()+8000};
     if(target!==mob){
       cancelNavigation();
@@ -83,7 +85,7 @@ const IslandCombat=(()=>{
     return (x,y)=>{const i=at(x,y);return i<0?-1:dist[i]};
   }
   function pickAutoTarget(r,ok,first){
-    const list=[];IslandMonsters.nearest(r,mob=>{if(ok(mob))list.push(mob);return false}); // 只借 nearest 的篩選條件收集候選怪
+    const bow=ranged(),list=[];IslandMonsters.nearest(r,mob=>{if(ok(mob)&&(!bow||bowTargetVisible(mob)))list.push(mob);return false}); // 只借 nearest 的篩選條件收集候選怪
     if(!list.length)return null;
     const range=attackRange(),steps=walkSteps(r+range+2,mode==='auto'?window.AssistSystem?.huntPoint:null);
     const cost=mob=>{
@@ -128,7 +130,7 @@ const IslandCombat=(()=>{
     if(mob?.spawn.bot&&!window.FakePlayers?.canAttack(mob)){stop();return false;}
     const bow=ranged(),range=attackRange();
     if(!TransformCards.canAttack()){stop();return false;}
-    if(!mob?.hp||distance(mob.x,mob.y)>range||!clearShot(worldX,worldY,mob.x,mob.y))return false;
+    if(!mob?.hp||bow&&!bowTargetVisible(mob)||distance(mob.x,mob.y)>range||!clearShot(worldX,worldY,mob.x,mob.y))return false;
     if(bow&&!OwnedInventory.items.some(e=>e.item.type==='arrow'&&e.count)){
       stop();toast('箭矢不足。');return false;
     }
@@ -161,7 +163,7 @@ const IslandCombat=(()=>{
       const physical=Math.max(1,Math.floor((1+Math.floor(Math.random()*offMax)+profile.meleeBonus+(window.ClassBuffs?.onHit(mob,false)||0))/2));
       offhand={weapon:off,physical,damage:physical+(window.ItemEffects?.elementalHit(off,mob)||0)};
     }
-    pending={mob,damage,landed,offhand,weapon:equippedWeapon,profile,physicalDamage:strike?.amount,weaponStrike:strike?.weaponStrike,at:movementTime()+characterActionState.duration*.4};
+    pending={mob,damage,landed,bow,offhand,weapon:equippedWeapon,profile,physicalDamage:strike?.amount,weaponStrike:strike?.weaponStrike,at:movementTime()+characterActionState.duration*.4};
     return true;
   }
   function handleHuntReturn(point){
@@ -202,6 +204,7 @@ const IslandCombat=(()=>{
         IslandMonsters.damage(mob,damage+magic+extra);
       }
     }
+    if(pending?.bow&&movementTime()>=pending.at&&!bowTargetVisible(pending.mob))pending=null;
     if(pending&&movementTime()>=pending.at){
       if(pending.landed&&(!pending.mob.spawn.bot||window.FakePlayers?.canAttack(pending.mob))){
         const {mob,damage,offhand,weaponStrike,weapon,profile,physicalDamage}=pending;
@@ -224,7 +227,7 @@ const IslandCombat=(()=>{
     if(!mode||pending||CharacterActions.attackBlocked())return;
     const huntPoint=mode==='auto'?window.AssistSystem?.huntPoint:null;
     if(mode==='auto'&&handleHuntReturn(huntPoint))return;
-    if(target&&!insideHuntPoint(huntPoint,target.x,target.y)){target=null;IslandMonsters.setTarget(null);cancelNavigation();}
+    if(target&&(!insideHuntPoint(huntPoint,target.x,target.y)||ranged()&&!bowTargetVisible(target))){target=null;IslandMonsters.setTarget(null);cancelNavigation();}
     if(!target?.hp){
       if(mode!=='auto'){stop();return;}
       if(performance.now()<noTargetUntil)return;

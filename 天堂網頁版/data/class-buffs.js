@@ -246,7 +246,7 @@ const ClassBuffs=(()=>{
 
  // ---- casting ----
  function targetInRange(skill){const mob=IslandMonsters.target,range=skill.range>0?skill.range:skill.id===132?12:skill.id===113?14:3;
-  return mob?.hp&&!mob.spawn.ally&&(!mob.spawn.resident||mob.spawn.npc.hp>0)&&(!mob.spawn.bot||window.FakePlayers?.canAttack(mob))&&Math.max(Math.abs(mob.x-worldX),Math.abs(mob.y-worldY))<=range&&IslandCombat.clearShot(worldX,worldY,mob.x,mob.y)?mob:null;}
+  return mob?.hp&&!mob.spawn.ally&&(skill.id!==132||IslandMonsters.visibleInViewport(mob))&&(!mob.spawn.resident||mob.spawn.npc.hp>0)&&(!mob.spawn.bot||window.FakePlayers?.canAttack(mob))&&Math.max(Math.abs(mob.x-worldX),Math.abs(mob.y-worldY))<=range&&IslandCombat.clearShot(worldX,worldY,mob.x,mob.y)?mob:null;}
  function parasolTargets(x,y){
   return IslandMonsters.around(x,y,1).filter(m=>m.spawn.npc.kind==='L1Monster'&&IslandCombat.clearShot(x,y,m.x,m.y));
  }

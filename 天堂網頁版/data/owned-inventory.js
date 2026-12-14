@@ -93,7 +93,7 @@ window.OwnedInventory=(()=>{
   }else refresh();
   return true;
  }
- function reward(gain,loot,consume=null,potionBuffs){
+ function reward(gain,loot,consume=null,potionBuffs,restock){
   const tdj=window.TdjSystems;
   const enchantLoot=tdj ? loot.filter(tdj.isEnchantLoot) : [];
   if(enchantLoot.length)loot=loot.filter(drop=>!tdj.isEnchantLoot(drop));
@@ -104,6 +104,10 @@ window.OwnedInventory=(()=>{
    const row=next.find(e=>e.uid===uid&&!e.slot);
    if(!row||!Number.isSafeInteger(count)||count<1||row.count<count)return false;
    deduct(next,uid,count);
+  }
+  if(restock){
+   if(!pay(next,restock.cost))return false;
+   for(const {key,count} of restock.stock)if(!addItems(next,key,count))return false;
   }
   for(const drop of loot){
    const candidate=clone(next);

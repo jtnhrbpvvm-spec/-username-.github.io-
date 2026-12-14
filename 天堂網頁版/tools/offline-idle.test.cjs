@@ -1,5 +1,18 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=name=>fs.readFileSync(path.join(__dirname,'../data',name),'utf8');
+test('離線自動購買沿用補貨批次，錢不夠只結算可支應的時間',async()=>{
+ const f=fixture({mapId:0,ms:300000,kills:5,npcs:{45549:{count:5,exp:10}},supplies:{'etcitem:1':10},autoBuy:['etcitem:1']},{offlineMinutes:60});
+ f.c.ITEM_USE_RULES.definitions['etcitem:1']={stackable:true};
+ f.c.OwnedInventory.items=[{uid:'arrow',key:'etcitem:1',count:10,item:{name:'箭矢'}},{uid:'gold',key:'etcitem:40308',count:25}];
+ f.c.AssistSystem={offlineRestock:()=>[{key:'etcitem:1',name:'箭矢',count:20,cost:12}]};
+ f.c.PlayerProgression.roll=()=>({experience:10,loot:[]});
+ let payment;f.c.OwnedInventory.reward=(experience,loot,consume,buffs,restock)=>{payment={experience,consume,restock};return true;};
+ await f.claim();
+ assert.equal(payment.experience,250);
+ assert.equal(payment.restock.cost,24);
+ assert.equal(payment.restock.orders[0].count,40);
+ assert.equal(payment.consume[0].count,10);
+});
 test('離線一小時只有原藥效剩餘五分鐘享有加倍經驗',async()=>{
  const f=fixture({mapId:0,ms:300000,kills:5,npcs:{45549:{count:5,exp:10}},potion:{left:300000,rate:2}},{offlineMinutes:60});
  f.c.PlayerProgression.roll=(_,options)=>({experience:10*options.potionRate,loot:[]});

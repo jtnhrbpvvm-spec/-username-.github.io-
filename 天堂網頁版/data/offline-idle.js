@@ -46,7 +46,8 @@ const OfflineIdle=(()=>{
   for(const {key,count} of current.supplies)supplies[key]=(supplies[key]||0)+count;
   const buffs=window.activePotionBuffs;
   const potion={left:Math.max(0,(Number(buffs?.exp)||0)-Date.now()),rate:Number(buffs?.expRate)||1};
-  return {kills:current.events.length,npcs,sampleWindow:true,supplies,potion,autoExp:!!window.AssistSystem?.snapshot?.expAuto};
+  const autoBuy=(window.AssistSystem?.offlineRestock?.()||[]).map(offer=>offer.key);
+  return {kills:current.events.length,npcs,sampleWindow:true,supplies,potion,autoBuy,autoExp:!!window.AssistSystem?.snapshot?.expAuto};
  }
  function onSupply(key,count){
   if(streak&&auto()&&streak.mapId===mapId()&&Number.isSafeInteger(count)&&count>0){
@@ -152,14 +153,38 @@ const OfflineIdle=(()=>{
    row.available-=count;
    spent.set(row.uid,(spent.get(row.uid)||0)+count);
   };
+  const enabled=new Set(Array.isArray(record.autoBuy)?record.autoBuy:[]);
+  const offers=new Map((window.AssistSystem?.offlineRestock?.()||[]).filter(offer=>enabled.has(offer.key))
+   .map(offer=>[offer.key,offer]));
   const required=Object.entries(record.supplies||{}).filter(([key,count])=>
-   Number.isSafeInteger(count)&&count>0&&!!window.ITEM_USE_RULES?.definitions?.[key]?.stackable);
-  const huntingMs=required.reduce((time,[key,count])=>{
-   const stock=rows.filter(row=>row.key===key).reduce((sum,row)=>sum+row.available,0);
-   return Math.min(time,stock*duration/count);
-  },ms);
-  for(const [key,count] of required){
-   let remaining=Math.floor(count*huntingMs/duration+1e-8);
+   Number.isSafeInteger(count)&&count>0&&!!window.ITEM_USE_RULES?.definitions?.[key]?.stackable)
+   .map(([key,count])=>({key,count,available:rows.reduce((sum,row)=>sum+(row.key===key?row.available:0),0),offer:offers.get(key)}));
+  const money=rows.find(row=>row.key==='etcitem:40308')?.available||0;
+  function purchasePlan(time){
+   let cost=0;
+   const stock=[],orders=[];
+   for(const {key,count,available,offer} of required){
+    if(!offer)continue;
+    const used=Math.floor(count*time/duration+1e-8);
+    const missing=Math.max(0,Math.ceil(count*time/duration-1e-8)-available);
+    if(!missing)continue;
+    const batches=Math.ceil(missing/offer.count),quantity=batches*offer.count;
+    const remaining=quantity-Math.max(0,used-available);
+    if(remaining)stock.push({key,count:remaining});
+    orders.push({name:offer.name,count:quantity});
+    cost+=batches*offer.cost;
+   }
+   return {cost,stock,orders};
+  }
+  let low=0,high=Math.floor(required.reduce((time,{count,available,offer})=>offer?time:Math.min(time,available*duration/count),ms));
+  while(low<high){
+   const candidate=Math.floor((low+high+1)/2);
+   if(purchasePlan(candidate).cost<=money)low=candidate;
+   else high=candidate-1;
+  }
+  const huntingMs=low,restock=purchasePlan(huntingMs);
+  for(const {key,count,available} of required){
+   let remaining=Math.min(available,Math.floor(count*huntingMs/duration+1e-8));
    for(const row of rows){
     if(!remaining)break;
     if(row.key!==key||!row.available)continue;
@@ -172,7 +197,7 @@ const OfflineIdle=(()=>{
    .filter(({potion})=>potion?.kind==='exp'&&potion.rate>1&&potion.sec>=1).sort((a,b)=>b.potion.rate-a.potion.rate):[];
   const segments=[{end:left,rate}];
   let end=left,latest=null;
-  // Buy no supplies offline. Consume an XP potion only when it can affect at least one sampled kill.
+  // Consume an XP potion only when it can affect at least one sampled kill.
   const killRate=record.kills/duration;
   while(end<huntingMs&&Math.floor(end*killRate)<Math.floor(huntingMs*killRate)){
    const choice=auto.find(({row})=>row.available>0);
@@ -184,7 +209,7 @@ const OfflineIdle=(()=>{
    expRate:latest.potion.rate,expIcon:latest.row.item?.icon||''}:undefined;
   const consume=[...spent].map(([uid,count])=>({uid,count}));
   const names=consume.map(({uid,count})=>({name:rows.find(row=>row.uid===uid).item?.name||uid,count}));
-  return {huntingMs,segments,consume,names,potionBuffs};
+  return {huntingMs,segments,consume,names,potionBuffs,restock};
  }
  function simulate(record,ms){
   const duration=sampleDuration(record);
@@ -207,8 +232,13 @@ const OfflineIdle=(()=>{
  function grant(result){
   const stack=key=>ITEM_USE_RULES.definitions[key]?.stackable;
   const tries=[result.loot,result.loot.filter(d=>stack(d.key)),[]];
-  for(const loot of tries)if(OwnedInventory.reward(result.experience,loot,result.consume,result.potionBuffs))return {loot,dropped:result.loot.length-loot.length};
+  const restock=result.restock?.orders.length?result.restock:undefined;
+  for(const loot of tries)if(OwnedInventory.reward(result.experience,loot,result.consume,result.potionBuffs,restock))return {loot,dropped:result.loot.length-loot.length};
   return null;
+ }
+ function restockLine(result){
+  if(!result.restock?.orders.length)return [];
+  return [uiElement('p','','自動購買：'+result.restock.orders.map(row=>row.name+' × '+row.count).join('、')+'，花費 '+result.restock.cost.toLocaleString()+' 天幣。')];
  }
  const fmt=ms=>{const m=Math.floor(ms/60000);return (m>=60?Math.floor(m/60)+' 小時 ':'')+(m%60)+' 分鐘'};
  function panel(title,nodes){
@@ -245,6 +275,7 @@ const OfflineIdle=(()=>{
   if(got.dropped)lines.push(uiElement('p','','背包放不下，有 '+got.dropped+' 種道具沒有領到。'));
   if(result.huntingMs<ms)lines.push(uiElement('p','','補給不足，有效狩獵時間 '+fmt(result.huntingMs)+'。'));
   if(result.names.length)lines.push(uiElement('p','','消耗：'+result.names.map(row=>row.name+' × '+row.count).join('、')));
+  lines.push(...restockLine(result));
   panel('離線掛機獎勵',lines);updateReferenceHud?.();
  }
  async function claimCloud(id,resume,retries=4){
@@ -291,6 +322,7 @@ const OfflineIdle=(()=>{
      uiElement('p','','擊殺 '+reward.kills.toLocaleString()+' 隻，經驗 +'+reward.experience.toLocaleString()),
      ...(reward.huntingMs<ms?[uiElement('p','','補給不足，有效狩獵時間 '+fmt(reward.huntingMs)+'。')]:[]),
      ...(reward.names.length?[uiElement('p','','消耗：'+reward.names.map(row=>row.name+' × '+row.count).join('、'))]:[]),
+     ...restockLine(reward),
      uiElement('p','','道具：'+(got.loot.map(row=>row.name+' × '+row.count.toLocaleString()).join('、')||'沒有掉落'))
     ]);
    }
