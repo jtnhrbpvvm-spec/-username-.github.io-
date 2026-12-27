@@ -897,3 +897,7 @@ NPC 穿衣服（2026-11-13）：
 - 命中時點：storm .45、claw .45、stars .55、seal .5、slam .45。傷害、範圍、冷卻沒有改；有 ki 的招式狂暴時不縮短動作時間。
 - 舊的千星魔陣特效 990943（duel-dark.webp、fx.py）已移除。
 - 圖片（不進 git，需上傳 Storage）：assets/native-monsters/duel-dragon-skills.webp、duel-mage-skills.webp、assets/skill-effects/duel-storm.webp、duel-claw.webp、duel-stars.webp、duel-seal.webp、duel-slam.webp。產生器 tools/duel-bosses/skills2.py。
+
+【2026-12-27 GM 後台只用「競技場世界 BOSS」】
+- 使用者決定：BOSS 一律由 gm.html「競技場世界 BOSS」（data/world-boss-list.js、tm_gm_world_boss）開場。
+- 舊的「召喚 BOSS」表單（地圖 ID＋NPC ID）只寫入 tm_gm_actions，遊戲沒有讀取，已從 gm.html 移除；後台 SQL 仍接受 kind=boss，沒有改資料庫。

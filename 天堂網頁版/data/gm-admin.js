@@ -596,7 +596,7 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
   statusLine.textContent=action==='gift'&&payload.item==='diamonds'?
    (result.pendingWarehouse>0?'已寄出鑽石信件給 '+result.pendingWarehouse+' 位玩家。':result.recipients?'舊版後端未建立鑽石信件，請核對帳本，勿重發。':'沒有符合的收件者。'):
    action==='gift'?'已建立 '+result.recipients+' 位玩家的發放紀錄，待接收 '+result.pendingWarehouse+' 位。':
-   action==='boss'?'召喚指令已加入佇列。':'廣播已寫入後端。';
+   '廣播已寫入後端。';
   if(broadcastStatus)broadcastStatus.textContent='公告已送出。遊戲畫面通常會在 45 秒內顯示。';
  } catch(error) {
   if(action==='gift'&&error.message==='TM_FORMAT')statusLine.textContent='贈禮失敗，請確認伺服器支援此道具與數量。';
