@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
 const L=require('../data/invasion-map-layout.js');
-const {makeEngine,validateSettings,chooseDifficulty}=require('../data/server/invasion-engine.cjs');
+const {makeEngine,validateSettings,chooseDifficulty,validateProfile}=require('../data/server/invasion-engine.cjs');
 const {createPlaytestServer,timeSlot}=require('../data/server/invasion-playtest.cjs');
 const settings={prepMinutes:1,bossAfterMinutes:1,captureSeconds:5};
 test('GM 規則驗證、60分鐘預設、四難度權重、臺灣排程與獎品設定',()=>{
@@ -24,6 +24,22 @@ test('軍團不只攻擊玩家：先搶占區域、取得增益，分兵後摧�
 });
 test('活動取消保留最終狀態；時間到未勝利不結算成勝利',()=>{
  const e=makeEngine({minutes:30,prepMinutes:1,bossAfterMinutes:1},{random:()=>0});e.begin();assert.throws(()=>e.begin());e.stop();assert.equal(e.snapshot().result,'cancelled');e.begin();e.tick(1800);assert.equal(e.snapshot().result,'defeat');
+});
+test('可信任戰力、伺服器技能傷害、耗魔、冷卻與目標限制',()=>{
+ const profile=validateProfile({maxHP:3000,maxMP:50,attack:150,damageTakenPermille:500,skills:[{id:'strike',name:'戰場雷擊',kind:'damage',power:35,mp:20,cooldown:5,range:8},{id:'heal',name:'治療',kind:'heal',power:50,mp:10,cooldown:5,range:4}]});
+ assert.throws(()=>validateProfile({...profile,attack:999999}));
+ assert.throws(()=>validateProfile({...profile,skills:[profile.skills[0],profile.skills[0]]}));
+ const e=makeEngine(settings,{random:()=>0});e.begin();e.join('p','守衛',profile);e.join('friend','隊友');assert.equal(e.snapshot('p').me.hp,3000);assert.equal(e.snapshot('p').me.mp,50);
+ assert.throws(()=>e.issue('p',{type:'cast',id:'p',skillId:'heal'}));
+ e.issue('p',{type:'objective',id:'enemyGate'});e.tick(65);
+ const s=e.snapshot('p'),target=s.monsters.find(m=>Math.max(Math.abs(m.x-s.me.x),Math.abs(m.y-s.me.y))<=8);
+ assert.ok(target);assert.throws(()=>e.issue('p',{type:'cast',id:'friend',skillId:'strike'}));
+ const before=e.snapshot('p').rank.find(r=>r.name==='守衛').damage,after=e.issue('p',{type:'cast',id:target.id,skillId:'strike',power:999999});
+ assert.equal(after.me.mp,30);assert.equal(after.me.skills[0].readyIn,5);assert.equal(after.rank.find(r=>r.name==='守衛').damage-before,35);
+ assert.throws(()=>e.issue('p',{type:'cast',id:target.id,skillId:'strike'}));assert.throws(()=>e.issue('p',{type:'cast',id:target.id,skillId:'unknown'}));assert.equal(e.snapshot('p').me.mp,30);
+ e.issue('p',{type:'cast',id:'p',skillId:'heal'});assert.equal(e.snapshot('p').me.mp,20);assert.equal(e.snapshot('p').rank.find(r=>r.name==='守衛').damage,before+35);
+ // Reconnecting cannot supply a new profile or refill HP/MP.
+ e.join('p','守衛',{maxHP:999999,maxMP:999999});assert.equal(e.snapshot('p').me.maxHP,3000);assert.equal(e.snapshot('p').me.mp,20);
 });
 test('本機 HTTP GM 權限、設定保存、開場、兩玩家同場、指令、結算與隔離',async()=>{
  const app=createPlaytestServer({database:':memory:',gmKey:'test-secret',autoTick:false});await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));const address='http://127.0.0.1:'+app.server.address().port;

@@ -1440,6 +1440,29 @@ const TmCloud=(()=>{
    if(!user||offlineOnly||!signedInCharacter())return Promise.reject(Error('請登入雲端帳號。'));
    return rpc('tm_world_notice',{});
   },
+  async invasionStatus(){
+   if(!signedInCharacter()||offlineOnly)throw Error('請登入雲端帳號。');
+   const actor=user,character=window.activeCharacterId,r=await rpc('tm_invasion_status',{});
+   if(user!==actor||character!==window.activeCharacterId||!signedInCharacter()||offlineOnly)throw Error('角色已切換');
+   return r;
+  },
+  get invasionWorkerReady(){return !!window.InvasionTransport?.origin(config);},
+  async invasionRequest(operation,command){
+   const inGame=()=>!!user&&['playing','invasion'].includes(window.gameFlowState)&&!!window.activeCharacterId;
+   if(!inGame()||offlineOnly||!window.InvasionTransport?.origin(config))throw Error('正式異界活動服務未開放');
+   if(!['enter','session','state','action','leave'].includes(operation))throw Error('不允許的操作');
+   const actor=user,character=window.activeCharacterId;
+   const {data,error}=await (await sdk()).auth.getSession();const session=data?.session;
+   if(error||!session?.access_token||session.user?.id!==actor.id||user!==actor||character!==window.activeCharacterId||offlineOnly)throw Error('角色登入已變更');
+   const result=await window.InvasionTransport.request(config,session.access_token,operation,{characterId:character,...(operation==='action'?{command}:{})});
+   if(user!==actor||character!==window.activeCharacterId||!inGame()||offlineOnly)throw Error('角色已切換');return result;
+  },
+  async invasionWeekRank(week=null){
+   if(!signedInCharacter()||offlineOnly)throw Error('請登入雲端帳號。');
+   const actor=user,character=window.activeCharacterId,r=await rpc('tm_invasion_week_rank',{p_week:week});
+   if(user!==actor||character!==window.activeCharacterId||!signedInCharacter()||offlineOnly)throw Error('角色已切換');
+   return r;
+  },
   worldSync(data,character){
    if(!user||offlineOnly||character!==window.activeCharacterId)return Promise.reject(Error('請登入雲端帳號。'));
    return rpc('tm_world_sync',{p_character_id:character,p_data:data});

@@ -1,0 +1,13 @@
+.invasion-window{width:min(92vw,560px);max-height:85dvh}
+.invasion-body{display:grid;gap:12px;color:#e7d7b6}
+.invasion-state{background:#191321;border:1px solid #8261ad;border-radius:7px;padding:12px}
+.invasion-status{color:#e5c6ff;line-height:1.5}
+.invasion-time{color:#f6d78a;font-variant-numeric:tabular-nums;margin:5px 0 0}
+.invasion-dev{font-size:13px;color:#d2b47c;margin:0;line-height:1.5}
+.invasion-guide{padding-left:1.2em;margin:0;line-height:1.7;font-size:14px}
+.invasion-rank{max-height:35vh;overflow:auto}
+.invasion-rank-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}
+.invasion-rank-table th,.invasion-rank-table td{padding:7px 4px;border-bottom:1px solid #604c37;overflow-wrap:anywhere}
+.invasion-rift-marker{pointer-events:none;position:absolute;left:0;top:0;width:0;height:0;z-index:6}
+.invasion-rift-marker i{display:block;position:absolute;width:30px;height:30px;left:-15px;top:-22px;border:2px solid #dbacff;border-radius:50%;background:radial-gradient(ellipse,#250741,#7e45ac 60%,transparent 72%);box-shadow:0 0 14px #b65dff}
+.invasion-rift-marker span{position:absolute;left:0;top:-43px;transform:translateX(-50%);white-space:nowrap;color:#e6befd;font-size:12px;text-shadow:0 1px 3px #000,0 0 5px #000}

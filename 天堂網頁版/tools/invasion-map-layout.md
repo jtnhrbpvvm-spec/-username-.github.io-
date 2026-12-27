@@ -85,15 +85,23 @@ node --test tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs to
 
 `tools/supabase/tianmo-invasion-live.sql` 增加正式場次、每帳號唯一參戰記錄、分數結算、臺灣週排行及公告查詢；沿用 `tm_gm_warehouse_deliveries` 的可領取信件，只在勝利且有貢獻時發放 GM 設定的道具。結算鎖定場次、固定信件 ID、交易內寫入全部信件與結果，重試回傳同一結果；取消、失敗、超時不發放。所有寫入 RPC 只授權 service_role，普通帳號只有公告與排行的查詢權限。GM 設定快照在開場時存入當場資料，新設定不改動進行中的場次。
 
-`data/server/invasion-live.cjs` 提供可信服務端協調器、登入 token 驗證、HTTPS player route handler、Supabase RPC 介接、SQLite 結算 outbox、臺灣排程、批准裂縫隨機抽選、五秒連續停留驗證、斷線停止操作與結算重試。引擎本身仍為初版的固定戰鬥數值（HP 1000、攻擊基礎 85）；須改由可信的正式角色屬性與技能計算。遊戲目前附近玩家座標來自客戶端上報，不可直接拿來當正式裂縫憑證，因此 `worldPresence` 須接上真正伺服器掌握的移動與戰鬥狀態。`createPlayerHandler` 只是待掛載於 HTTPS 主機的路由，不是已上線的服務；瀏覽器不包含 service role 金鑰。`tm_invasion_status()` 可供正式登入後的入侵公告使用，`tm_invasion_week_rank()` 提供當週或歷史周排行榜。玩家實際公告、野外裂縫物件、正式畫面與角色技能接入尚未發布。
+`data/server/invasion-live.cjs` 提供可信服務端協調器、登入 token 驗證、HTTPS player route handler、Supabase RPC 介接、SQLite 結算 outbox、臺灣排程、批准裂縫隨機抽選、五秒連續停留驗證、斷線停止操作與結算重試。`createPlayerHandler` 只是待掛載於 HTTPS 主機的路由，不是已上線的服務；瀏覽器不包含 service role 金鑰。
+
+### 第四階段：正式玩家資訊入口與權威戰力接口（本機程式及測試，未開放）
+
+- 遊戲目錄新增「異界入侵」視窗。登入後以 `tm_invasion_status()` 查詢活動狀態、難度、地圖座標及剩餘時間；有有效場次才顯示系統訊息及對應地圖的裂縫標記。無場次或 RPC 未部署均如實顯示，不生成假公告。非活動期間每約 2 分鐘查詢，開場每約 15–20 秒，未部署 RPC 退避 30 分鐘。排行榜按需讀取 `tm_invasion_week_rank()`，不持續查詢。目錄只能查看，不能傳送或領獎。
+- 引擎接受伺服器核定的 `maxHP,maxMP,attack,attackInterval,attackRange,damageTakenPermille,skills`；技能只接受 ID/目標，伺服器驗證傷害、治療、冷卻、耗魔、可攻擊距離。測試預設仍維持 HP 1000、攻擊 85。正式角色職業、裝備、技能書和增益轉換為權威 profile 的提供者尚未實作；普通治療不列入貢獻分數，此為暫定規則。
+- `data/server/invasion-world-authority.cjs` 是服務間私有 HTTPS 介接規約，不是可直接充當權威世界的伺服器。正式開場要求 `ready` 確認權威移動、權威戰鬥、互斥參戰鎖定全部就緒。世界伺服器必須自行實作 `/internal/invasion/ready`、`observe`、`reserve`、`release-round`；前兩者提供能力和新鮮可信座標/戰鬥狀態，reserve 必須原子重驗身份、站位、存活與非戰鬥狀態並鎖定原世界角色，回傳 userId、characterId、roundId、leaseId、完整 profile；確定拒絕回傳 `{denied:true}`。release-round 必須冪等並回傳 roundId、released:true。服務金鑰只能在伺服器環境，不能存入瀏覽器。
+- 角色取得鎖定後才寫參戰名冊；回覆不明、缺少完整戰力或寫入失敗即取消場次（不發獎）。斷線暫停操作、保留場次鎖及參戰數值；確認結算和解除鎖定兩者都成功後才清除 outbox。資料庫已結算但解鎖失敗仍重試同場結算，不可新開場。現有原世界戰鬥/座標來自瀏覽器，不能拿來代替上述 provider。若主機中途崩潰且無完整結算快照，管理者須透過可信服務取消殘留場次並解除其角色租約。
+- 正式玩家戰場畫面、技能圖像/音效、權威世界提供者、Storage 上傳、實際雲端 SQL 執行與多人測試仍待完成。此階段未開放真實角色參戰及發放道具。
 
 正式啟用的必要順序：
 
-1. 取得真正 7680×3840 素材，切圖，人工驗收座標、碰撞和遮擋；依 AGENTS.md 上傳 Storage 並核對實際遠端檔案及 SHA。不要把 `readyForRelease` 手動改成 true 代替驗收。
+1. 以已組合的五區 7680×3840 底圖與 32 分區為驗收候選，人工驗收座標、碰撞、遮擋與角色比例；依 AGENTS.md 上傳 Storage 並核對實際遠端檔案及 SHA。不要把 `readyForRelease` 手動改成 true 代替驗收。
 2. 在隔離測試 Supabase 依序部署既有名冊、GM 設定、信箱及新增 `tianmo-invasion-live.sql`，驗證非 GM 權限、兩個測試帳號、獎勵僅發一次、週排行。此機器尚未具備授權雲端寫入憑證及 PostgreSQL/PGlite 測試環境。
 3. 部署單一持續執行的可信工作服務，將正式登入、角色屬性、伺服器位置與移動狀態接入，完成玩家公告和戰場畫面連接，測試斷線、復原、同步及多人負載。`recover()` 可重送已保存的結算；若主機在戰鬥中崩潰且沒有完整結算快照，只能由可信管理者取消該殘留場次，不發放物品。
 4. 完成上述驗收後才核准安全的野外裂縫列表、Storage SHA、正式地圖 geometry 及啟用 `tm_invasion_live_gate`。預設關閉；GM 目前仍只能儲存活動設定。不得直接部署後開啟真實玩家發獎。
 
 ```powershell
-node --test tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs tools/invasion-gm.test.cjs tools/invasion-assets.test.cjs tools/invasion-live.test.cjs
+node --test tools/invasion-region-navigation.test.cjs tools/invasion-region-layout.test.cjs tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs tools/invasion-gm.test.cjs tools/invasion-assets.test.cjs tools/invasion-live.test.cjs tools/invasion-live-ui.test.cjs
 ```

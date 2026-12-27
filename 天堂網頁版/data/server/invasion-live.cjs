@@ -49,16 +49,17 @@ function createCoordinator({cloud,journal,readiness,verifyActor,worldAuthority,c
  async function enter(credential,characterId){
   const a=await actor(credential,characterId),s=engine?.snapshot(),now=clock();if(!active(s))throw Error('活動未開放');const prior=members.get(a.userId);if(prior){if(prior.characterId!==a.characterId)throw Error('本場已綁定其他角色');prior.lastSeen=now;engine.setOnline(prior.id,true);return snapshot(prior);}
   // Accumulate only distinct, fresh position samples from the authoritative world server.
-  const p=await worldAuthority.observe(a.userId,a.characterId),r=round.rift;const key=a.userId+':'+a.characterId;
-  if(!p||p.mapId!==r.mapId||!Number.isInteger(p.x)||!Number.isInteger(p.y)||!Number.isFinite(p.observedAt)||p.observedAt>now||now-p.observedAt>1500||p.alive!==true||p.inCombat!==false||Math.max(Math.abs(p.x-r.x),Math.abs(p.y-r.y))>2){channel.delete(key);return {phase:'rift',seconds:0,required:5};}
+  const p=await worldAuthority.observe(a.userId,a.characterId),r=round.rift;const key=a.userId+':'+a.characterId,observedNow=clock();
+  if(!p||p.mapId!==r.mapId||!Number.isInteger(p.x)||!Number.isInteger(p.y)||!Number.isFinite(p.observedAt)||p.observedAt>observedNow||observedNow-p.observedAt>1500||p.alive!==true||p.inCombat!==false||Math.max(Math.abs(p.x-r.x),Math.abs(p.y-r.y))>2){channel.delete(key);return {phase:'rift',seconds:0,required:5};}
+  for(const [k,value] of channel)if(observedNow-value.last>2000)channel.delete(k);
   let c=channel.get(key);if(!c||p.observedAt-c.last>2000||p.observedAt<c.last)c={start:p.observedAt,last:p.observedAt,x:p.x,y:p.y};
   else if(p.x!==c.x||p.y!==c.y)c={start:p.observedAt,last:p.observedAt,x:p.x,y:p.y};else c.last=p.observedAt;
-  channel.set(key,c);const seconds=Math.floor((c.last-c.start)/1000);if(seconds<5)return {phase:'rift',seconds,required:5};
+  if(!channel.has(key)&&channel.size>=1000)channel.delete(channel.keys().next().value);channel.set(key,c);const seconds=Math.floor((c.last-c.start)/1000);if(seconds<5)return {phase:'rift',seconds,required:5};
   if(s.players.length>=200)throw Error('Battlefield full');
   // Reserve the character in the authoritative overworld before creating the roster.
   // A failed/ambiguous reservation or roster write cancels the round rather than risk dual play.
   try{
-  const reservation=await worldAuthority.reserve({roundId:round.id,...a,rift:copy(r),observedAt:p.observedAt,x:p.x,y:p.y});
+  const reservation=await worldAuthority.reserve({roundId:round.id,...a,rift:copy(r),channelStartedAt:c.start,observedAt:p.observedAt,x:p.x,y:p.y});
   if(reservation?.denied===true){channel.delete(key);return {phase:'rift',seconds:0,required:5};}
   if(!reservation||reservation.userId!==a.userId||reservation.characterId!==a.characterId||reservation.roundId!==round.id||typeof reservation.leaseId!=='string'||!reservation.leaseId||!reservation.profile||!['maxHP','maxMP','attack','attackInterval','attackRange','damageTakenPermille','skills'].every(k=>Object.hasOwn(reservation.profile,k)))throw Error('Invalid world reservation');
   const profile=validateProfile(reservation.profile);
@@ -72,13 +73,22 @@ function createCoordinator({cloud,journal,readiness,verifyActor,worldAuthority,c
   const now=clock();for(const m of members.values())if(now-m.lastSeen>15000)engine.setOnline(m.id,false);
   const seconds=Math.floor((now-lastTick)/1000);if(seconds>0){if(seconds>30){engine.stop();}else{engine.tick(seconds);lastTick+=seconds*1000;}if(engine.snapshot().phase==='ended')await finalize();}return snapshot();
  }
+ async function gmStatus(){
+  const c=await cloud.config(),s=engine?.snapshot(),release=await readiness();
+  const mapReady=layout.map.releaseReady===true&&layout.map.geometryStatus==='validated'&&release?.verified===true&&!!release.assetSha&&release.assetSha===c.assetSha;
+  let worldReady=false;if(mapReady&&c.enabled)try{worldReady=await worldAuthority.ready()===true;}catch{}
+  const pending=journal.pending().length,sites=Array.isArray(c.sites)&&c.sites.length>0&&c.sites.every(assertSite);
+  return {phase:s?.phase||'idle',id:s?.id||null,remaining:s?.remaining||0,players:s?.players?.length||0,ready:!!(mapReady&&worldReady&&c.enabled&&c.operator&&sites&&!pending&&!c.active&&!active(s)),mapReady,worldReady,gateEnabled:c.enabled===true,sitesReady:!!sites,pending,orphaned:!!(c.active&&!active(s)),settlement:completed};
+ }
  return {
   // Do not expose these privileged operations to the browser; invoke only from the hosted scheduler or authenticated GM adapter.
   open:()=>serial(async()=>open(await cloud.config())),
   scheduled:()=>serial(async()=>{if(active(engine?.snapshot()))return snapshot();const config=await cloud.config(),slot=timeSlot(new Date(clock()));if(slot.key===lastSlot||!config.enabled||!config.settings?.schedule?.some(v=>v.day===slot.day&&v.time===slot.time))return snapshot();const s=await open(config,slot.key);lastSlot=slot.key;return s;}),
   tick:()=>serial(tick),enter:(credential,id)=>serial(()=>enter(credential,id)),state:(credential,id)=>serial(()=>personal(credential,id)),action:(credential,id,command)=>serial(()=>personal(credential,id,command)),
+  session:(credential,id)=>serial(async()=>{const a=await actor(credential,id),m=members.get(a.userId);if(!m)return {phase:'outside'};if(m.characterId!==a.characterId)return {phase:active(engine?.snapshot())?'held':'outside'};return personal(credential,id);}),
   disconnect:(credential,id)=>serial(async()=>{const a=await actor(credential,id),m=members.get(a.userId);if(m?.characterId===a.characterId)engine.setOnline(m.id,false);}),
-  close:()=>serial(async()=>{if(!active(engine?.snapshot()))throw Error('活動未開放');engine.stop();await finalize();return snapshot();}),
+  close:(expectedId)=>serial(async()=>{if(!active(engine?.snapshot())||(expectedId&&engine.snapshot().id!==expectedId))throw Error('活動未開放或場次已切換');engine.stop();await finalize();return snapshot();}),
+  gmStatus:()=>serial(gmStatus),
   // Recovery is intentionally fail-closed: if a worker crashed mid-battle without a final durable snapshot,
   // a trusted operator must cancel the orphaned DB round (no items) before opening anything else.
   recover:()=>serial(flush),announcement:()=>{const s=engine?.snapshot();return active(s)?{phase:s.phase,id:s.id,mapId:layout.map.id,remaining:s.remaining,difficulty:s.difficulty,rift:copy(round.rift)}:{phase:'closed',mapId:layout.map.id};}
@@ -97,7 +107,7 @@ function createPlayerHandler(worker,{origins=[]}={}){
   const origin=req.headers.origin;function respond(code,payload){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(origin&&allowed.has(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{})});res.end(JSON.stringify(payload));}
   try{if(origin&&!allowed.has(origin))return respond(403,{error:'不允許的來源'});const url=new URL(req.url,'http://localhost');if(req.method==='OPTIONS'&&origin&&allowed.has(origin)){res.writeHead(204,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Vary':'Origin'});return res.end();}
    if(req.method==='GET'&&url.pathname==='/api/invasion/announcement')return respond(200,worker.announcement());
-   const operation={'/api/invasion/enter':'enter','/api/invasion/state':'state','/api/invasion/action':'action','/api/invasion/leave':'disconnect'}[url.pathname];if(req.method!=='POST'||!operation)return respond(404,{error:'不存在'});
+   const operation={'/api/invasion/enter':'enter','/api/invasion/state':'state','/api/invasion/session':'session','/api/invasion/action':'action','/api/invasion/leave':'disconnect'}[url.pathname];if(req.method!=='POST'||!operation)return respond(404,{error:'不存在'});
    const token=String(req.headers.authorization||'').match(/^Bearer ([^\s]+)$/i)?.[1];if(!token)return respond(401,{error:'請先登入'});
    let size=0;const parts=[];for await(const p of req){size+=p.length;if(size>8192)return respond(413,{error:'請求過大'});parts.push(p);}let payload;try{payload=JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{return respond(400,{error:'請求格式錯誤'});}
    if(!payload||typeof payload.characterId!=='string'||Object.keys(payload).some(k=>k!=='characterId'&&(operation!=='action'||k!=='command')))return respond(400,{error:'請求格式錯誤'});
@@ -106,4 +116,33 @@ function createPlayerHandler(worker,{origins=[]}={}){
   }catch{return respond(409,{error:'活動目前無法執行此操作'});}
  };
 }
-module.exports={createSettlementJournal,createCloudWorker,createActorVerifier,createCoordinator,createPlayerHandler};
+// Use the existing database GM permission check with the caller's own JWT,
+// never a browser-provided role, service key, or locally stored GM flag.
+function createGMVerifier({url,publicKey,fetchImpl=fetch}){
+ const base=new URL(url);if(base.protocol!=='https:'||base.username||base.password||base.pathname!=='/'||base.search||base.hash||!publicKey)throw Error('缺少 GM Auth 設定');
+ return async token=>{if(typeof token!=='string'||token.length<20||token.length>8192)return false;try{
+  const r=await fetchImpl(new URL('/rest/v1/rpc/tm_gm_invasion_settings',base),{method:'POST',redirect:'error',signal:AbortSignal.timeout(5000),headers:{apikey:publicKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_action:'read'})});
+  if(!r.ok)return false;const result=await r.json();return result?.mapId===9900&&Number.isSafeInteger(result.revision)&&!!result.settings;
+ }catch{return false;}};
+}
+function createGMHandler(worker,{verifyGM,origins=[]}={}){
+ if(typeof verifyGM!=='function')throw Error('缺少 GM 驗證');
+ const allowed=new Set(origins);
+ return async(req,res)=>{
+  const origin=req.headers.origin,headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(origin&&allowed.has(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{})};
+  const send=(code,body)=>{res.writeHead(code,headers);res.end(JSON.stringify(body));};
+  if(origin&&!allowed.has(origin))return send(403,{error:'來源不允許'});
+  if(req.method==='OPTIONS'&&origin){res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type'});return res.end();}
+  if(req.method!=='POST'||new URL(req.url,'http://localhost').pathname!=='/api/invasion/gm')return send(404,{error:'不存在'});
+  const token=String(req.headers.authorization||'').match(/^Bearer ([^\s]+)$/i)?.[1];
+  if(!token||!await verifyGM(token))return send(403,{error:'GM 權限驗證失敗'});
+  try{
+   const parts=[];let size=0;for await(const p of req){size+=p.length;if(size>2048)return send(413,{error:'請求過大'});parts.push(p);}
+   const b=JSON.parse(Buffer.concat(parts).toString('utf8'));
+   if(!b||!['status','open','close','retry'].includes(b.action)||Object.keys(b).some(k=>k!=='action'&&(b.action!=='close'||k!=='roundId'))||(b.action==='close'&&!UUID.test(b.roundId||'')))return send(400,{error:'指令格式錯誤'});
+   if(b.action==='open')await worker.open();else if(b.action==='close')await worker.close(b.roundId);else if(b.action==='retry')await worker.recover();
+   return send(200,await worker.gmStatus());
+  }catch{return send(409,{error:'操作未確認；請重新讀取場次狀態（未驗收不得開場）'});}
+ };
+}
+module.exports={createSettlementJournal,createCloudWorker,createActorVerifier,createCoordinator,createPlayerHandler,createGMVerifier,createGMHandler};
