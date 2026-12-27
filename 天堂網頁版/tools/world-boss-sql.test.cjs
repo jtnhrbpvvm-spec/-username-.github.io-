@@ -50,6 +50,31 @@ test('開場提醒：有勾選且尚未開始才回傳，開始或關閉後收�
  const p=(await db.query("select has_function_privilege('anon','tm_world_notice()','execute') a,has_function_privilege('authenticated','tm_world_notice()','execute') b")).rows[0];assert.deepEqual([p.a,p.b],[false,true]);
  }finally{await db.close();}
 });
+test('連續 BOSS：30 秒後出下一隻，傷害累計，全部擊敗才發獎一次',async()=>{
+ const s=await start(),{gm,world,sync,flush,db,seq}=s,next=[{npc:990940,hp:500,power:2},{npc:990941,hp:300,power:3}],due=()=>db.exec("update tm_world_boss set next_at=now()-interval '1 second' where next_at is not null"),boss=r=>r.mobs.find(m=>m[0]===1),pts=async()=>(await db.query('select coalesce(sum(points),0)::int p from tm_merc_points')).rows[0].p;try{
+ for(const bad of [{},[1],[{npc:1,hp:0,power:1}],[{npc:1,hp:1.5,power:1}],[{npc:1,hp:1,power:21}],[{npc:1,hp:1}],Array(10).fill(next[0])])await assert.rejects(gm('save',{...base,next:bad}),/TM_FORMAT/,JSON.stringify(bad));
+ let r=await gm('save',{...base,next:[]});assert.equal('next'in r.settings,false,'沒有接續時不寫入，舊頁面照常讀取');
+ r=await gm('open',{...base,next});assert.deepEqual(r.settings.next,next);assert.deepEqual(r.wave,{no:1,total:3,next:null,list:[45583,990940,990941]});
+ for(const n of [1,2])await world(n,'enter');for(let n=3;n<=21;n++)await world(n,'enter');r=await sync(1);await sync(2);const other=21;await sync(other);assert.equal(r.power,1.5);assert.equal((await sync(other)).players.length,1,'21 號在另一個空間');
+ // 第 1 隻死亡：不結束、不發獎，兩個空間都進入倒數
+ await sync(2,{h:[[1,400]]});r=await sync(1,{h:[[1,700]]});assert.equal(r.phase,'fight');assert.equal(boss(r)[2],0);assert.ok(r.wave.next>29000&&r.wave.next<=30000);assert.equal(r.alive.includes(1),false);assert.equal(await pts(),0);
+ await flush();r=await sync(other,{h:[[1,50]]});assert.equal(r.phase,'fight');assert.equal(r.wave.no,1);assert.equal(r.alive.includes(1),false);
+ r=await world(1,'status');assert.equal(r.state,'open');assert.equal(r.wave.no,1);assert.ok(r.wave.next>0);
+ // 倒數中打不到、也可以進場
+ await flush();const total=(await sync(1,{h:[[1,99]]})).players.find(p=>p.me).damage;assert.equal(total,700);await world(22,'enter');r=await sync(22);assert.equal(r.alive.includes(1),false);assert.equal(r.phase,'fight');
+ // 時間到：換第 2 隻，換場同一次請求的舊傷害不算
+ await due();r=await sync(1,{h:[[1,200]]});assert.equal(r.wave.no,2);assert.equal(r.wave.next,null);assert.equal(r.power,2);assert.deepEqual(boss(r).slice(0,4),[1,990940,500,500]);assert.equal(r.players.find(p=>p.me).damage,700);
+ r=await sync(other,{r:1});assert.deepEqual(boss(r).slice(0,4),[1,990940,500,500]);r=await sync(1,{h:[[1,200]]});assert.equal(r.players.find(p=>p.me).damage,900);await flush();await sync(1);await flush();assert.equal(boss(await sync(other))[2],300);
+ // 第 2 隻死亡後沒有人在場：查詢狀態也會換下一隻
+ await flush();r=await sync(other,{h:[[1,300]]});assert.ok(r.wave.next>0);await due();r=await world(5,'status');assert.equal(r.wave.no,3);assert.equal(r.npc,990941);assert.equal(r.hp,300);
+ // GM 看得到目前第幾隻；最後一隻死亡才結束並發獎一次
+ r=await gm('read');assert.equal(r.wave.no,3);assert.equal(r.state,'open');await sync(1);await flush();r=await sync(1,{h:[[1,300]]});assert.equal(r.phase,'end');assert.equal(r.reason,'killed');assert.equal(r.wave.no,3);assert.equal(r.paid,50);
+ r=(await db.query('select user_id,damage::int d,place from tm_world_damage where damage>0 order by place')).rows;assert.deepEqual(r.map(x=>[Number(x.user_id.slice(-2)),x.d]),[[1,1200],[2,400],[21,300]]);
+ const paid=await pts();assert.equal(paid,150);for(const n of [2,other]){await flush();assert.equal((await sync(n)).reason,'killed');}assert.equal(await pts(),paid);
+ // 下一場從第 1 隻重新開始；倒數中關閉不再出下一隻
+ r=await gm('open',{...base,daily:5,next});assert.equal(r.wave.no,1);assert.equal(r.hp,1000);await world(1,'enter');await sync(1);r=await sync(1,{h:[[1,1000]]});if(r.wave.next==null){await flush();r=await sync(1);}assert.ok(r.wave.next>0);await gm('close');await due();await flush();r=await sync(1);assert.equal(r.reason,'closed');assert.equal(r.wave.no,1);assert.equal(await pts(),paid);
+ }finally{await db.close();}
+});
 test('單人進場、20 人一個空間、全服共用血量、只發一次獎品',async()=>{
  const s=await start(),{gm,world,sync,raw,flush,db,seq}=s;try{
  await gm('open',base);let r;const rooms=[];

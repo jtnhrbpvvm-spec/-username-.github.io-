@@ -40,6 +40,9 @@ create unlogged table if not exists public.tm_world_mobs(
  rev bigint not null default 0, died_at timestamptz, primary key(room,no)
 );
 alter table public.tm_world_fighters add column if not exists mail jsonb not null default '[]',add column if not exists mail_no bigint not null default 0;
+-- 連續 BOSS（2026-12-27）：wave＝目前第幾隻，next_at＝下一隻出場時間（前一隻死亡 30 秒後），房間各自記到第幾隻
+alter table public.tm_world_boss add column if not exists wave integer not null default 1,add column if not exists next_at timestamptz;
+alter table public.tm_world_rooms add column if not exists wave integer not null default 1;
 -- 執行過 10 人版時升級成 20 人：座位範圍與仇恨欄位補滿 20 格
 alter table public.tm_world_fighters drop constraint if exists tm_world_fighters_seat_check;
 alter table public.tm_world_fighters add constraint tm_world_fighters_seat_check check(seat between 0 and 19);
@@ -52,6 +55,19 @@ end loop;end$$;
 create or replace function public.tm_world_state(b public.tm_world_boss) returns text language sql stable set search_path='' as $$
  select case when b.round is null then 'none' when b.killed_at is not null then 'killed' when b.closed_at is not null or b.ends_at<=clock_timestamp() then 'ended'
   when b.starts_at>clock_timestamp() then 'soon' else 'open' end
+$$;
+-- 連續 BOSS：live 本身是第 1 隻，live.next＝[{npc,hp,power},…] 是第 2 隻起
+create or replace function public.tm_world_waves(p_live jsonb) returns integer language sql immutable set search_path='' as $$ select 1+jsonb_array_length(coalesce(p_live->'next','[]')) $$;
+create or replace function public.tm_world_wave(p_live jsonb,p_wave integer) returns jsonb language sql immutable set search_path='' as $$ select case when p_wave>1 then p_live->'next'->(p_wave-2) else p_live end $$;
+-- 倒數結束時換下一隻。條件寫在 where，同時呼叫也只會換一次
+create or replace function public.tm_world_next() returns void language sql volatile security definer set search_path='' as $$
+ update public.tm_world_boss set wave=wave+1,next_at=null,hp=(public.tm_world_wave(live,wave+1)->>'hp')::bigint,max_hp=(public.tm_world_wave(live,wave+1)->>'hp')::bigint
+  where singleton and next_at<=clock_timestamp() and killed_at is null and closed_at is null and wave<public.tm_world_waves(live) and (ends_at is null or ends_at>clock_timestamp())
+$$;
+create or replace function public.tm_world_wave_info(b public.tm_world_boss) returns jsonb language sql stable set search_path='' as $$
+ select jsonb_build_object('no',b.wave,'total',public.tm_world_waves(b.live),
+  'next',case when b.next_at is not null then greatest(0,ceil(extract(epoch from b.next_at-clock_timestamp())*1000)) end,
+  'list',(select jsonb_agg(public.tm_world_wave(b.live,n)->'npc' order by n) from generate_series(1,public.tm_world_waves(b.live)) n))
 $$;
 create or replace function public.tm_world_rank(p_round uuid,p_limit integer) returns jsonb language sql stable set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object('name',name,'damage',damage) order by damage desc,at,user_id),'[]'::jsonb)
@@ -120,9 +136,10 @@ end$$;
 
 create or replace function public.tm_gm_world_boss(p_action text,p_revision integer default null,p_settings jsonb default null)
 returns jsonb language plpgsql security definer set search_path='' as $gm$
-declare actor uuid:=public.tm_require_gm(); b public.tm_world_boss%rowtype; s jsonb; k text; low numeric; high numeric; v numeric; t_start timestamptz; t_end timestamptz;
+declare actor uuid:=public.tm_require_gm(); b public.tm_world_boss%rowtype; s jsonb; k text; low numeric; high numeric; v numeric; t_start timestamptz; t_end timestamptz; e jsonb; list jsonb:='[]';
 begin
  if p_action is null or p_action not in ('read','save','open','close') then raise exception 'TM_FORMAT'; end if;
+ perform public.tm_world_next();
  select * into b from public.tm_world_boss where singleton for update;
  if p_action<>'read' and p_revision is distinct from b.revision then raise exception 'TM_WORLD_CONFLICT'; end if;
  if p_action in ('save','open') then
@@ -137,6 +154,20 @@ begin
    s:=s||jsonb_build_object(k,v);
   end loop;
   if (s->>'minionCount')::integer>0 and (s->>'minionNpc')::integer=0 then raise exception 'TM_FORMAT'; end if;
+  -- 接續的 BOSS：最多 9 隻（含第 1 隻共 10 隻），數字範圍與第 1 隻相同。沒有設定時不寫入，舊的 GM 頁面照常
+  if coalesce(jsonb_typeof(p_settings->'next'),'null')<>'null' then
+   if jsonb_typeof(p_settings->'next')<>'array' or jsonb_array_length(p_settings->'next')>9 then raise exception 'TM_FORMAT'; end if;
+   for e in select x from jsonb_array_elements(p_settings->'next') x loop
+    if jsonb_typeof(e) is distinct from 'object' then raise exception 'TM_FORMAT'; end if;
+    for k,low,high in select * from (values('npc',1,99999999),('hp',1,1000000000000),('power',0.1,20)) r(field,lo,hi) loop
+     if jsonb_typeof(e->k) is distinct from 'number' then raise exception 'TM_FORMAT'; end if;
+     v:=(e->>k)::numeric;
+     if v<low or v>high or k<>'power' and v<>trunc(v) then raise exception 'TM_FORMAT'; end if;
+    end loop;
+    list:=list||jsonb_build_array(jsonb_build_object('npc',e->'npc','hp',e->'hp','power',e->'power'));
+   end loop;
+   if list<>'[]' then s:=s||jsonb_build_object('next',list); end if;
+  end if;
   if p_settings?'notify' and jsonb_typeof(p_settings->'notify')<>'boolean' then raise exception 'TM_FORMAT'; end if;
   t_start:=nullif(p_settings->>'startsAt','')::timestamptz; t_end:=nullif(p_settings->>'endsAt','')::timestamptz;
   if t_end<=coalesce(t_start,clock_timestamp()) or p_action='open' and t_end<=clock_timestamp() then raise exception 'TM_WORLD_TIME'; end if;
@@ -144,7 +175,7 @@ begin
   update public.tm_world_boss set settings=s,revision=revision+1,changed_at=clock_timestamp(),changed_by=actor where singleton;
   if p_action='open' then
    update public.tm_world_boss set round=gen_random_uuid(),live=s,hp=(s->>'hp')::bigint,max_hp=(s->>'hp')::bigint,
-    starts_at=greatest(coalesce(t_start,clock_timestamp()),clock_timestamp()),ends_at=t_end,killed_at=null,closed_at=null where singleton;
+    starts_at=greatest(coalesce(t_start,clock_timestamp()),clock_timestamp()),ends_at=t_end,killed_at=null,closed_at=null,wave=1,next_at=null where singleton;
   end if;
  elsif p_action='close' then
   if public.tm_world_state(b) not in ('soon','open') then raise exception 'TM_WORLD_IDLE'; end if;
@@ -152,7 +183,7 @@ begin
  end if;
  select * into b from public.tm_world_boss where singleton;
  return jsonb_build_object('revision',b.revision,'settings',b.settings,'state',public.tm_world_state(b),'live',b.live,'hp',b.hp,'max',b.max_hp,
-  'startsAt',b.starts_at,'endsAt',b.ends_at,'killedAt',b.killed_at,'changedAt',b.changed_at,
+  'startsAt',b.starts_at,'endsAt',b.ends_at,'killedAt',b.killed_at,'changedAt',b.changed_at,'wave',case when b.live is not null then public.tm_world_wave_info(b) end,
   'fighters',(select count(*) from public.tm_world_damage where round=b.round and damage>0),
   'inside',(select count(*) from public.tm_world_fighters f join public.tm_world_rooms r using(room) where r.round=b.round and f.seen>clock_timestamp()-interval '10 seconds'),
   'rank',public.tm_world_rank(b.round,20));
@@ -173,7 +204,7 @@ declare
  profile jsonb; target uuid; spot integer; own public.tm_world_damage%rowtype;
 begin
  if p_action is null or p_action not in ('status','enter','leave') then raise exception 'TM_FORMAT'; end if;
- if p_action<>'status' then perform pg_catalog.pg_advisory_xact_lock(724120089); end if;
+ if p_action='status' then perform public.tm_world_next(); else perform pg_catalog.pg_advisory_xact_lock(724120089); end if; -- 進場時不換下一隻（避免與場內同步互等），由進場後第一次同步處理
  select * into b from public.tm_world_boss where singleton;
  status:=public.tm_world_state(b); quota:=coalesce((b.live->>'daily')::integer,1);
  select * into d from public.tm_world_days where user_id=actor;
@@ -196,8 +227,8 @@ begin
     group by r.room having count(f.user_id)<20 order by count(f.user_id) desc,r.room limit 1;
    if target is null then
     target:=gen_random_uuid();
-    insert into public.tm_world_rooms(room,round,hp,next_no) values(target,b.round,b.hp,2+(b.live->>'minionCount')::integer);
-    insert into public.tm_world_mobs(room,no,npc,hp,max_hp,x,y) values(target,1,(b.live->>'npc')::integer,b.hp,b.max_hp,33502,32728);
+    insert into public.tm_world_rooms(room,round,hp,wave,next_no) values(target,b.round,b.hp,b.wave,2+(b.live->>'minionCount')::integer);
+    insert into public.tm_world_mobs(room,no,npc,hp,max_hp,x,y) values(target,1,(public.tm_world_wave(b.live,b.wave)->>'npc')::integer,b.hp,b.max_hp,33502,32728);
     insert into public.tm_world_mobs(room,no,npc,hp,max_hp,x,y)
      select target,1+row_number() over(),(b.live->>'minionNpc')::integer,(b.live->>'minionHp')::bigint,(b.live->>'minionHp')::bigint,s.x,s.y
      from (select * from public.tm_world_spots(target) limit (b.live->>'minionCount')::integer) s;
@@ -210,7 +241,7 @@ begin
  end if;
  select * into me from public.tm_world_fighters where user_id=actor and character_id=p_character_id and seen>stamp-interval '60 seconds';
  select * into own from public.tm_world_damage where round=b.round and user_id=actor;
- return jsonb_build_object('ready',true,'state',status,'npc',b.live->'npc','hp',b.hp,'max',b.max_hp,'minutes',b.live->'minutes','points',b.live->'points','prize',b.live->'prize',
+ return jsonb_build_object('ready',true,'state',status,'wave',case when b.live is not null then public.tm_world_wave_info(b) end,'npc',public.tm_world_wave(b.live,b.wave)->'npc','hp',b.hp,'max',b.max_hp,'minutes',b.live->'minutes','points',b.live->'points','prize',b.live->'prize',
   'startsIn',case when status='soon' then ceil(extract(epoch from b.starts_at-stamp)*1000) end,
   'endsIn',case when status='open' then ceil(extract(epoch from b.ends_at-stamp)*1000) end,
   'daily',jsonb_build_object('limit',quota,'used',used),'resume',resume,
@@ -235,7 +266,7 @@ language plpgsql security definer set search_path='' as $sync$
 declare
  actor uuid:=auth.uid(); stamp timestamptz:=clock_timestamp(); epoch bigint:=floor(extract(epoch from stamp)*1000); today date:=(stamp at time zone 'Asia/Taipei')::date;
  me public.tm_world_fighters%rowtype; g public.tm_world_rooms%rowtype; b public.tm_world_boss%rowtype;
- fresh boolean; entry jsonb; onboss bigint:=0; known bigint; status text; reason text; died record;
+ fresh boolean; swapped boolean:=false; entry jsonb; onboss bigint:=0; known bigint; status text; reason text; died record;
 begin
  if actor is null then raise exception 'TM_AUTH'; end if;
  select * into me from public.tm_world_fighters where user_id=actor and character_id=p_character_id;
@@ -248,6 +279,13 @@ begin
  select * into b from public.tm_world_boss where singleton;
  if b.round is distinct from g.round then raise exception 'TM_ARENA_GONE'; end if;
  status:=public.tm_world_state(b); g.rev:=g.rev+1;
+ if status='open' and b.next_at<=stamp then perform public.tm_world_next();select * into b from public.tm_world_boss where singleton; end if;
+ -- 換下一隻：這個空間的 BOSS 重設（編號仍是 1），上一隻未合併的傷害作廢
+ if b.wave<>g.wave then
+  swapped:=true;g.wave:=b.wave;g.hp:=b.hp;g.pool:=0;g.pool_at:=stamp;
+  update public.tm_world_mobs set npc=(public.tm_world_wave(b.live,b.wave)->>'npc')::integer,hp=b.hp,max_hp=b.max_hp,x=33502,y=32728,dir=4,act=null,fx='{}',owner=null,threat=array_fill(0::bigint,array[20]),
+   died_at=case when b.hp=0 then stamp end,rev=g.rev where room=g.room and no=1;
+ end if;
  known:=coalesce((p_data->>'r')::bigint,0);if known>=g.rev then known:=0; end if;
  -- 第一次同步才算一次，並開始個人倒數；時間內離開再進場會接續，不重複扣次數
  if me.until_at is null then
@@ -255,6 +293,7 @@ begin
   insert into public.tm_world_days as w(user_id,day,used,round,until_at) values(actor,today,1,b.round,me.until_at)
    on conflict(user_id) do update set used=case when w.day=excluded.day then w.used+1 else 1 end,day=excluded.day,round=excluded.round,until_at=excluded.until_at;
  end if;
+ swapped:=swapped or b.next_at is not null; -- 倒數中或剛換場：對 BOSS 的傷害都屬於上一隻，不計入排行
  fresh:=(p_data->>'n')::bigint>me.seq;
  if fresh then
   me.seq:=(p_data->>'n')::bigint;
@@ -277,7 +316,7 @@ begin
   end if;
   if jsonb_typeof(p_data->'h')='array' then
    with q as (select (e->>0)::integer no,(e->>1)::bigint dmg from (select e from jsonb_array_elements(p_data->'h') e limit 41) l),
-    sums as (select q.no,least(20000000,sum(q.dmg))::bigint dmg from q where q.dmg between 1 and 20000000 group by q.no),
+    sums as (select q.no,least(20000000,sum(q.dmg))::bigint dmg from q where q.dmg between 1 and 20000000 and not (swapped and q.no=1) group by q.no),
     done as (update public.tm_world_mobs m set hp=case when m.no=1 then m.hp else greatest(0,m.hp-s.dmg) end,
       died_at=case when m.no>1 and m.hp<=s.dmg then stamp end,threat[me.seat+1]=m.threat[me.seat+1]+s.dmg,rev=g.rev
      from sums s where m.room=g.room and m.no=s.no and m.hp>0 returning m.no,s.dmg)
@@ -314,18 +353,19 @@ begin
 
  if status='open' and (g.pool>=g.hp or g.pool_at<=stamp-interval '1 second') then
   if g.pool>0 then
-   update public.tm_world_boss set hp=greatest(0,hp-g.pool),killed_at=case when hp<=g.pool then stamp end
-    where singleton and round=g.round and killed_at is null and closed_at is null returning hp,killed_at into died;
+   update public.tm_world_boss set hp=greatest(0,hp-g.pool),killed_at=case when hp<=g.pool and wave>=public.tm_world_waves(live) then stamp end,
+    next_at=case when hp<=g.pool and wave<public.tm_world_waves(live) then stamp+interval '30 seconds' end
+    where singleton and round=g.round and wave=g.wave and next_at is null and killed_at is null and closed_at is null returning hp,killed_at into died;
    if found and died.killed_at is not null then
     -- 打死的當下發獎，只發一次：參戰獎勵人人一樣，名次獎勵依傷害排行另外加發
     perform public.tm_world_award(g.round,b.live,b.changed_by);
    end if;
    g.pool:=0;
   end if;
-  select * into b from public.tm_world_boss where singleton;status:=public.tm_world_state(b);g.hp:=b.hp;g.pool_at:=stamp;
+  select * into b from public.tm_world_boss where singleton;status:=public.tm_world_state(b);g.hp:=case when b.wave=g.wave then b.hp else 0 end;g.pool_at:=stamp;
  end if;
  update public.tm_world_mobs m set hp=q.hp,rev=g.rev,died_at=case when q.hp=0 then stamp end
-  from (select case when status='killed' then 0 else greatest(1,g.hp-g.pool) end hp) q where m.room=g.room and m.no=1 and m.hp>0 and m.hp<>q.hp;
+  from (select case when status='killed' or b.next_at is not null or b.wave<>g.wave then 0 else greatest(1,g.hp-g.pool) end hp) q where m.room=g.room and m.no=1 and m.hp>0 and m.hp<>q.hp;
 
  -- 小怪死亡 30 秒後補滿，使用新編號
  if status='open' then
@@ -339,7 +379,7 @@ begin
  reason:=case when status='killed' then 'killed' when status<>'open' then 'closed' when stamp>=me.until_at then 'time' end;
  if reason is not null and me.end_at is null then me.end_at:=stamp+interval '15 seconds'; end if;
  update public.tm_world_fighters set seq=me.seq,seen=stamp,x=me.x,y=me.y,down=me.down,hid=me.hid,view=me.view,chat=me.chat,damage=me.damage,until_at=me.until_at,end_at=me.end_at where user_id=actor;
- update public.tm_world_rooms set rev=g.rev,seen=stamp,hp=g.hp,pool=g.pool,pool_at=g.pool_at,next_no=g.next_no where room=g.room;
+ update public.tm_world_rooms set rev=g.rev,seen=stamp,hp=g.hp,pool=g.pool,pool_at=g.pool_at,next_no=g.next_no,wave=g.wave where room=g.room;
  delete from public.tm_world_fighters where room=g.room and seen<stamp-interval '60 seconds';
 
  if status='open' then
@@ -352,7 +392,7 @@ begin
  end if;
 
  return jsonb_build_object('n',p_data->'n','rev',g.rev,'stage',1,'world',true,'phase',case when reason is null then 'fight' else 'end' end,'reason',reason,
-  'left',greatest(0,floor(extract(epoch from coalesce(me.end_at,least(me.until_at,b.ends_at))-stamp)*1000)),'seat',me.seat,'power',b.live->'power',
+  'left',greatest(0,floor(extract(epoch from coalesce(me.end_at,least(me.until_at,b.ends_at))-stamp)*1000)),'seat',me.seat,'power',public.tm_world_wave(b.live,g.wave)->'power','wave',public.tm_world_wave_info(b),
   'mail',coalesce((select mail from public.tm_world_fighters where user_id=actor),'[]'::jsonb),'alive',(select coalesce(jsonb_agg(no),'[]'::jsonb) from public.tm_world_mobs where room=g.room and hp>0),
   'mobs',coalesce((select jsonb_agg(jsonb_build_array(no,npc,hp,max_hp,x,y,dir,owner,act,
     (select jsonb_object_agg(j.k,j.v::text::bigint-epoch) from jsonb_each(fx) j(k,v) where j.v::text::bigint>epoch)) order by no) from public.tm_world_mobs where room=g.room and rev>known),'[]'::jsonb),
@@ -362,8 +402,8 @@ begin
   ||case when reason is null then '{}'::jsonb else jsonb_build_object('rank',public.tm_world_rank(b.round,10),'fighters',(select count(*) from public.tm_world_damage where round=b.round and damage>0),
    'paid',0,'gifts','[]'::jsonb)||coalesce((select jsonb_build_object('paid',paid,'place',place,'gifts',gifts) from public.tm_world_damage where round=b.round and user_id=actor),'{}'::jsonb) end;
 end $sync$;
-revoke all on function public.tm_world_items(jsonb),public.tm_world_prize(jsonb),public.tm_world_award(uuid,jsonb,uuid),public.tm_world_state(public.tm_world_boss),public.tm_world_rank(uuid,integer),public.tm_world_spots(uuid),public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_notice(),public.tm_world_sync(text,jsonb) from public,anon,authenticated;
+revoke all on function public.tm_world_waves(jsonb),public.tm_world_wave(jsonb,integer),public.tm_world_next(),public.tm_world_wave_info(public.tm_world_boss),public.tm_world_items(jsonb),public.tm_world_prize(jsonb),public.tm_world_award(uuid,jsonb,uuid),public.tm_world_state(public.tm_world_boss),public.tm_world_rank(uuid,integer),public.tm_world_spots(uuid),public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_notice(),public.tm_world_sync(text,jsonb) from public,anon,authenticated;
 grant execute on function public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_notice(),public.tm_world_sync(text,jsonb) to authenticated;
 notify pgrst,'reload schema';
 commit;
-select 'TM_WORLD_BOSS_V4' as feature,has_function_privilege('authenticated','public.tm_world_sync(text,jsonb)','execute') signed_in,has_function_privilege('anon','public.tm_world_sync(text,jsonb)','execute') anonymous;
+select 'TM_WORLD_BOSS_V5' as feature,has_function_privilege('authenticated','public.tm_world_sync(text,jsonb)','execute') signed_in,has_function_privilege('anon','public.tm_world_sync(text,jsonb)','execute') anonymous;

@@ -28,7 +28,18 @@ window.ArenaBattle=(()=>{
   const [no,npcId,hp,max,x,y,dir]=row,base=islandMonsterTemplates[npcId];if(!base||!islandMonsterFrames[base.gfx])return null;
   const power=state.world?Number(state.power)||1:1+.15*Math.max(0,state.stage-1)/4,boss=!!state.world&&no===1;
   const spawn={spawnId:960000000+no,npcId,mapId:4,zone:state.world?'世界 BOSS':'無限大賽',...(boss?{boss:true}:{}),count:1,group:0,point:[x,y],random:[0,0],bounds:[33491,32721,33519,32748],heading:dir,respawn:[0,0],movement:60,arena:{no,power,sure:!state.world&&state.stage>SURE_AFTER},npc:{...base,hp:max,regeneration:base.regeneration&&{...base.regeneration,hp:0},aggressive:true}};
-  const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);if(boss&&base.intro)window.IslandMusic?.intro(base.intro);return mob;
+  const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);if(boss)window.IslandMusic?.intro(base.intro||null);return mob;
+ }
+ // 連續 BOSS（使用者 2026-12-27）：前一隻死亡後 r.wave.next 倒數（毫秒），換下一隻時編號仍是 1，所以先清掉上一隻
+ const bossName=id=>(islandMonsterTemplates[id]?.name||'世界 BOSS').replace(/^[\[【]BOSS[\]】]\s*/i,'');
+ function changeWave(r,before){
+  const w=r.wave,old=before?.wave;if(!r.world||!w||!old)return;
+  if(w.no!==old.no){const m=mobs.get(1);if(m){IslandMonsters.removeAlly(m);mobs.delete(1);}hits.delete(1);marks=marks.filter(x=>x[0]!==1);moved.delete(1);if(r.phase==='fight'){say('第 '+w.no+' 隻 BOSS「'+bossName(w.list[w.no-1])+'」出現！');window.toast?.('第 '+w.no+'／'+w.total+' 隻　'+bossName(w.list[w.no-1]));}}
+  if(w.next==null||old.next!=null&&w.no===old.no||r.phase!=='fight')return;
+  const id=w.list[w.no],next=islandMonsterTemplates[id];hits.delete(1);window.IslandMusic?.intro(null);
+  say('擊敗「'+bossName(w.list[w.no-1])+'」！'+Math.ceil(w.next/1000)+' 秒後出現下一隻：'+bossName(id)+'。');window.toast?.('下一隻：'+bossName(id));
+  // 倒數時先下載下一隻的圖，出場時不會空白
+  if(next){const frames=Object.values(islandMonsterFrames[next.gfx]||{}).flat();for(const file of new Set(frames.filter(f=>f[9]).map(f=>f[0])))IslandMonsters.warm(file,false,next.gfx);IslandMonsters.preload([...new Set(frames.filter(f=>!f[9]).map(f=>f[0]))].slice(0,12));window.DuelSkills?.preload(next);}
  }
  // 變身型態（範本的 battle，可多階段、依 hp 由高到低排，例如功夫聖誕老人）：血量剩 hp% 以下換外觀。每個人都看後台血量判斷，不需另外同步；變身後不會變回來
  function battleForm(mob,fresh){
@@ -174,6 +185,7 @@ window.ArenaBattle=(()=>{
   const before=state,t=movementTime(),seen=new Set();state=r;got=performance.now();lastOk=got;lostNote=false;
   if(r.world){if(!before&&r.phase==='fight'){say('世界 BOSS 戰開始，全服一起扣同一條血！');say('已自動加入隊伍，體力回復術與生命的祝福可以補到全隊。');window.toast?.('世界 BOSS');}}
   else if(!before||before.stage!==r.stage){if(r.phase==='fight'){hits=new Map();marks=[];moved=new Map();clearMobs();say('第 '+r.stage+' 關開始'+(r.stage%4?'。':'，BOSS 出現！'));window.toast?.('第 '+r.stage+' 關'+(r.stage%4?'':'　BOSS'));}}
+  changeWave(r,before);
   for(const row of r.mobs){
    const [no,,hp,max,x,y,dir,owner,act,fx]=row;seen.add(no);let mob=mobs.get(no);
    if(!mob){if(hp<=0)continue;mob=create(row);if(!mob)continue;if(act)mob.playedAct=act[0];mob.seenAct=true;}
@@ -285,14 +297,15 @@ window.ArenaBattle=(()=>{
   if(state.world&&hudKey&&performance.now()-hudAt<500)return;
   placeHud();const left=state.left-(performance.now()-got),alive=[...mobs.values()].filter(m=>m.hp>0).length;
   const boss=state.world&&mobs.get(1);
-  const title=state.world?(state.phase==='end'?'世界 BOSS 戰結束':'世界 BOSS'):state.phase==='wait'?'等待隊友進場':state.phase==='rest'?(state.stage?'第 '+state.stage+' 關過關':'準備開始'):state.phase==='end'?'挑戰結束':'第 '+state.stage+' 關';
+  const title=state.world?(state.phase==='end'?'世界 BOSS 戰結束':'世界 BOSS'+(state.wave?.total>1?' '+state.wave.no+'／'+state.wave.total:'')):state.phase==='wait'?'等待隊友進場':state.phase==='rest'?(state.stage?'第 '+state.stage+' 關過關':'準備開始'):state.phase==='end'?'挑戰結束':'第 '+state.stage+' 關';
   const rest=state.limit==null?null:state.limit-(performance.now()-got);
   const info=performance.now()-lastOk>3000?'重新連線中…':state.world?(state.phase==='end'?clock(left)+' 後離場':clock(left)):state.phase==='fight'?'剩餘怪物 '+alive+'　'+(rest!=null?'剩餘 '+clock(rest):state.spent==null?clock(left):'已打 '+clock(state.spent+performance.now()-got)):state.phase==='end'?clock(left)+' 後離場':(state.phase==='rest'&&state.stage?'下一關 ':'')+clock(left)+(rest!=null?'　剩餘 '+clock(rest):'');
+  const coming=state.world&&state.phase==='fight'&&state.wave?.next!=null?'下一隻　'+bossName(state.wave.list[state.wave.no])+'　'+Math.max(0,Math.ceil((state.wave.next-(performance.now()-got))/1000))+' 秒':'';
   const pick=IslandMonsters.support?.spawn.peer?IslandMonsters.support.spawn.seat:-1;
-  const key=pick+title+info+(boss?boss.serverHp:'')+(CharacterActions.dead?Math.ceil(10-(performance.now()-downAt)/1000):'')+state.players.map(p=>p.name+p.damage+(p.hp||0)+p.down+p.lost).join()+hp;if(key===hudKey||state.world&&hudKey&&performance.now()-hudAt<500)return;hudKey=key;hudAt=performance.now(); // 世界 BOSS 人多，名單每 0.5 秒最多重畫一次
+  const key=pick+title+info+coming+(boss?boss.serverHp:'')+(CharacterActions.dead?Math.ceil(10-(performance.now()-downAt)/1000):'')+state.players.map(p=>p.name+p.damage+(p.hp||0)+p.down+p.lost).join()+hp;if(key===hudKey||state.world&&hudKey&&performance.now()-hudAt<500)return;hudKey=key;hudAt=performance.now(); // 世界 BOSS 人多，名單每 0.5 秒最多重畫一次
   const rows=(state.world?[...state.players].sort((a,b)=>!!b.me-!!a.me||b.damage-a.damage).slice(0,10):state.players).map(p=>{const row=el('div','arena-mate'+(p.me?' me':'')+(p.seat===pick?' pick':'')),down=p.me?CharacterActions.dead:p.down,now=p.me?hp:Number(p.hp)||0,max=p.me?maxHp:Number(p.max)||1,bar=el('i'),fill=el('u');fill.style.width=Math.max(0,Math.min(100,now/max*100))+'%';bar.append(fill);if(!p.me&&!p.lost&&!down)row.dataset.seat=p.seat;
    row.append(el('b','',p.name),bar,el('span','',p.lost?'斷線':down?'倒下':Number(p.damage).toLocaleString()));return row;});
-  const life=[];if(boss){const line=el('div','arena-boss'),bar=el('i'),fill=el('u');fill.style.width=boss.serverHp/boss.spawn.npc.hp*100+'%';bar.append(fill);line.append(bar,el('span','',Number(boss.serverHp).toLocaleString()+' / '+Number(boss.spawn.npc.hp).toLocaleString()));life.push(line);}
+  const life=[];if(coming)life.push(el('div','arena-boss arena-coming',coming));else if(boss){const line=el('div','arena-boss'),bar=el('i'),fill=el('u');fill.style.width=boss.serverHp/boss.spawn.npc.hp*100+'%';bar.append(fill);line.append(bar,el('span','',Number(boss.serverHp).toLocaleString()+' / '+Number(boss.spawn.npc.hp).toLocaleString()));life.push(line);}
   // 無限大戰：關卡數獨立一行放大，剩餘怪物與時間放在下一行
   const head=state.world?[el('strong','',title),el('em','',info)]:[el('div','arena-stage'),el('div','arena-info')];
   if(!state.world){
@@ -301,8 +314,8 @@ window.ArenaBattle=(()=>{
   }
   hudBody.replaceChildren(...head,...life,...rows);if(state.world)hudBody.append(el('p','arena-more','隊伍 '+state.players.filter(p=>!p.lost).length+' 人（自動組隊）'));if(state.world){if(CharacterActions.dead&&state.phase==='fight')hudBody.append(el('p','',Math.max(1,Math.ceil(10-(performance.now()-downAt)/1000))+' 秒後滿血復活；按「結算離場」就會離開。'));}else if(CharacterActions.dead&&state.phase==='fight')hudBody.append(el('p','','倒下後無法復活，全員倒下或時間到就一起結算；按「結算離場」可先離開。'));
   const closed=shut[state.world?'world':'arena'],name=state.world?'世界 BOSS 戰況':'無限大戰戰況';hud.className='arena-hud'+(closed?' shut':'');
-  const down=CharacterActions.dead&&state.phase==='fight',brief=state.world?'BOSS '+(boss?Math.ceil(boss.serverHp/boss.spawn.npc.hp*100)+'%':''):title,
-   note=state.world?(down?Math.max(1,Math.ceil(10-(performance.now()-downAt)/1000))+' 秒復活':''):down?'倒下':state.phase==='fight'?'剩 '+alive:'';
+  const down=CharacterActions.dead&&state.phase==='fight',brief=state.world?coming?'下一隻':'BOSS '+(boss?Math.ceil(boss.serverHp/boss.spawn.npc.hp*100)+'%':''):title,
+   note=state.world?(down?Math.max(1,Math.ceil(10-(performance.now()-downAt)/1000))+' 秒復活':coming?coming.split('　').pop():''):down?'倒下':state.phase==='fight'?'剩 '+alive:'';
   drawer.replaceChildren(...(closed?[el('b','',brief),...(note?[el('small','',note)]:[])]:[]),el('span','',closed?'▶':'◀'));
   drawer.setAttribute('aria-expanded',String(!closed));drawer.setAttribute('aria-label',(closed?'展開':'收合')+name);
  }
@@ -313,9 +326,9 @@ window.ArenaBattle=(()=>{
   if(result.settled)head.firstChild.textContent='無限大賽結算';else if(result.timeup)head.firstChild.textContent='30 分鐘時間到';
   if(result.world){
    const n=v=>Number(v).toLocaleString(),mine=result.players.find(p=>p.me);head.firstChild.textContent=result.settled?'世界 BOSS 戰結算':'世界 BOSS 戰結束';box.setAttribute('aria-label','世界 BOSS 戰結果');
-   body.replaceChildren(el('p','arena-status',{killed:'世界 BOSS 已被擊敗！',time:'你的挑戰時間結束',closed:'這一場世界 BOSS 已結束'}[result.reason]||(result.settled?'你已倒下並離場':'挑戰結束')),
+   body.replaceChildren(el('p','arena-status',{killed:result.wave?.total>1?result.wave.total+' 隻世界 BOSS 全部擊敗！':'世界 BOSS 已被擊敗！',time:'你的挑戰時間結束',closed:'這一場世界 BOSS 已結束'}[result.reason]||(result.settled?'你已倒下並離場':'挑戰結束')),
     el('p','arena-room','你的傷害　'+n(mine?.damage||0)+(result.place?'　第 '+n(result.place)+' 名':'')+(Colosseum.wonText(result)?'　獲得 '+Colosseum.wonText(result):'')));
-   if(result.reason==='time'||result.settled)body.append(el('p','world-info','BOSS 之後被擊敗時，獎品會自動發放。'));
+   if(result.reason==='time'||result.settled)body.append(el('p','world-info',(result.wave?.total>1?'BOSS 之後全部被擊敗時':'BOSS 之後被擊敗時')+'，獎品會自動發放。'));
    if(!result.settled){const list=el('ol','world-rank');for(const r of result.rank||[]){const li=el('li');li.append(el('b','',r.name),el('span','',n(r.damage)));list.append(li);}
    body.append(el('h3','world-title','傷害排行　共 '+n(result.fighters)+' 人參戰'),list);}
   }

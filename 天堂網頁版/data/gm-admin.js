@@ -200,6 +200,23 @@ for(const [name,rows]of [['npc',WORLD_BOSS_LIST.boss],['minionNpc',WORLD_BOSS_LI
 function worldHint(){const row=worldNames.get(Number(worldField('npc').value));document.querySelector('#world-boss-hint').textContent=row?'原本血量 '+row[3].toLocaleString()+'。這是全服一起扣的血量，建議依參加人數調高。'+(row[0]===990901?'攻擊 1 倍時，中等防禦的玩家大約每下：普攻 170、連環掌 520、降龍掌與陰陽旋風 240、禮物雨 280；變身後再乘：爆衣 1.5、賽亞老人1 2、賽亞老人2 2.5、賽亞老人3 3、終極 5 倍。':''):'';}
 worldField('npc').onchange=()=>{const row=worldNames.get(Number(worldField('npc').value));if(row)worldField('hp').value=row[3];worldHint();};
 worldField('minionNpc').onchange=()=>{const row=worldNames.get(Number(worldField('minionNpc').value));worldField('minionCount').value=row?Math.max(1,Number(worldField('minionCount').value)||10):0;if(row)worldField('minionHp').value=row[3];};
+// 接續 BOSS（使用者 2026-12-27）：第 1 隻用上面的欄位，這裡是第 2 隻起，最多共 10 隻
+const worldNext=document.querySelector('#world-boss-next'),worldAdd=document.querySelector('#world-boss-add');
+function numberWorldNext(){
+ [...worldNext.children].forEach((box,i)=>{box.querySelector('b').textContent='第 '+(i+2)+' 隻';box.querySelector('.up').disabled=!i;});
+ const n=worldNext.children.length;worldAdd.hidden=n>=9;document.querySelector('#world-boss-next-hint').textContent=n?'共 '+(n+1)+' 隻，依序出場，小怪設定每隻共用。全部擊敗才發獎，傷害排行累計計算。每次可打時間與結束時間請留足夠長。':'沒有新增時，打死上面這一隻就結束。';
+}
+function worldNextRow(boss){
+ const label=(text,input)=>worldNode('label',{textContent:text},input),pick=worldNode('select',{className:'next-npc'}),hp=worldNode('input',{className:'next-hp',type:'number',required:true,min:1,max:1000000000000,step:1}),power=worldNode('input',{className:'next-power',type:'number',required:true,min:.1,max:20,step:.1,value:boss?.power??1});
+ for(const o of worldField('npc').options)pick.add(new Option(o.textContent,o.value));
+ if(boss)pick.value=boss.npc;const base=()=>worldNames.get(Number(pick.value))?.[3]||1;hp.value=boss?.hp??base();pick.onchange=()=>{hp.value=base();};
+ const up=worldNode('button',{type:'button',className:'up',textContent:'往前移'}),drop=worldNode('button',{type:'button',textContent:'移除'});
+ const box=worldNode('section',{className:'world-prize world-next'},worldNode('b',{}),label('BOSS',pick),worldNode('div',{className:'world-boss-pair'},label('全服共用血量',hp),label('攻擊力倍率（1＝原本）',power)),worldNode('div',{className:'world-boss-actions'},up,drop));
+ up.onclick=()=>{box.previousElementSibling?.before(box);numberWorldNext();};drop.onclick=()=>{box.remove();numberWorldNext();};worldNext.append(box);numberWorldNext();
+}
+function fillWorldNext(list){worldNext.replaceChildren();for(const boss of list||[])worldNextRow(boss);numberWorldNext();}
+const readWorldNext=()=>[...worldNext.children].map(box=>({npc:Number(box.querySelector('.next-npc').value),hp:Number(box.querySelector('.next-hp').value),power:Number(box.querySelector('.next-power').value)}));
+worldAdd.onclick=()=>worldNextRow();
 // 寶物與名次獎勵：沿用贈禮的道具清單，也接受唯一的道具名稱
 const worldAll=document.querySelector('#world-boss-all'),worldTiers=document.querySelector('#world-boss-tiers');
 function worldItemKey(value){
@@ -243,13 +260,14 @@ document.querySelector('#world-boss-tier').onclick=()=>{if(worldTiers.children.l
 document.querySelector('#world-boss-top10').onclick=()=>{if(worldTiers.children.length){worldStatus.textContent='已經有名次設定，請先移除再套用。';return;}for(const [from,to]of [[1,1],[2,3],[4,10]])worldTier({from,to});};
 fillWorldPrize();
 const worldLocal=value=>{if(!value)return '';const d=new Date(value);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
-function resetWorldBoss(){worldRequest++;worldRevision=null;worldBusy=false;worldActive=false;worldFields.disabled=true;worldForm.reset();fillWorldPrize();worldLive.textContent=worldStatus.textContent='';worldRank.replaceChildren();worldField('npc').onchange();}
+function resetWorldBoss(){worldRequest++;worldRevision=null;worldBusy=false;worldActive=false;worldFields.disabled=true;worldForm.reset();fillWorldPrize();fillWorldNext();worldLive.textContent=worldStatus.textContent='';worldRank.replaceChildren();worldField('npc').onchange();}
 function showWorldBoss(r,fill){
- worldRevision=r.revision;worldActive=['soon','open'].includes(r.state);const at=v=>new Date(v).toLocaleString('zh-TW'),name=worldNames.get(r.live?.npc)?.[1]||'';
+ worldRevision=r.revision;worldActive=['soon','open'].includes(r.state);const at=v=>new Date(v).toLocaleString('zh-TW'),wave=r.wave?.total>1?r.wave:null,name=(worldNames.get(wave&&r.state!=='soon'?wave.list[wave.no-1]:r.live?.npc)?.[1]||'')+(wave?r.state==='soon'?'等 '+wave.total+' 隻':'（第 '+wave.no+'／'+wave.total+' 隻）':'');
  worldLive.textContent=({none:'目前沒有世界 BOSS',soon:name+' 將於 '+at(r.startsAt)+' 開放',open:name+' 開放中',killed:name+' 已於 '+at(r.killedAt)+' 被擊敗',ended:name+' 已結束'})[r.state]
+  +(r.state==='open'&&wave?.next!=null?'｜下一隻 '+(worldNames.get(wave.list[wave.no])?.[1]||'')+' '+Math.ceil(wave.next/1000)+' 秒後出場':'')
   +(r.state==='none'?'':'｜剩餘血量 '+r.hp.toLocaleString()+' / '+r.max.toLocaleString()+'｜場內 '+r.inside+' 人｜參戰 '+r.fighters+' 人')+(worldActive&&r.endsAt?'｜'+at(r.endsAt)+' 結束':'')+(r.state==='soon'&&r.live?.notify?'｜開始前 30 分鐘會提醒玩家':'');
  worldRank.replaceChildren(...r.rank.map(p=>{const li=document.createElement('li');li.textContent=p.name+'　傷害 '+p.damage.toLocaleString();return li;}));
- if(fill&&r.settings){const {prize,notify,...settings}=r.settings;worldField('notify').checked=notify===true;for(const [k,v]of Object.entries(settings))worldField(k).value=/At$/.test(k)?worldLocal(v):v;fillWorldPrize(prize);}
+ if(fill&&r.settings){const {prize,notify,next,...settings}=r.settings;fillWorldNext(next);worldField('notify').checked=notify===true;for(const [k,v]of Object.entries(settings))worldField(k).value=/At$/.test(k)?worldLocal(v):v;fillWorldPrize(prize);}
  worldHint();
 }
 function readWorldSettings(){
@@ -259,6 +277,7 @@ function readWorldSettings(){
  s.notify=worldField('notify').checked;
  if(s.notify&&!s.startsAt)throw Error('要提醒玩家，請先填寫開始時間。');
  if(!s.minionNpc)s.minionCount=0;
+ const next=readWorldNext();if(next.length)s.next=next;
  s.prize=readWorldPrize();return s;
 }
 async function worldAction(action,fill,settings){
@@ -271,6 +290,7 @@ async function worldAction(action,fill,settings){
   const r=await rpc('tm_gm_world_boss',data);if(id!==worldRequest)return;
   showWorldBoss(r,fill);worldStatus.textContent={read:'',save:'設定已儲存，下次開放時使用。',open:'已開放世界 BOSS。',close:'已關閉這一場，不發放擊敗獎品。'}[action];
   if(settings&&!r.settings?.prize)worldStatus.textContent='後台還是舊版，寶物與名次獎勵沒有存進去，請重新執行 tianmo-world-boss.sql。';
+  else if(settings?.next&&!r.settings.next)worldStatus.textContent='後台還是舊版，接續 BOSS 沒有存進去，只會出第 1 隻。請重新執行 tianmo-world-boss.sql。';
   else if(settings?.notify&&r.settings.notify!==true)worldStatus.textContent='其他設定已生效，但後台還是舊版，不會提醒玩家。請重新執行 tianmo-world-boss.sql。';
  }catch(e){if(id===worldRequest)worldStatus.textContent=e.message==='TM_FORMAT'&&settings?.minutes>60?'尚未儲存：後台可能還是舊版（最多 60 分鐘），請重新執行 tianmo-world-boss.sql。若已執行，請檢查其他欄位的數字範圍。':({TM_WORLD_CONFLICT:'其他 GM 已更新設定，請按「重新讀取」。',TM_WORLD_ACTIVE:'目前已有一場世界 BOSS，請先關閉再開新的一場。',TM_WORLD_IDLE:'目前沒有開放中的世界 BOSS。',TM_WORLD_TIME:'結束時間必須晚於開始時間與現在時間。',TM_FORMAT:'設定內容不正確，請檢查數字範圍。',TM_WORLD_PRIZE:'寶物獎勵不正確：每組最多 5 種，武器防具每種最多 10 件，並請確認道具清單已更新。',TM_WORLD_PRIZE_RANK:'名次範圍重疊，請調整。',TM_GM_REQUIRED:'此帳號沒有 GM 權限。'})[e.message]||(/tm_gm_world_boss/.test(e.message)?'世界 BOSS 資料庫尚未部署。':e.message);}
  finally{if(id===worldRequest){worldBusy=false;worldFields.disabled=worldRevision===null;}}
@@ -279,7 +299,7 @@ worldForm.onsubmit=e=>{
  e.preventDefault();const action=e.submitter?.value==='open'?'open':'save',s=worldField;let settings;
  try{settings=readWorldSettings();}catch(error){worldStatus.textContent=error.message;return;}
  if(action==='open'&&settings.notify&&new Date(settings.startsAt)<=new Date()){worldStatus.textContent='開始時間已經過了，無法提醒玩家。請改成之後的時間，或取消「提醒玩家」。';return;}
- if(action==='open'&&!confirm('確定開放世界 BOSS？\n'+s('npc').selectedOptions[0].textContent+'\n全服血量 '+Number(s('hp').value).toLocaleString()+'、攻擊 '+s('power').value+' 倍\n'+(settings.notify?'開始前 30 分鐘提醒玩家\n':'')+worldPrizeText(settings)))return;
+ if(action==='open'&&!confirm('確定開放世界 BOSS？\n'+s('npc').selectedOptions[0].textContent+'\n全服血量 '+Number(s('hp').value).toLocaleString()+'、攻擊 '+s('power').value+' 倍\n'+(settings.next||[]).map((b,i)=>'第 '+(i+2)+' 隻：'+(worldNames.get(b.npc)?.[1]||b.npc)+'，血量 '+b.hp.toLocaleString()+'、攻擊 '+b.power+' 倍\n').join('')+(settings.notify?'開始前 30 分鐘提醒玩家\n':'')+worldPrizeText(settings)))return;
  worldAction(action,true,settings);
 };
 worldClose.onclick=()=>{if(confirm('確定立即關閉？場內玩家會離場，且不會發放擊敗獎品。'))worldAction('close');};

@@ -76,3 +76,7 @@
 .world-notice strong{display:block;color:#d9b96a;font-size:13px}.world-notice b{display:block;color:#ffe6ac;font-size:20px}.world-notice p{margin:2px 0 0}.world-notice-left{color:#ff9d6b;font-weight:700}
 .world-notice-actions{display:flex;gap:8px;margin-top:10px}.world-notice-actions button{flex:1;min-height:44px}
 @media(max-height:520px){.world-notice{top:8px;padding:8px 12px}.world-notice b{font-size:17px}.world-notice-actions{margin-top:6px}}
+/* 連續世界 BOSS：出場順序與下一隻倒數 */
+.world-chain{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px;max-width:560px;margin:4px auto 10px;padding:0;list-style-position:inside;color:#d8c69d}
+.world-chain li{padding:4px 10px;border:1px solid #5c4a28;border-radius:6px}.world-chain .now{border-color:#cf7a3c;color:#ffb27a;font-weight:700}.world-chain .done{opacity:.6}.world-chain small{margin-left:6px}
+.arena-coming{margin:6px 0;color:#ffcf7a;font-weight:700}

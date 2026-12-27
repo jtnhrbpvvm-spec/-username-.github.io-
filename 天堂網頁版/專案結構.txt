@@ -925,3 +925,10 @@ NPC 穿衣服（2026-11-13）：
 - 後台：tianmo-world-boss.sql（TM_WORLD_BOSS_V4，可重複執行）。新增 tm_world_notice()：有勾選且尚未開始時回傳 {round,npc,startsIn}，否則 null；不查玩家資料，很輕。
 - 玩家：data/world-boss-notice.js（載在 colosseum.js 之後，TmCloud.worldNotice 查詢）。約每 3 分鐘查一次，開始前 30 分鐘由本機跳出卡片並在聊天欄留一行；不足 30 分鐘才排定的場次，查到就跳。按「查看活動」（Colosseum.openWorld）或「知道了」後同一場不再顯示（localStorage lineage-web-world-boss-notice 記場次）；競技場戰鬥中先不跳；GM 關閉後最多約 3 分鐘內收回；開始時自動消失。後台是舊版時不提醒，其他功能照常。
 - 測試：tools/world-boss-notice.test.cjs、world-boss-sql.test.cjs（需要 @electric-sql/pglite）。
+
+【2026-12-27 連續世界 BOSS（v20261227i）】
+- GM：gm.html「接續 BOSS」（#world-boss-next）可新增第 2～10 隻，各自設定 BOSS、血量、攻擊倍率，可往前移或移除；小怪、獎勵、時間整場共用。資料在 settings.next＝[{npc,hp,power},…]，沒有設定時不寫入。
+- 後台：tianmo-world-boss.sql（TM_WORLD_BOSS_V5，可重複執行）。tm_world_boss.wave＝第幾隻、next_at＝下一隻出場時間（死亡後 30 秒）；tm_world_next() 換下一隻（同步、查詢狀態、GM 讀取時觸發，條件寫在 where 所以只換一次；進場不觸發，避免互等）。各空間 tm_world_rooms.wave 落後時重設 BOSS（編號仍是 1）。倒數中與換場當次對 BOSS 的傷害不計。killed_at 只在最後一隻死亡時寫入，發獎也只在那時；時間到或 GM 關閉時未全部擊敗則不發獎。
+- 回傳 wave＝{no,total,next（倒數毫秒或 null）,list:[npc,…]}；npc、power 是目前這一隻的。
+- 玩家：arena-battle.js changeWave() 提示、清掉上一隻並預先下載下一隻的圖；戰況欄顯示「2／3」與倒數；colosseum.js 視窗顯示出場順序。
+- 測試：world-boss-sql.test.cjs、arena-battle.test.cjs 的「連續 BOSS」。

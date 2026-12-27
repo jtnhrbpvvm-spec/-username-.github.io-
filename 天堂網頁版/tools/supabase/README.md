@@ -113,12 +113,16 @@ select public.tm_credit_wallet(
 
 ## 世界 BOSS 每次可打時間
 
-重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，上限由 60 分鐘改為 1440 分鐘（24 小時）。可重複執行，成功回報 `TM_WORLD_BOSS_V4`。改時間只影響下一場。
+重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，上限由 60 分鐘改為 1440 分鐘（24 小時）。可重複執行，成功回報 `TM_WORLD_BOSS_V5`。改時間只影響下一場。
 
 ## 世界 BOSS 自動組隊補血
 
-重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，成功回報 `TM_WORLD_BOSS_V4`，可重複執行。同空間的玩家互相補血不再限制距離，攻擊仍限 20 格。未執行時，距離超過 20 格的隊友補不到。
+重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，成功回報 `TM_WORLD_BOSS_V5`，可重複執行。同空間的玩家互相補血不再限制距離，攻擊仍限 20 格。未執行時，距離超過 20 格的隊友補不到。
 
 ## 世界 BOSS 開場提醒
 
-重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，成功回報 `TM_WORLD_BOSS_V4`，可重複執行，不影響進行中的場次與排行。未執行時，GM 勾選「提醒玩家」會顯示後台還是舊版，玩家不會收到通知。
+重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，成功回報 `TM_WORLD_BOSS_V5`，可重複執行，不影響進行中的場次與排行。未執行時，GM 勾選「提醒玩家」會顯示後台還是舊版，玩家不會收到通知。
+
+## 連續世界 BOSS
+
+重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，成功回報 `TM_WORLD_BOSS_V5`，可重複執行，既有設定、場次與排行保留。未執行時，GM 新增的接續 BOSS 不會存進去，只會出第 1 隻，畫面會提示。

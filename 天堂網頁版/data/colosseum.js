@@ -152,10 +152,11 @@ window.Colosseum=(()=>{
   for(const t of w.prize?.tiers||[])line('第 '+(t.from===t.to?t.from:t.from+'～'+t.to)+' 名加發',prizeText(t.points,t.items));
   return list;
  }
+ const bossName=id=>(islandMonsterTemplates[id]?.name||'世界 BOSS').replace(/^[\[【]BOSS[\]】]\s*/i,''),chain=w=>w?.wave?.total>1?w.wave:null;
  const worldStatus=()=>{
   if(worldMissing||online()&&!window.TmCloud.worldBoss)return '世界 BOSS 尚未開放';if(!world)return online()?'讀取中…':'';
   const gone=performance.now()-worldGot;
-  return {none:'目前沒有世界 BOSS',soon:'即將開放　'+long(Math.max(0,world.startsIn-gone))+'後開始',open:'世界 BOSS 開放中'+(world.endsIn!=null?'　剩餘 '+long(Math.max(0,world.endsIn-gone)):''),killed:'這次的世界 BOSS 已被擊敗',ended:'這次的世界 BOSS 已結束'}[world.state]||'';
+  return {none:'目前沒有世界 BOSS',soon:'即將開放　'+long(Math.max(0,world.startsIn-gone))+'後開始',open:'世界 BOSS 開放中'+(world.endsIn!=null?'　剩餘 '+long(Math.max(0,world.endsIn-gone)):'')+(chain(world)?.next!=null?'　下一隻 '+Math.max(0,Math.ceil((world.wave.next-gone)/1000))+' 秒後出場':''),killed:chain(world)?'這次的世界 BOSS 已全部擊敗':'這次的世界 BOSS 已被擊敗',ended:'這次的世界 BOSS 已結束'}[world.state]||'';
  };
  function drawPill(){
   const show=!!owner&&!dialog?.open&&(state?.team||state?.match&&!state.match.entered);
@@ -209,12 +210,13 @@ window.Colosseum=(()=>{
   body.append(row);const note=el('p','dc-notice',notice);note.setAttribute('role','status');body.append(note);
   if(w&&npc&&w.state!=='none'){
    const card=el('div','world-boss'),bar=el('i'),fill=el('u');fill.style.width=Math.max(0,Math.min(100,w.hp/w.max*100))+'%';bar.append(fill);
-   card.append(el('b','',npc.name.replace(/^[\[【]BOSS[\]】]\s*/i,'')),el('small','','全服共用血量'),bar,el('span','',n(w.hp)+' / '+n(w.max)));body.append(card);
-   body.append(el('p','world-info','每次 '+w.minutes+' 分鐘　每天 '+w.daily.limit+' 次　BOSS 被擊敗時發獎'),prizeList(w));
+   card.append(el('b','',npc.name.replace(/^[\[【]BOSS[\]】]\s*/i,'')),el('small','',(chain(w)?'第 '+w.wave.no+'／'+w.wave.total+' 隻　':'')+'全服共用血量'),bar,el('span','',n(w.hp)+' / '+n(w.max)));body.append(card);
+   if(chain(w)){const list=el('ol','world-chain');w.wave.list.forEach((id,i)=>{const done=i+1<w.wave.no||i+1===w.wave.no&&(w.wave.next!=null||w.state==='killed'),li=el('li',done?'done':i+1===w.wave.no&&w.state==='open'?'now':'',bossName(id));if(done)li.append(el('small','','已擊敗'));list.append(li);});body.append(el('h3','world-title','出場順序'),list);}
+   body.append(el('p','world-info','每次 '+w.minutes+' 分鐘　每天 '+w.daily.limit+' 次　'+(chain(w)?'BOSS 全部擊敗時發獎':'BOSS 被擊敗時發獎')),prizeList(w));
   }
   if(w?.mine?.damage)body.append(el('p','world-info','你的傷害 '+n(w.mine.damage)+(w.mine.place?'　第 '+n(w.mine.place)+' 名':'')+(wonText(w.mine)?'　已獲得 '+wonText(w.mine):'')));
   if(w?.rank?.length){const list=el('ol','world-rank');for(const r of w.rank){const li=el('li');li.append(el('b','',r.name),el('span','',n(r.damage)));list.append(li);}body.append(el('h3','world-title','傷害排行'),list);}
-  const rules=el('ul','arena-rules');for(const text of ['不用組隊，開放期間可以直接進場。','全服玩家一起扣同一條血，BOSS 被擊敗後這一場就結束。','進場後同空間的玩家自動組成一隊，體力回復術與生命的祝福不限距離，全隊都補得到。','為了減少卡頓，場內不顯示其他玩家的名字與傷害數字。','同一個空間最多 20 人，額滿會自動開新的空間，BOSS 血量仍然共用。','BOSS 被擊敗時，這一場打過 BOSS 的玩家都拿到參戰獎勵，傷害排行在名次內的另外加發。不在場內或已下線也會發放，寶物請到「信件」領取。','進場後開始計時並計算次數。時間內倒下離場或斷線，可以再進場接續剩餘時間。','場內不能使用瞬間移動、回家卷軸與其他傳送。活動結束或倒下後才能結算離場。','倒下 10 秒後在場內滿血復活，也可以按「結算離場」離開。場內倒下不扣經驗。','不能帶傭兵與假人隊友，也不能召喚寵物，寵物會留在寵物空間，離場後自動回來。場內怪物給經驗，不掉落道具。'])rules.append(el('li','',text));
+  const rules=el('ul','arena-rules');for(const text of ['不用組隊，開放期間可以直接進場。','全服玩家一起扣同一條血，BOSS 被擊敗後這一場就結束。有多隻 BOSS 時，前一隻被擊敗 30 秒後出下一隻，全部擊敗才結束並發獎，傷害排行累計計算。','進場後同空間的玩家自動組成一隊，體力回復術與生命的祝福不限距離，全隊都補得到。','為了減少卡頓，場內不顯示其他玩家的名字與傷害數字。','同一個空間最多 20 人，額滿會自動開新的空間，BOSS 血量仍然共用。','BOSS 被擊敗時，這一場打過 BOSS 的玩家都拿到參戰獎勵，傷害排行在名次內的另外加發。不在場內或已下線也會發放，寶物請到「信件」領取。','進場後開始計時並計算次數。時間內倒下離場或斷線，可以再進場接續剩餘時間。','場內不能使用瞬間移動、回家卷軸與其他傳送。活動結束或倒下後才能結算離場。','倒下 10 秒後在場內滿血復活，也可以按「結算離場」離開。場內倒下不扣經驗。','不能帶傭兵與假人隊友，也不能召喚寵物，寵物會留在寵物空間，離場後自動回來。場內怪物給經驗，不掉落道具。'])rules.append(el('li','',text));
   body.append(rules);
  }
  function open(){

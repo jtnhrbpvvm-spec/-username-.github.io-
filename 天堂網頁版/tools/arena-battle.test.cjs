@@ -190,3 +190,17 @@ test('世界 BOSS 變身：血量剩 80% 換戰鬥型態並播一次演出，不
  const b=make(300);await b.s.run(400,2);assert.equal(b.g.ArenaBattle.mobs[0].spawn.npc.gfx,10);assert.equal(b.cut.length,0);
  const c=make(1000);await c.s.run();c.g.row[2]=600;await c.s.run();assert.equal(c.g.ArenaBattle.mobs[0].spawn.npc.gfx,10,'一次扣很多血直接到最後符合的階段');assert.equal(c.cut.length,1);
 });
+test('連續 BOSS：死亡後倒數、換下一隻，漏收死亡通知也會換；舊後台沒有 wave 照常',async()=>{
+ const s=start(),{g}=s,said=[],intro=[],removed=[];g.GameChat={say:t=>said.push(t)};g.IslandMusic={intro:t=>intro.push(t)};g.Colosseum.battle.world=true;
+ Object.assign(g.IslandMonsters,{preload(){},warm(){},removeAlly:m=>removed.push(m.spawn.npc.name)});
+ g.islandMonsterTemplates[8]={...g.islandMonsterTemplates[7],name:'[BOSS] 第二隻',intro:'-dragon'};g.islandMonsterTemplates[9]={...g.islandMonsterTemplates[7],name:'[BOSS] 第三隻'};
+ const row=(npc,hp)=>[1,npc,hp,1000,33505,32730,4,0,null,null];let mobs=[row(7,1000)],wave={no:1,total:3,next:null,list:[7,8,9]},alive=[1];
+ g.TmCloud.worldSync=async d=>{s.sentLog.push(structuredClone(d));return structuredClone({n:d.n,rev:5,world:true,power:1,stage:1,phase:'fight',left:900000,seat:0,best:0,mobs,alive,wave,players:[{seat:0,name:'A',me:true,damage:0}]});};
+ const A=g.ArenaBattle;await s.run();assert.equal(A.mobs[0].spawn.npc.name,'測試怪');
+ mobs=[row(7,0)];alive=[];wave={...wave,next:30000};await s.run(400,2);assert.deepEqual(s.killed,[1]);assert.equal(said.filter(t=>/30 秒後出現下一隻：第二隻/.test(t)).length,1,'只提示一次');
+ mobs=[];await s.run(400,20);assert.equal(A.mobs.length,0,'倒數中沒有 BOSS');
+ mobs=[row(8,1000)];alive=[1];wave={...wave,no:2,next:null};await s.run();assert.equal(A.mobs.length,1);assert.equal(A.mobs[0].spawn.npc.name,'[BOSS] 第二隻');assert.equal(intro.at(-1),'-dragon');assert.ok(said.includes('第 2 隻 BOSS「第二隻」出現！'));
+ // 斷線一陣子，直接看到第 3 隻：舊的移除，打在上一隻的傷害不送出
+ A.hit(A.mobs[0],70);g.fail=false;mobs=[row(9,1000)];wave={...wave,no:3};await s.run();const sent=s.sentLog.length;A.hit(A.mobs[0],5);await s.run();assert.equal(A.mobs[0].spawn.npc.name,'[BOSS] 第三隻');assert.ok(removed.includes('[BOSS] 第二隻'));assert.deepEqual(s.sentLog[sent].h,[[1,5]]);assert.equal(s.killed.length,1);
+ wave=undefined;await s.run();assert.equal(A.mobs.length,1);
+});

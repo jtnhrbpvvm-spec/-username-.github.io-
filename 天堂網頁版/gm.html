@@ -132,6 +132,12 @@
     <label>全服共用血量<input name="hp" type="number" required min="1" max="1000000000000" step="1"></label>
     <small id="world-boss-hint"></small>
     <label>攻擊力倍率（1＝原本）<input name="power" type="number" required min="0.1" max="20" step="0.1" value="1"></label>
+    <section class="world-prize">
+     <b>接續 BOSS（前一隻死亡 30 秒後，自動出下一隻）</b>
+     <div class="world-prize-items" id="world-boss-next"></div>
+     <div class="world-boss-actions"><button type="button" id="world-boss-add">新增 BOSS</button></div>
+     <small id="world-boss-next-hint"></small>
+    </section>
     <label>小怪<select name="minionNpc"></select></label>
     <div class="world-boss-pair">
      <label>小怪數量（每個空間，最多 40）<input name="minionCount" type="number" required min="0" max="40" step="1" value="0"></label>
@@ -142,7 +148,7 @@
      <label>每個帳號每天次數<input name="daily" type="number" required min="1" max="20" step="1" value="1"></label>
     </div>
     <section class="world-prize">
-     <b>參戰獎勵（BOSS 被擊敗時，打過 BOSS 的人都拿一樣）</b>
+     <b>參戰獎勵（BOSS 全部擊敗時，打過 BOSS 的人都拿一樣）</b>
      <label>傭兵點數<input name="points" type="number" required min="0" max="10000" step="1" value="50"></label>
      <div class="world-prize-items" id="world-boss-all"></div>
     </section>
@@ -211,5 +217,5 @@
 <script src="data/tdj-systems-data.js?v=gm-gear1"></script>
 <script src="data/world-boss-list.js?v=2"></script>
 <script src="data/gm-invasion-settings.js?v=1"></script>
-<script src="data/gm-admin.js?v=world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1" defer></script>
+<script src="data/gm-admin.js?v=world-chain1-world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1" defer></script>
 </html>
