@@ -10,16 +10,14 @@ window.DuelSkills=(()=>{
  function preload(npc){
   for(const k of npc?.skills||[])if(DRAW[k.ki]){sheet(k.ki);if(POSES[k.ki])window.IslandMonsters?.warm(POSES[k.ki],true,npc.gfx);}
  }
- // 除了正上（1）與正下（5），都用新的吐息姿勢（面右的圖，朝左時鏡射）；嘴在高處，朝斜上的目標也是往下噴
- const side=h=>h>1&&h<5?1:h===1||h===5?0:-1;
- // 其餘五招：1＝用原圖、-1＝鏡射、0＝沿用八方向圖（只有背對鏡頭的正上）。雷翼風暴與千星魔陣打自身周圍，八個方向都用新姿勢
- const flip=(ki,h)=>ki==='breath'?side(h):h===1&&ki!=='storm'&&ki!=='stars'?0:(side(h)||1)*(ki==='slam'?-1:1); // 魔杖重擊的原圖朝左砸
- const MOUTH={1:[0,-195],5:[4,-172]};
- const mouth=h=>side(h)?[A.mouth[0]*side(h),A.mouth[1]]:MOUTH[h]||MOUTH[5];
+ // 八個方向一律用使用者提供的攻擊圖（使用者 2026-12-27：有提供攻擊動畫怎麼沒裝上）：圖面右，朝左時鏡射；正上、正下用面右的圖
+ const side=h=>h>0&&h<6?1:-1;
+ const flip=(ki,h)=>side(h)*(ki==='slam'?-1:1); // 魔杖重擊的原圖朝左砸
+ const mouth=h=>[A.mouth[0]*side(h),A.mouth[1]];
  function put(pen,img,[sx,sy,w,h],dx,dy,dw,dh,alpha){if(alpha<=0||dw<=0||dh<=0)return;pen.globalAlpha=Math.min(1,alpha);pen.drawImage(img,sx,sy,w,h,dx,dy,dw,dh);}
  function breath(pen,e,ms,x,y,tx,ty,s,heading,effect){
   const img=sheet('breath');if(!img)return;const p=A.breath,dir=side(heading),[mx,my]=mouth(heading),X=x+mx*s,Y=y+my*s,TY=ty-34*s;
-  let TX=tx;if(dir&&(TX-X)*dir<30*s)TX=X+30*s*dir; // 目標貼在龍腳邊時，光束仍從嘴前往下噴，不會穿過身體
+  let TX=tx;if(heading!==1&&heading!==5&&(TX-X)*dir<30*s)TX=X+30*s*dir; // 目標貼在龍腳邊時，光束仍從嘴前往下噴，不會穿過身體
   const len=Math.hypot(TX-X,TY-Y)||1,a=Math.atan2(TY-Y,TX-X),go=smooth(part(e,FIRE,HIT.breath)),off=part(e,.82,.94);
   if(go>0&&off<1){
    pen.save();pen.translate(X,Y);pen.rotate(a);const [sx,sy,w,h]=p.beam,shake=1+.1*Math.sin(ms/21),thick=112*s*shake*(1-off*.8);
@@ -32,7 +30,7 @@ window.DuelSkills=(()=>{
   if(b>0&&hold<1){const r=(60+115*smooth(Math.min(1,b*2.4)))*s*(1+.05*Math.sin(ms/33));pen.save();pen.translate(TX,TY);pen.scale(1,.78);pen.rotate(ms/1500);put(pen,img,p.boom,-r,-r,r*2,r*2,Math.min(1,b*6)*(1-hold));pen.restore();}
   const c=(e-.7)*effect.cast/1000/.95; // 碎冰：爆炸後往外飛散
   if(c>0&&c<1){const k=.62+.62*(1-(1-c)**2),w=300*k*s,h=350*k*s;put(pen,img,p.ice,TX-w/2,TY-h*.56,w,h,Math.min(1,c*5)*(1-c)*1.35);}
-  if(dir&&e>=.97){const g=part(ms-effect.cast*.97,0,720),[ox,oy]=A.ghostAt;if(g<1){pen.save();pen.translate(x,y-14*g*s);pen.scale(dir,1);put(pen,img,p.ghost,ox*s,oy*s,p.ghost[2]*s,p.ghost[3]*s,.85*(1-g));pen.restore();}} // 收招：龍影化成光塵
+  if(e>=.97){const g=part(ms-effect.cast*.97,0,720),[ox,oy]=A.ghostAt;if(g<1){pen.save();pen.translate(x,y-14*g*s);pen.scale(dir,1);put(pen,img,p.ghost,ox*s,oy*s,p.ghost[2]*s,p.ghost[3]*s,.85*(1-g));pen.restore();}} // 收招：龍影化成光塵
  }
  // 七個階段的播放時點：法陣亮起 → 魔力漩渦 → 暗焰升起 → 光柱（命中）→ 爆炸 → 水晶飛散 → 餘燼
  const AT=[.05,.24,.39,.51,.66,.82,1.04],END=1.3;
@@ -57,7 +55,7 @@ window.DuelSkills=(()=>{
  // 裂空龍爪：命中瞬間四道爪痕由上往下撕開
  function claw(pen,e,ms,x,y,tx,ty,s,heading){
   const img=sheet('claw');if(!img)return;const cut=pop(e,.38,HIT.claw+.08),alpha=1-part(e,.85,1.4);if(cut<=0||alpha<=0)return;
-  const [sx,sy,w,h,ox,oy,gw,gh]=A.more.claw,dir=flip('claw',heading)||1,k=1+.12*part(e,.5,1.4);
+  const [sx,sy,w,h,ox,oy,gw,gh]=A.more.claw,dir=flip('claw',heading),k=1+.12*part(e,.5,1.4);
   pen.save();pen.translate(tx,ty-38*s);pen.scale(dir*s*k,s*k);put(pen,img,[sx,sy,w,h*cut],ox,oy,gw,gh*cut,alpha);
   const flash=1-part(e,.45,.7);if(flash>0&&cut>.5){pen.globalCompositeOperation='lighter';put(pen,img,[sx,sy,w,h*cut],ox,oy,gw,gh*cut,flash*.7);}pen.restore();
  }

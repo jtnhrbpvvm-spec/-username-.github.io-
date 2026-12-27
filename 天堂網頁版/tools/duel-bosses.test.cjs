@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const g={islandMonsterFrames:{},islandMonsterTemplates:{},islandMonsterSpawns:[],nativeMonsterFiles:new Set(),NPC_EFFECT_DATA:{},combatSoundData:{10573:{1:[]},2495:{1:[]}}};
 g.window=g;vm.createContext(g);for(const f of ['data/duel-bosses-frames.js','data/duel-skill-art.js','data/duel-skill-effects.js','data/duel-bosses.js','data/world-boss-list.js'])vm.runInContext(read(f),g);
-const bosses=[[990940,'蒼瞳白龍','duel-dragon-v2.webp',{idle:8,walk:4,attack:6,special:14,death:6}],[990941,'紫晶魔導士','duel-mage-v2.webp',{idle:12,walk:8,attack:7,cast:13,death:11}]];
+const bosses=[[990940,'蒼瞳白龍','duel-dragon-v2.webp',{idle:8,walk:4,special:14,death:6}],[990941,'紫晶魔導士','duel-mage-v2.webp',{idle:12,walk:8,cast:13,death:11}]];
 test('八方向動作影格齊全，格數照巨大飛龍與新版巫妖',()=>{
  for(const [id,,sheet,plan] of bosses){assert.ok(g.nativeMonsterFiles.has(sheet));
   for(let d=0;d<8;d++)for(const [clip,count] of Object.entries(plan)){const list=g.islandMonsterFrames[id]['d'+d+'/'+clip];assert.equal(list?.length,count,id+' d'+d+clip);
@@ -27,7 +27,7 @@ test('載入順序：在怪物、掉落、特效與音效資料之後',()=>{
 test('蒼光吐息與暗晶魔爆：招式、命中時點、八方向姿勢與播放',()=>{
  const pick=id=>g.islandMonsterTemplates[id].skills.filter(k=>k.ki),breath=pick(990940).find(k=>k.ki==='breath'),burst=pick(990941).find(k=>k.ki==='burst'),D=g.DuelSkills,f=g.islandMonsterFrames[990940];
  assert.deepEqual([breath.ki,breath.clip,breath.hit,burst.ki,burst.clip,burst.hit],['breath','breath',D.HIT.breath,'burst','cast',D.HIT.burst]);assert.ok(breath.spell.damage.some(Boolean)&&burst.spell.damage.some(Boolean));
- for(let d=0;d<8;d++){const list=f['d'+d+'/breath'];assert.equal(list.length,9);assert.equal(list.reduce((n,k)=>n+k[5],0),2400);assert.equal(list[0][0],D.side(d)?D.POSE:'duel-dragon-v2.webp');assert.ok(list.every(k=>k.length===10&&k.slice(1,8).every(Number.isFinite)&&k[9][0]>1));}
+ for(let d=0;d<8;d++){const list=f['d'+d+'/breath'];assert.equal(list.length,9);assert.equal(list.reduce((n,k)=>n+k[5],0),2400);assert.equal(list[0][0],D.POSE);assert.ok(list.every(k=>k.length===10&&k.slice(1,8).every(Number.isFinite)&&k[9][0]>1));}
  assert.ok(g.nativeMonsterFiles.has(D.POSE));assert.equal(f['d3/breath'][0][1],-f['d7/breath'][0][1]-f['d7/breath'][0][3]);
  // 圖片備妥後，整段播放時間都畫得出來，不會有無效座標
  g.Image=class{constructor(){this.complete=true;this.naturalWidth=1;}};let drawn=0;
@@ -43,8 +43,9 @@ test('其餘五招：動作、姿勢方向、命中時點與播放；傷害與�
   const k=g.islandMonsterTemplates[id].skills.find(s=>s.order===order);assert.deepEqual([k.ki,k.clip,k.ms,k.hit],[ki,ki,ms,D.HIT[ki]]);assert.ok(D.kinds.includes(ki)&&g.nativeMonsterFiles.has(D.POSES[ki]));
   for(let h=0;h<8;h++){
    const list=g.islandMonsterFrames[id]['d'+h+'/'+ki];assert.ok(Math.abs(list.reduce((n,f)=>n+f[5],0)-ms)<1e-6);
-   for(const f of list){assert.equal(f.length,10);assert.ok(f.slice(1,8).every(Number.isFinite)&&f[9][0]>1&&(f[6]+f[3])*f[9][0]<=f[8]+1);assert.equal(f[0]===D.POSES[ki],!!D.flip(ki,h));}
-   assert.equal(D.flip(ki,h)===0,h===1&&['claw','seal','slam'].includes(ki));
+   for(const f of list){assert.equal(f.length,10);assert.ok(f.slice(1,8).every(Number.isFinite)&&f[9][0]>1&&(f[6]+f[3])*f[9][0]<=f[8]+1);assert.equal(f[0],D.POSES[ki]);}
+   if(ki==='claw'||ki==='slam')assert.equal(g.islandMonsterFrames[id]['d'+h+'/attack'],list,'普通攻擊也用使用者提供的攻擊圖');
+   assert.equal(Math.abs(D.flip(ki,h)),1);
    for(let t=0;t<D.duration(ms);t+=33){const before=drawn;D.draw(pen,{ki,cast:ms,heading:h},t,300,300,h<4?420:180,380,1);if(t>ms*k.hit&&t<ms*.93)assert.ok(drawn>before,ki+t);}
   }
  }

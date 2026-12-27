@@ -911,4 +911,5 @@ NPC 穿衣服（2026-11-13）：
 - 新增 tools/duel-bosses/wing.py：用裂空龍爪大圖的左翅做成一片完整翅膀，依 build.py 的 DR.wings 骨架位置貼到各方向；吐息、風暴、龍爪姿勢（skills.py、skills2.py）也用同一片。
 - 白龍只用 0～4 五張原圖，朝左三個方向鏡射；尾巴的彎由右後方向的完整尾巴接上。魔導士朝左（方向 7）改用右側圖鏡射。
 - 所有動作以腳底為支點，不再上下漂浮；白龍 walk 改為獨立 4 格（每格 120 毫秒）。招式傷害、命中時點、冷卻沒有改。
+- 使用者：有提供攻擊動畫怎麼沒裝上。原本普通攻擊與部分方向（吐息正上正下、爪／封印／重擊正上）沿用站姿圖；改為八個方向一律用使用者的攻擊圖，普通攻擊 attack＝白龍 claw、魔導士 slam 的影格。
 - 圖片改用新檔名（不進 git，需上傳 Storage 的 tianmo-assets，推送前先上傳）：assets/native-monsters/ 的 duel-dragon-v2、duel-mage-v2、duel-dragon-breath-v2、duel-dragon-skills-v2、duel-mage-skills-v2.webp。待上傳副本 assets/_upload-duel-bosses-v2/。舊檔名給線上舊版用，不要覆蓋。

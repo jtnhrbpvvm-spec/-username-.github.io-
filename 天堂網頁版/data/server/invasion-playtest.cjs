@@ -4,6 +4,8 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {DatabaseSync}=require('node:sqlite');
 const {makeEngine,validateSettings}=require('./invasion-engine.cjs');
 const {map,objectives}=require('../invasion-map-layout.js');
+const {pngAlphaInfo,webpInfo}=require('../../tools/invasion-assets-check.cjs');
+const {createConceptBuilder}=require('./invasion-concept-pages.cjs');
 const ROOT=path.resolve(__dirname,'../..');
 const assets=new Map([['/',['tools/invasion-playtest.html','text/html; charset=utf-8']],['/data/invasion-map-layout.js',['data/invasion-map-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-playtest.js',['tools/invasion-playtest.js','text/javascript; charset=utf-8']]]);
 const artNames=['永恆水晶戰場正式底圖.webp','永恆水晶戰場概念圖.webp',...objectives.map(o=>o.asset)];
@@ -12,6 +14,8 @@ function timeSlot(date){const p=Object.fromEntries(taipei.formatToParts(date).ma
 function createPlaytestServer(options={}){
  const db=new DatabaseSync(options.database??path.join(ROOT,'assets/invasion-map/playtest.sqlite'));
  const source=options.source||path.join(ROOT,'assets/invasion-map/source');
+ const crystalDir=options.crystalDir||path.join(ROOT,'assets/invasion-map/crystals'),checked=new Map();
+ const concept=createConceptBuilder(source,options.conceptRoot||path.join(ROOT,'assets/invasion-map/concept-pages'));
  db.exec(`create table if not exists config(id integer primary key check(id=1),data text not null);
  create table if not exists rounds(id text primary key,finished_at integer not null,result text not null,rank text not null);
  create table if not exists scheduled_slots(slot text primary key);`);
@@ -27,19 +31,29 @@ function createPlaytestServer(options={}){
  const error=(status,message)=>Object.assign(Error(message),{status});
  function json(res,status,payload){const body=JSON.stringify(payload);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(body);}
  function body(req){return new Promise((resolve,reject)=>{let size=0;const chunks=[];req.on('data',c=>{size+=c.length;if(size>16384){reject(error(413,'請求過大'));return;}chunks.push(c);});req.on('end',()=>{if(size>16384)return;try{const data=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error();resolve(data);}catch{reject(error(400,'JSON 格式錯誤'));}});req.on('error',reject);});}
+ function binary(req){return new Promise((resolve,reject)=>{let size=0;const chunks=[];req.on('data',c=>{size+=c.length;if(size>6*1024*1024){reject(error(413,'分區檔案過大'));return;}chunks.push(c);});req.on('end',()=>{if(size<=6*1024*1024)resolve(Buffer.concat(chunks));});req.on('error',reject);});}
  function session(req){const token=String(req.headers.authorization||'').replace(/^Bearer /,'');return sessions.get(token);}
  function gmState(){return {testOnly:true,settings:config,state:engine.snapshot(),history:db.prepare('select * from rounds order by finished_at desc limit 20').all().map(r=>({...r,rank:JSON.parse(r.rank)}))};}
+ function validFile(file,parser){try{const stat=fs.lstatSync(file);if(!stat.isFile())return null;const old=checked.get(file);if(old&&old.size===stat.size&&old.mtime===stat.mtimeMs)return old.info;const info=parser(fs.readFileSync(file));checked.set(file,{size:stat.size,mtime:stat.mtimeMs,info});return info;}catch{return null;}}
+ function listArt(){const result=[];for(const name of artNames.slice(0,2)){const info=validFile(path.join(source,name),webpInfo);if(info)result.push({name,url:'/source/'+encodeURIComponent(name),kind:'background',width:info.width,height:info.height,formal:name===artNames[0]&&info.width===map.pixelWidth&&info.height===map.pixelHeight});}
+  for(const o of objectives){const name=o.id+'.png',info=validFile(path.join(crystalDir,name),pngAlphaInfo);if(info&&info.transparentRatio>.06&&info.opaquePixels+info.partialPixels>1000){result.push({id:o.id,name,url:'/crystals/'+name,kind:'cutout',width:info.width,height:info.height,bounds:info.bounds,transparent:true});continue;}const original=validFile(path.join(source,o.asset),webpInfo);if(original)result.push({id:o.id,name:o.asset,url:'/source/'+encodeURIComponent(o.asset),kind:'original',width:original.width,height:original.height,alphaChannel:original.alphaChannel});}return result;
+ }
+ function serveImage(res,file,type){let stat;try{stat=fs.lstatSync(file);}catch{throw error(404,'尚未放入圖檔');}if(!stat.isFile())throw error(404,'不存在');res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Length':stat.size});const stream=fs.createReadStream(file);stream.on('error',()=>res.destroy());return stream.pipe(res);}
  const server=http.createServer(async(req,res)=>{
   try{
    const host=String(req.headers.host||'');if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))throw error(403,'只允許本機測試');
    if(req.headers.origin&&req.headers.origin!==`http://${host}`)throw error(403,'禁止跨站操作');
    const url=new URL(req.url,`http://${host}`),route=url.pathname;
    if(req.method==='GET'&&assets.has(route)){const [file,type]=assets.get(route);res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(fs.readFileSync(path.join(ROOT,file)));}
-   if(req.method==='GET'&&route==='/api/art')return json(res,200,artNames.filter(name=>{try{return fs.lstatSync(path.join(source,name)).isFile();}catch{return false;}}).map(name=>({name,url:'/source/'+encodeURIComponent(name)})));
-   if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name))throw error(404,'不存在');const file=path.join(source,name);let stat;try{stat=fs.lstatSync(file);}catch{throw error(404,'尚未放入原始圖檔');}if(!stat.isFile())throw error(404,'不存在');res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Length':stat.size});const stream=fs.createReadStream(file);stream.on('error',()=>res.destroy());return stream.pipe(res);}
+   if(req.method==='GET'&&route==='/api/art')return json(res,200,listArt());
+   if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name))throw error(404,'不存在');return serveImage(res,path.join(source,name),'image/webp');}
+   if(req.method==='GET'&&route.startsWith('/crystals/')){const name=decodeURIComponent(route.slice('/crystals/'.length));if(!objectives.some(o=>name===o.id+'.png'))throw error(404,'不存在');return serveImage(res,path.join(crystalDir,name),'image/png');}
+   if(req.method==='GET'&&route==='/api/concept-pages')return json(res,200,concept.manifest());
+   if(req.method==='GET'&&route.startsWith('/concept-pages/')){const parts=route.split('/');const file=parts.length===4&&concept.locate(parts[2],parts[3]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/png');}
    if(req.method==='GET'&&route==='/api/state')return json(res,200,engine.snapshot(session(req)?.id));
    if(req.method==='GET'&&route==='/api/gm'){if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');return json(res,200,gmState());}
    if(req.method!=='POST')throw error(404,'不存在');
+   if(route.startsWith('/api/concept-pages/')){if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');if(route==='/api/concept-pages/begin')return json(res,200,concept.begin());if(route==='/api/concept-pages/page'){const row=Number(url.searchParams.get('row')),col=Number(url.searchParams.get('col'));return json(res,200,concept.stage(url.searchParams.get('build'),row,col,await binary(req)));}if(route==='/api/concept-pages/commit'){const data=await body(req);return json(res,200,concept.commit(data.id));}throw error(404,'不存在');}
    const data=await body(req);
    if(route==='/api/join'){
     const current=session(req);if(current)return json(res,200,{state:engine.snapshot(current.id)});

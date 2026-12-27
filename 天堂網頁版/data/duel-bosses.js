@@ -27,27 +27,21 @@
  }
  look(DRAGON,'duel-dragon-v2.webp',art.dragon,art.dragonDirs,dragonPlan,10573,art.dragonDensity);
  look(MAGE,'duel-mage-v2.webp',art.mage,art.mageDirs,magePlan,2495,art.mageDensity);
- // 蒼光吐息的姿勢（使用者提供的技能圖）：蓄能 3 格、張口、吐息 4 格、收招。六個方向用新圖（朝左時鏡射）；正上與正下沒有對應的圖，沿用八方向的特殊動作
- const beat=[240,250,250,270,240,230,240,250,430],BREATH=DuelSkills.POSE;nativeMonsterFiles.add(BREATH);
- for(let d=0;d<8;d++){
-  const flip=DuelSkills.side(d),special=islandMonsterFrames[DRAGON]['d'+d+'/special'];
-  islandMonsterFrames[DRAGON]['d'+d+'/breath']=flip?skillArt.pose.map(([x,y,w,h,sx,sy],n)=>[BREATH,flip<0?-x-w:x,y,w,h,beat[n],sx,sy,2048,[skillArt.density,flip<0]]):
-   [0,1,2,3,4,5,4,5,6].map((n,i)=>[...special[n].slice(0,5),beat[i],...special[n].slice(6)]);
- }
- // 其餘五招的姿勢（使用者提供的技能圖）：[姿勢, 第幾張, 毫秒]，毫秒合計＝動作時間；背對鏡頭的方向沿用八方向動作 back
+ // 攻擊與招式一律用使用者提供的姿勢圖，八個方向都是（面右的圖，朝左時鏡射；魔杖重擊原圖面左）
+ // [姿勢, 第幾張, 毫秒]，毫秒合計＝動作時間。普通攻擊：白龍揮爪、魔導士舉杖重擊
  const PLAN={
-  storm:[DRAGON,'special',[0,1,2,3,0,1,2,3,4,5].map(n=>['storm',n,190])],
-  claw:[DRAGON,'attack',[['claw',0,330],['claw',1,90],['claw',2,270],['claw',3,270]]],
-  stars:[MAGE,'cast',[0,1,2,3,4,3,2,3,4,5].map(n=>['stars',n,220])],
-  seal:[MAGE,'cast',[['seal',0,600],['seal',1,200],['seal',2,260],['seal',1,280],['seal',2,280],['seal',3,280]]],
-  slam:[MAGE,'attack',[['seal',0,400],['slam',0,90],['slam',1,200],['slam',2,200],['slam',3,230]]] // 先舉杖，再砸下
+  breath:[DRAGON,[240,250,250,270,240,230,240,250,430].map((ms,n)=>['breath',n,ms])],
+  storm:[DRAGON,[0,1,2,3,0,1,2,3,4,5].map(n=>['storm',n,190])],
+  claw:[DRAGON,[['claw',0,330],['claw',1,90],['claw',2,270],['claw',3,270]]],
+  stars:[MAGE,[0,1,2,3,4,3,2,3,4,5].map(n=>['stars',n,220])],
+  seal:[MAGE,[['seal',0,600],['seal',1,200],['seal',2,260],['seal',1,280],['seal',2,280],['seal',3,280]]],
+  slam:[MAGE,[['seal',0,400],['slam',0,90],['slam',1,200],['slam',2,200],['slam',3,230]]] // 先舉杖，再砸下
  };
- for(const [ki,[id,back,plan]] of Object.entries(PLAN)){
-  const file=DuelSkills.POSES[ki],density=skillArt.more.poseDensity[id===DRAGON?'dragon':'mage'],total=plan.reduce((n,p)=>n+p[2],0);nativeMonsterFiles.add(file);
+ for(const [ki,[id,plan]] of Object.entries(PLAN)){
+  const file=DuelSkills.POSES[ki],density=ki==='breath'?skillArt.density:skillArt.more.poseDensity[id===DRAGON?'dragon':'mage'];nativeMonsterFiles.add(file);
   for(let d=0;d<8;d++){
-   const flip=DuelSkills.flip(ki,d),old=islandMonsterFrames[id]['d'+d+'/'+back],sum=old.reduce((n,f)=>n+f[5],0);
-   islandMonsterFrames[id]['d'+d+'/'+ki]=flip?plan.map(([pose,n,ms])=>{const [x,y,w,h,sx,sy]=skillArt.more.pose[pose][n];return [file,flip<0?-x-w:x,y,w,h,ms,sx,sy,2048,[density,flip<0]];}):
-    old.map(f=>[...f.slice(0,5),f[5]*total/sum,...f.slice(6)]);
+   const flip=DuelSkills.flip(ki,d),list=plan.map(([pose,n,ms])=>{const [x,y,w,h,sx,sy]=pose==='breath'?skillArt.pose[n]:skillArt.more.pose[pose][n];return [file,flip<0?-x-w:x,y,w,h,ms,sx,sy,2048,[density,flip<0]];});
+   islandMonsterFrames[id]['d'+d+'/'+ki]=list;if(ki==='claw'||ki==='slam')islandMonsterFrames[id]['d'+d+'/attack']=list;
   }
  }
 

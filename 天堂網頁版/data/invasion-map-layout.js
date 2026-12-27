@@ -85,5 +85,8 @@
  for(let y=0;y<map.pixelHeight;y+=map.pageSize)for(let x=0;x<map.pixelWidth;x+=map.pageSize){const col=x/map.pageSize,row=y/map.pageSize;pages.push(Object.freeze({col,row,x,y,w:Math.min(map.pageSize,map.pixelWidth-x),h:Math.min(map.pageSize,map.pixelHeight-y),file:`${map.id}/page_${row}_${col}.webp`}));}
  Object.freeze(pages);
  function visiblePages({x,y,w,h},padding=0){if(![x,y,w,h,padding].every(Number.isFinite)||w<=0||h<=0||padding<0)return [];return pages.filter(p=>p.x<x+w+padding&&p.x+p.w>x-padding&&p.y<y+h+padding&&p.y+p.h>y-padding);}
- return Object.freeze({map,nodes,objectives,edges,project,unproject,referenceToWorld,worldToReference,canStand,canStep,approach,findPath,lanes,pathVia,pages,visiblePages});
+ // Exact crop at an input's native resolution. Concept pages use this mapping;
+ // a 7680×3840 input maps 1:1. Never resample or pretend extra pixels exist.
+ function sourcePages(width,height){if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<8||height<4||width!==height*2)throw Error('戰場底圖須為 2:1 像素比例');return pages.map(p=>{const sx=Math.round(p.x*width/map.pixelWidth),sy=Math.round(p.y*height/map.pixelHeight),right=Math.round((p.x+p.w)*width/map.pixelWidth),bottom=Math.round((p.y+p.h)*height/map.pixelHeight);return {...p,file:`page_${p.row}_${p.col}.png`,sx,sy,sw:right-sx,sh:bottom-sy};});}
+ return Object.freeze({map,nodes,objectives,edges,project,unproject,referenceToWorld,worldToReference,canStand,canStep,approach,findPath,lanes,pathVia,pages,visiblePages,sourcePages});
 });
