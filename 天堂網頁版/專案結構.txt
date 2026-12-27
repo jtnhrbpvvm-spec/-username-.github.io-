@@ -961,3 +961,7 @@ NPC 穿衣服（2026-11-13）：
 - account-collections.js reconcile：第一次把各角色 stones 相加並標記 shared，之後取最大值，不會重複加總。shareStones 由 entry-flow.js saveActiveCharacter 呼叫，和背包同一次存檔寫給所有角色。
 - 刪除最後一個角色時，附魔石隨本機封存保留；雲端封存（tm_preserve_account_collections）沒有附魔石，換裝置重建角色時不會帶回。
 - 測試：tools/account-copies.test.cjs。
+
+【2026-12-27 鑽石商店一次購買 10 個（v20261227m）】
+- diamond-commerce.js：每項商品多一顆「購買 10 個」（BULK_BUY）。伺服器每張單據只賣一份，所以卡包與雲端錢包商品逐筆送 10 次，前一筆確認後才送下一筆；中途失敗就停並顯示已買到幾個，未確認的那筆仍用「確認上次購買」沿用原單號。
+- entry-flow.js：buyDiamondProduct(itemId,quantity=1) 本機扣鑽一次完成（全部成功或全部不扣）。價格表、SQL 不變。

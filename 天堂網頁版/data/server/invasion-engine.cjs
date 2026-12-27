@@ -1,13 +1,13 @@
 'use strict';
 // Authoritative, isolated PvE event engine. Draft map: production entry is gated elsewhere.
-const L=require('../invasion-map-layout.js');
+const DefaultLayout=require('../invasion-map-layout.js');
 const ROLES=['assault','capture','hunter','guard','healer','commander'];
 const REGIONS=['red','purple','blue','green'];
 const DIFFICULTIES=['normal','rare','heroic','legendary'];
 const SCALE={normal:1,rare:1.25,heroic:1.6,legendary:2};
 const DEFAULTS=Object.freeze({minutes:60,prepMinutes:3,waveSeconds:60,baseWave:6,maxMonsters:100,crystalHP:2400,coreHP:12000,captureSeconds:18,bossAfterMinutes:20,bossKills:35,weights:{normal:55,rare:30,heroic:12,legendary:3},rewards:[],schedule:[]});
 const clone=x=>JSON.parse(JSON.stringify(x));
-const near=(a,b,r)=>a&&b&&Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=r;
+const gridNear=(a,b,r)=>a&&b&&Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=r;
 const integer=(v,min,max,name)=>{if(!Number.isSafeInteger(v)||v<min||v>max)throw Error(`${name} 設定超出範圍`);return v;};
 function validateSettings(input={}){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('設定格式錯誤');
@@ -24,14 +24,18 @@ function validateSettings(input={}){
  return out;
 }
 function chooseDifficulty(weights,random=Math.random){const r=random();if(!Number.isFinite(r)||r<0||r>=1)throw Error('亂數錯誤');let n=r*100;for(const k of DIFFICULTIES){n-=weights[k];if(n<0)return k;}return 'legendary';}
-const approach=Object.fromEntries(Object.keys(L.nodes).map(id=>[id,L.approach(id)]));
-const dist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
-const closest=(position,rows)=>rows.reduce((best,r)=>!best||dist(position,r)<dist(position,best)?r:best,null);
-function crystalPosition(id){return approach[id];}
 function makeCrystal(id,settings){const maxHP=id==='core'?settings.coreHP:settings.crystalHP;return {id,owner:id==='core'?'players':'neutral',hp:maxHP,maxHP,capture:0,contested:false,disabled:false};}
 function buffs(crystals,side){return {attack:crystals.red.owner===side?1.18:1,defense:crystals.blue.owner===side?0.84:1,regen:crystals.green.owner===side?1:0,cooldown:crystals.purple.owner===side?1:2};}
 function makeEngine(settings={},options={}){
  const config=validateSettings(settings),random=options.random||Math.random;
+ // Only a trusted caller may inject a map; live callers retain the gated concept layout.
+ const L=options.layout||DefaultLayout,approach=Object.fromEntries(Object.keys(L.nodes).map(id=>[id,L.approach(id)]));
+ const near=L.canInteract||gridNear,canTraverse=L.canTraverse||L.canStep;
+ const gridDist=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
+ const dist=L.distance||gridDist,crystalPosition=id=>approach[id];
+ // Local targets first; use cheap proximity for moving units, exact route distance for objectives.
+ const proximity=(a,b)=>gridDist(a,b)+(L.regionAt&&L.regionAt(a.x,a.y)!==L.regionAt(b.x,b.y)?200:0);
+ const closest=(position,rows)=>{let best=null,score=Infinity;for(const r of rows){const d=proximity(position,r);if(d<score){score=d;best=r;}}return best;};
  let round=null,serial=0;const players=new Map(),monsters=new Map(),pathCache=new Map();
  const log=(message)=>{round.logs.push({elapsed:round.elapsed,message});if(round.logs.length>40)round.logs.shift();};
  function requireRound(){if(!round)throw Error('尚未開場');return round;}
@@ -53,12 +57,13 @@ function makeEngine(settings={},options={}){
   if(!command||typeof command!=='object')throw Error('指令錯誤');
   if(command.type==='move'){const {x,y}=command;if(!L.canStand(x,y))throw Error('無法通行');const route=L.findPath(p,{x,y});if(!route)throw Error('無法抵達');p.route=route.slice(1);p.target=null;}
   else if(command.type==='objective'){if(!Object.hasOwn(approach,command.id)||!approach[command.id])throw Error('不存在的據點');const route=L.findPath(p,approach[command.id]);if(!route)throw Error('無法抵達');p.route=route.slice(1);p.target=null;}
+  else if(command.type==='channel'){const gate=L.portals?.find(g=>g.from===command.id||g.to===command.id);if(!gate)throw Error('不存在的異界通道');const [entrance,exit]=gate.from===command.id?[gate.a,gate.b]:[gate.b,gate.a];const route=L.findPath(p,entrance);if(!route||!canTraverse(entrance.x,entrance.y,exit.x,exit.y))throw Error('無法抵達通道');p.route=[...route.slice(1),exit];p.target=null;}
   else if(command.type==='attack'){if(!monsters.has(command.id)||round.phase!=='battle')throw Error('目標不存在');p.target=command.id;p.route=[];}
   else if(command.type==='stop'){p.target=null;p.route=[];}
   else throw Error('指令錯誤');return snapshot(id);
  }
  function routeTo(unit,target){if(!target||!L.canStand(target.x,target.y))return;const key=`${unit.x},${unit.y}:${target.x},${target.y}`;let route=pathCache.get(key);if(!route){route=L.findPath(unit,target);if(!route)return;if(pathCache.size>=512)pathCache.delete(pathCache.keys().next().value);pathCache.set(key,route);}unit.route=route.slice(1);unit.destination={x:target.x,y:target.y};}
- function move(unit,steps=1){while(steps-->0&&unit.route?.length){const next=unit.route.shift();if(!L.canStep(unit.x,unit.y,next.x,next.y)){unit.route=[];break;}unit.x=next.x;unit.y=next.y;}}
+ function move(unit,steps=1){while(steps-->0&&unit.route?.length){const next=unit.route.shift();if(!canTraverse(unit.x,unit.y,next.x,next.y)){unit.route=[];break;}unit.x=next.x;unit.y=next.y;}}
  function makeMonster(role,boss=false){if(monsters.size>=config.maxMonsters)return;const scale=SCALE[round.difficulty];const hp=Math.round((boss?4500:role==='guard'?300:role==='commander'?420:role==='healer'?160:220)*scale);
   const id=`m${++serial}`;monsters.set(id,{id,role,boss,...approach.enemyGate,hp,maxHP:hp,attack:Math.round((boss?65:role==='assault'?24:role==='hunter'?21:12)*scale),route:[],target:null,destination:null,nextPlan:0,nextAttack:0});if(boss)round.boss=id;
  }
@@ -69,10 +74,8 @@ function makeEngine(settings={},options={}){
  function activePlayers(){return [...players.values()].filter(p=>p.hp>0&&p.online!==false);}
  function contestedPoint(id,side){const p=crystalPosition(id);return side==='players'?activePlayers().filter(u=>near(u,p,5)): [...monsters.values()].filter(u=>u.hp>0&&['capture','assault','commander','guard'].includes(u.role)&&near(u,p,5));}
  // Attack the least defended unowned point; commanders and capture squads distribute by current assignments.
- function captureTarget(unit){const candidates=REGIONS.filter(id=>round.crystals[id].owner!=='enemy');if(!candidates.length)return 'core';return candidates.sort((a,b)=>{
-  const score=id=>dist(unit,crystalPosition(id))+contestedPoint(id,'players').length*12+[...monsters.values()].filter(m=>m.target===id&&m.id!==unit.id).length*9+(round.crystals[id].owner==='players'?10:0);
-  return score(a)-score(b)||a.localeCompare(b);
- })[0];}
+ function captureTarget(unit){const candidates=REGIONS.filter(id=>round.crystals[id].owner!=='enemy');if(!candidates.length)return 'core';
+  return candidates.map(id=>({id,score:dist(unit,crystalPosition(id))+contestedPoint(id,'players').length*12+[...monsters.values()].filter(m=>m.target===id&&m.id!==unit.id).length*9+(round.crystals[id].owner==='players'?10:0)})).sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id))[0].id;}
  function plan(m){const live=activePlayers(),p=closest(m,live),enemyOwned=REGIONS.filter(id=>round.crystals[id].owner==='enemy');let target=null,goal=null;
   if(m.boss||m.role==='assault'){target=enemyOwned.length>=2||m.boss?'core':captureTarget(m);goal=crystalPosition(target);}
   else if(m.role==='hunter'&&p){target=p.id;goal=p;}
@@ -95,9 +98,9 @@ function makeEngine(settings={},options={}){
   if(round.elapsed>=m.nextPlan)plan(m);move(m,1);
   if(round.elapsed<m.nextAttack)continue;m.nextAttack=round.elapsed+mb.cooldown;
   if(m.role==='healer'){const ally=monsters.get(m.target);if(ally&&near(m,ally,5)){ally.hp=Math.min(ally.maxHP,ally.hp+18);continue;}}
-  const targetPlayer=players.get(m.target),local=closest(m,activePlayers());
+  const targetPlayer=players.get(m.target);
   if(targetPlayer?.hp&&targetPlayer.online!==false&&near(m,targetPlayer,3)){hurtPlayer(targetPlayer,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}
-  if(m.role==='hunter'||m.role==='guard'){if(local&&near(m,local,3)){hurtPlayer(local,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}}
+  if(m.role==='hunter'||m.role==='guard'){const local=closest(m,activePlayers());if(local&&near(m,local,3)){hurtPlayer(local,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}}
   const c=round.crystals[m.target];if(c&&c.owner!=='enemy'&&near(m,crystalPosition(c.id),5)&&c.owner==='players'&&c.hp>0){c.hp=Math.max(0,c.hp-Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));if(!c.hp){if(c.id==='core'){finish('defeat','玩家陣營核心被摧毀。');return;}c.owner='neutral';c.capture=0;c.disabled=true;log(`${L.nodes[c.id].name} 遭破壞，可重新占領。`);}}
  }}
  function capture(){for(const id of REGIONS){const c=round.crystals[id],p=contestedPoint(id,'players'),e=contestedPoint(id,'enemy');c.contested=p.length>0&&e.length>0;
@@ -114,10 +117,10 @@ function makeEngine(settings={},options={}){
   if(round.boss===null&&round.kills>=config.bossKills&&round.elapsed>=(config.prepMinutes+config.bossAfterMinutes)*60&&REGIONS.filter(id=>round.crystals[id].owner==='players').length>=2&&monsters.size<config.maxMonsters){makeMonster('commander',true);log('異界領主降臨！');}
  }
  function tick(seconds=1){integer(seconds,1,3600,'模擬秒數');for(let i=0;i<seconds;i++){step();if(round?.phase==='ended')break;}return snapshot();}
- function snapshot(me){if(!round)return {phase:'idle',mapId:L.map.id,settings:clone(config)};
+ function snapshot(me){if(!round)return {phase:'idle',mapId:L.map.id,geometry:L.map.geometryStatus,settings:clone(config)};
   const rank=[...players.values()].sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).map((p,i)=>({rank:i+1,name:p.name,score:p.score,kills:p.kills,captures:p.captures,damage:p.damage}));
   const publicPlayer=p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,maxHP:p.maxHP,score:p.score,kills:p.kills,captures:p.captures,respawn:p.respawn});
-  return {id:round.id,mapId:L.map.id,phase:round.phase,result:round.result,difficulty:round.difficulty,elapsed:round.elapsed,remaining:Math.max(0,config.minutes*60-round.elapsed),prepRemaining:Math.max(0,config.prepMinutes*60-round.elapsed),wave:round.wave,kills:round.kills,boss:round.boss,crystals:clone(round.crystals),buffs:{players:buffs(round.crystals,'players'),enemy:buffs(round.crystals,'enemy')},players:[...players.values()].map(publicPlayer),monsters:[...monsters.values()].map(({id,role,boss,x,y,hp,maxHP,target})=>({id,role,boss,x,y,hp,maxHP,target})),rank,logs:clone(round.logs),me:players.has(me)?publicPlayer(players.get(me)):null,settings:clone(config)};
+  return {id:round.id,mapId:L.map.id,geometry:L.map.geometryStatus,phase:round.phase,result:round.result,difficulty:round.difficulty,elapsed:round.elapsed,remaining:Math.max(0,config.minutes*60-round.elapsed),prepRemaining:Math.max(0,config.prepMinutes*60-round.elapsed),wave:round.wave,kills:round.kills,boss:round.boss,crystals:clone(round.crystals),buffs:{players:buffs(round.crystals,'players'),enemy:buffs(round.crystals,'enemy')},players:[...players.values()].map(publicPlayer),monsters:[...monsters.values()].map(({id,role,boss,x,y,hp,maxHP,target})=>({id,role,boss,x,y,hp,maxHP,target})),rank,logs:clone(round.logs),me:players.has(me)?publicPlayer(players.get(me)):null,settings:clone(config)};
  }
  return {begin,stop,join,issue,tick,snapshot,setOnline};
 }

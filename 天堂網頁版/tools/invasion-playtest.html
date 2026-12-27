@@ -7,8 +7,8 @@
 <div class="layout"><main class="panel">
  <div class="row"><input id="name" maxlength="24" placeholder="測試角色名稱"><button id="join" class="primary">加入本機測試</button><button id="stop">停止移動／攻擊</button><small id="myStatus"></small></div>
  <canvas class="map" id="battle" width="1280" height="640" aria-label="戰場：點擊可通行格移動，點擊敵軍自動追擊"></canvas>
- <div class="row"><label class="inline">視角 <select id="zoom"><option value="1">全戰場總覽</option><option value="2">2× 局部視角</option><option value="3">3× 局部視角</option></select></label><label class="inline">測試原圖 <input type="file" class="asset-file" id="art" multiple accept="image/*"></label><label class="inline"><input type="checkbox" id="walkable"> 通行格</label><small id="artStatus">讀取本機原圖…</small></div>
- <p>點擊道路移動、點擊敵軍追擊；或按據點移動。靠近區域水晶並排除敵軍後會逐步占領。</p>
+ <div class="row"><label class="inline">視角 <select id="zoom"><option value="1">全戰場總覽</option><option value="2">2× 局部視角</option><option value="3">3× 局部視角</option><option value="5">5× 戰鬥視角</option><option value="8">8× 地形檢查</option></select></label><label class="inline">測試原圖 <input type="file" class="asset-file" id="art" multiple accept="image/*"></label><label class="inline"><input type="checkbox" id="walkable"> 通行格 / 通道</label><small id="artStatus">讀取本機原圖…</small></div>
+ <p>點擊道路移動、點擊敵軍追擊；或按據點移動。五區模式的異界通道必須走到入口後才能跨區，玩家與怪物不能穿越浮島外的虛空。靠近區域水晶並排除敵軍後會逐步占領。</p>
  <div class="actions" id="objectives"></div><p id="message" role="status"></p>
  <h2>戰場公告</h2><ol class="log" id="logs"></ol>
 </main><aside class="panel"><h2>水晶狀態</h2><div id="crystals"></div><p id="buffs" class="buffs"></p><p class="enemy" id="enemyBuffs"></p><h2>貢獻排名</h2><ol id="rank" class="rank"></ol></aside></div>
@@ -25,4 +25,4 @@
  <label>本次開場難度<select id="difficulty"><option value="">依權重隨機</option><option value="normal">普通</option><option value="rare">稀有</option><option value="heroic">英雄</option><option value="legendary">傳說</option></select></label>
 </div><div class="row"><button type="submit" class="primary">儲存下次活動設定</button><button type="button" id="gmOpen">使用已儲存設定開場</button><button type="button" id="gmClose">關閉測試活動</button><button type="button" id="gmAdvance">加速 60 秒（測試）</button><button type="button" id="gmTiles">產生 32 區概念預覽圖</button><button type="button" id="gmFormalTiles">產生 32 區正式尺寸分區</button></div><p id="tileStatus">概念分區保持原始解析度；不會放大成正式底圖。</p></fieldset></form>
 <p id="gmstatus" role="status"></p><h2>本機測試紀錄</h2><ol id="history" class="rank"></ol></div></details>
-<script src="/data/invasion-map-layout.js"></script><script src="/tools/invasion-playtest.js"></script></body></html>
+<script src="/data/invasion-map-layout.js"></script><script src="/data/invasion-region-layout.js"></script><script src="/data/invasion-region-navigation.js"></script><script src="/data/invasion-active-layout.js"></script><script src="/tools/invasion-playtest.js"></script></body></html>

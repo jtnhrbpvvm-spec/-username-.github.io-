@@ -65,26 +65,47 @@ const DiamondCommerce=(()=>{
    buy.disabled=busy||(isPack&&(!window.CardPack?.available()||(!retry&&!window.CardPack?.canBuy())))||(!retry&&(pending!==null||balance()===null||balance()<product.cost));
    card.append(itemIcon(item),el('h3','',item.name+' × '+product.count),el('span','dc-price','💎 '+product.cost+' 鑽石'));
    if(isPack)card.append(el('span','dc-card-pack-info','400 張卡片必得 1 張｜普通 56%・稀有 18%・英雄 3.6%・BOSS 2.4%・閃光 10%・鑽石 10%'+(!window.CardPack?.available()?'（尚未開放／須登入雲端）':!window.CardPack?.canBuy()?'（後台暫停售賣）':'')));
-   card.append(buy);
+   const actions=el('div','dc-buy-actions');actions.append(buy);
+   if(!retry){
+    const total=product.cost*BULK_BUY,bulk=button(busy?'處理中…':'購買 '+BULK_BUY+' 個',()=>buyProduct(product,item.name,false,BULK_BUY));
+    bulk.title='共 '+total+' 鑽石';bulk.disabled=buy.disabled||balance()<total;actions.append(bulk);
+   }
+   card.append(actions);
    if(isPack&&window.TmCloud?.pendingCardPackOpen?.())card.append(button('確認上次開包',()=>window.CardPack.open()));
    grid.append(card);
   }
   body.append(grid);
  }
- async function buyProduct(product,name,retry=false){
-  if(busy||window.gameFlowState!=='playing'||(!retry&&!confirm('花費 '+product.cost+' 鑽石購買 '+name+' × '+product.count+'？')))return;
+ const BULK_BUY=10;
+ async function buyProduct(product,name,retry=false,quantity=1){
+  if(busy||window.gameFlowState!=='playing'||(!retry&&!confirm('花費 '+product.cost*quantity+' 鑽石購買 '+name+' × '+product.count*quantity+'？')))return;
+  const isPack=product.itemId===window.CARD_PACK?.id,cloud=usesCloudWallet(),owner=window.activeCharacterId;
+  let bought=0;
+  // 伺服器每張單據只賣一份：逐筆送出，前一筆確認後才送下一筆；中途失敗就停，已買到的保留。
+  const buyEach=async one=>{
+   while(bought<quantity){
+    if(window.activeCharacterId!==owner||window.gameFlowState!=='playing')throw Error('角色已變更，停止購買。');
+    const status=quantity>1&&win?.querySelector('.dc-notice');if(status)status.textContent='購買中 '+(bought+1)+'／'+quantity+'…';
+    await one();bought++;
+   }
+  };
   busy=true;notice='';render();
   try{
-   if(product.itemId===window.CARD_PACK?.id){
+   if(isPack){
     if(!window.CardPack?.available())throw Error('卡片抽卡包需要已開放的雲端卡片後台。');
     if(!retry&&!window.CardPack?.canBuy())throw Error('卡片抽卡包已暫停售賣。');
-    if(usesCloudWallet()){await TmCloud.buyDiamondShopItem(product.itemId);await loadCloudGacha();}
-    else await TmCloud.buyCardPack();
-   }else if(usesCloudWallet()){await TmCloud.buyDiamondShopItem(product.itemId);await loadCloudGacha();}
-   else if(window.LocalServerClient?.online)await LocalServerClient.act('/api/shop/diamond',{itemId:product.itemId});
-   else GameEntry.buyDiamondProduct(product.itemId);
-   notice='已購買 '+name+' × '+product.count+'。';
-  }catch(error){notice=error.message;if(product.itemId===window.CARD_PACK?.id)await window.CardPack?.check();}finally{busy=false;render();}
+    await buyEach(()=>cloud?TmCloud.buyDiamondShopItem(product.itemId):TmCloud.buyCardPack());
+   }else if(cloud)await buyEach(()=>TmCloud.buyDiamondShopItem(product.itemId));
+   else if(window.LocalServerClient?.online)await buyEach(()=>LocalServerClient.act('/api/shop/diamond',{itemId:product.itemId}));
+   else{GameEntry.buyDiamondProduct(product.itemId,quantity);bought=quantity;}
+   notice='已購買 '+name+' × '+product.count*bought+'。';
+  }catch(error){
+   notice=(bought?'已買到 '+name+' × '+product.count*bought+'，其餘未完成：':'')+error.message;
+   if(isPack)await window.CardPack?.check();
+  }finally{
+   if(cloud&&bought)await loadCloudGacha();
+   busy=false;render();
+  }
  }
  // 扭蛋機（2026-11-17）：武魂扭蛋機（wuhun-gacha-data.js）與魔法娃娃扭蛋機（doll-gacha-data.js）共用同一套畫面與流程。
  //  有連本機多人伺服器 → 伺服器擲骰扣鑽（/api/gacha/wuhun、/api/gacha/doll）；

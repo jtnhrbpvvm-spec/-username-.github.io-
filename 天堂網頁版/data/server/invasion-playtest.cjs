@@ -7,13 +7,18 @@ const {map,objectives}=require('../invasion-map-layout.js');
 const regionLayout=require('../invasion-region-layout.js');
 const {pngAlphaInfo,webpInfo}=require('../../tools/invasion-assets-check.cjs');
 const {createConceptBuilder}=require('./invasion-concept-pages.cjs');
+const {createRegionAssets}=require('./invasion-region-assets.cjs');
+const regionNavigation=require('../invasion-region-navigation.js');
 const ROOT=path.resolve(__dirname,'../..');
 const assets=new Map([['/',['tools/invasion-playtest.html','text/html; charset=utf-8']],['/data/invasion-map-layout.js',['data/invasion-map-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-playtest.js',['tools/invasion-playtest.js','text/javascript; charset=utf-8']],['/tools/invasion-region-assembler.html',['tools/invasion-region-assembler.html','text/html; charset=utf-8']],['/data/invasion-region-layout.js',['data/invasion-region-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-region-assembler.js',['tools/invasion-region-assembler.js','text/javascript; charset=utf-8']]]);
+assets.set('/data/invasion-region-navigation.js',['data/invasion-region-navigation.js','text/javascript; charset=utf-8']);
 const artNames=['永恆水晶戰場正式底圖.webp','永恆水晶戰場概念圖.webp',...objectives.map(o=>o.asset)];
 const regionNames=regionLayout.regions.map(r=>r.file);
 const taipei=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function timeSlot(date){const p=Object.fromEntries(taipei.formatToParts(date).map(x=>[x.type,x.value]));return {day:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday),time:p.hour+':'+p.minute,key:p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute};}
 function createPlaytestServer(options={}){
+ const useRegions=options.geometry==='regions',navigation=useRegions?regionNavigation:require('../invasion-map-layout.js');
+ const regionAssets=useRegions?createRegionAssets(options.regionRoot||path.join(ROOT,'assets/invasion-map/region-draft')):null;
  const db=new DatabaseSync(options.database??path.join(ROOT,'assets/invasion-map/playtest.sqlite'));
  const source=options.source||path.join(ROOT,'assets/invasion-map/source');
  const crystalDir=options.crystalDir||path.join(ROOT,'assets/invasion-map/crystals'),checked=new Map();
@@ -23,12 +28,12 @@ function createPlaytestServer(options={}){
  create table if not exists rounds(id text primary key,finished_at integer not null,result text not null,rank text not null);
  create table if not exists scheduled_slots(slot text primary key);`);
  let config=validateSettings(JSON.parse(db.prepare('select data from config where id=1').get()?.data||'{}'));
- let engine=makeEngine(config,{id:crypto.randomUUID});
+ const newEngine=()=>makeEngine(config,{id:crypto.randomUUID,layout:navigation});let engine=newEngine();
  const key=options.gmKey||crypto.randomBytes(16).toString('hex'),sessions=new Map(),now=options.now||Date.now;
  const secret=s=>typeof s==='string'&&Buffer.byteLength(s)===Buffer.byteLength(key)&&crypto.timingSafeEqual(Buffer.from(s),Buffer.from(key));
  function persistFinished(){const s=engine.snapshot();if(s.phase==='ended')db.prepare('insert or ignore into rounds values(?,?,?,?)').run(s.id,now(),s.result,JSON.stringify(s.rank));}
  function active(){return ['prep','battle'].includes(engine.snapshot().phase);}
- function start(difficulty){if(active())throw Error('活動進行中，請先關閉。');persistFinished();engine=makeEngine(config,{id:crypto.randomUUID});sessions.clear();engine.begin({difficulty,start:now()});}
+ function start(difficulty){if(active())throw Error('活動進行中，請先關閉。');persistFinished();engine=newEngine();sessions.clear();engine.begin({difficulty,start:now()});}
  function advance(seconds){engine.tick(seconds);persistFinished();}
  function schedule(){if(active())return;const slot=timeSlot(new Date(now()));if(!config.schedule.some(s=>s.day===slot.day&&s.time===slot.time))return;if(db.prepare('insert or ignore into scheduled_slots values(?)').run(slot.key).changes)start();}
  const error=(status,message)=>Object.assign(Error(message),{status});
@@ -47,7 +52,10 @@ function createPlaytestServer(options={}){
    const host=String(req.headers.host||'');if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))throw error(403,'只允許本機測試');
    if(req.headers.origin&&req.headers.origin!==`http://${host}`)throw error(403,'禁止跨站操作');
    const url=new URL(req.url,`http://${host}`),route=url.pathname;
+   if(req.method==='GET'&&route==='/data/invasion-active-layout.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end('globalThis.InvasionActiveLayout=globalThis.'+(useRegions?'InvasionRegionNavigation':'InvasionMapLayout')+';');}
    if(req.method==='GET'&&assets.has(route)){const [file,type]=assets.get(route);res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(fs.readFileSync(path.join(ROOT,file)));}
+   if(req.method==='GET'&&route==='/api/region-navigation')return json(res,200,regionAssets?.manifest||null);
+   if(req.method==='GET'&&route.startsWith('/region-pages/')){const parts=route.split('/'),file=parts.length===4&&regionAssets?.locate(parts[2],parts[3]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/webp');}
    if(req.method==='GET'&&route==='/api/art')return json(res,200,listArt());
    if(req.method==='GET'&&route==='/api/region-art')return json(res,200,regionLayout.regions.map(r=>{const info=validFile(path.join(source,r.file),webpInfo);return {id:r.id,name:r.file,available:!!info,...(info?{width:info.width,height:info.height,url:'/source/'+encodeURIComponent(r.file)}:{})};}));
    if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name)&&!regionNames.includes(name))throw error(404,'不存在');return serveImage(res,path.join(source,name),'image/webp');}
@@ -80,8 +88,8 @@ function createPlaytestServer(options={}){
  });
  const timer=options.autoTick===false?null:setInterval(()=>{try{schedule();if(active())advance(1);}catch(e){console.error('invasion test tick:',e.message);}},1000);timer?.unref();
  server.once('close',()=>{if(timer)clearInterval(timer);persistFinished();db.close();});
- return {server,key,advance,schedule,getState:()=>engine.snapshot(),getSettings:()=>config,map};
+ return {server,key,advance,schedule,getState:()=>engine.snapshot(),getSettings:()=>config,map:navigation.map};
 }
-if(require.main===module){fs.mkdirSync(path.join(ROOT,'assets/invasion-map'),{recursive:true});const app=createPlaytestServer({gmKey:process.env.INVASION_TEST_GM_KEY||undefined});const port=Number(process.env.INVASION_TEST_PORT||8791);
+if(require.main===module){fs.mkdirSync(path.join(ROOT,'assets/invasion-map'),{recursive:true});const app=createPlaytestServer({gmKey:process.env.INVASION_TEST_GM_KEY||undefined,geometry:process.env.INVASION_TEST_GEOMETRY==='concept'?'concept':'regions'});const port=Number(process.env.INVASION_TEST_PORT||8791);
  app.server.listen(port,'127.0.0.1',()=>{console.log(`本機異界入侵實戰測試：http://127.0.0.1:${port}/`);console.log(`本次 GM 測試密碼：${app.key}`);console.log('只在本機測試，絕不發放正式道具或修改正式玩家資料。');});}
 module.exports={createPlaytestServer,timeSlot};

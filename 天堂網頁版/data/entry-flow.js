@@ -101,11 +101,12 @@ for(let index=0;index<4;index++){const button=document.createElement('button'),i
 document.querySelector('#login-form').addEventListener('submit',event=>{event.preventDefault();loginLocally(document.querySelector('#login-account').value,document.querySelector('#login-password').value)});document.querySelector('#entry-new').onclick=()=>{if(entrySelectedSlot>=0&&!entryCharacters[entrySelectedSlot])startCharacterCreation(entrySelectedSlot);else document.querySelector('#selection-message').textContent='請先點選一個「空欄位」，再按「建立角色」。';};document.querySelector('#entry-delete').onclick=deleteSelectedCharacter;{const en=document.querySelector('#entry-enter');if(en)en.onclick=()=>enterSelectedCharacter();} // 2026-11-18 手機：連點兩下不直覺，加「進入遊戲」鈕document.querySelector('#entry-back').onclick=logoutLocally;
 function returnToSelection(){if(!entryLoggedIn||window.gameFlowState!=='playing')return false;window.DiamondCommerce?.close();saveActiveCharacter();entrySelectedSlot=entryCharacters.findIndex(c=>c&&c.id===window.activeCharacterId);setEntryScreen('selection');updateEntrySelection();return true}document.querySelector('#roles').onclick=returnToSelection;
 const entryLogout=document.createElement('button');entryLogout.type='button';entryLogout.className='entry-logout';entryLogout.textContent='登出';entryLogout.onclick=logoutLocally;document.querySelector('.nav').append(entryLogout);
-function buyDiamondProduct(itemId){
+function buyDiamondProduct(itemId,quantity=1){
  const product=DIAMOND_SHOP_PRODUCTS.find(item=>item.itemId===itemId);
  if(!product)throw Error('找不到商品。');
  if(itemId===window.CARD_PACK?.id)throw Error('卡片抽卡包須登入已開放的雲端卡片後台。');
- if(!spendDiamonds(product.cost,()=>OwnedInventory.receive('etcitem',itemId,product.count)))
+ if(!Number.isInteger(quantity)||quantity<1||quantity>100)throw Error('購買數量有誤。');
+ if(!spendDiamonds(product.cost*quantity,()=>OwnedInventory.receive('etcitem',itemId,product.count*quantity)))
   throw Error('背包空間不足或無法存檔，未扣鑽石。');
 }
 function spendDiamonds(cost,commit){
