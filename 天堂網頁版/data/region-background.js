@@ -2,7 +2,7 @@
 const RegionBackground=(()=>{
  const base='assets/region-background/',index=window.REGION_BACKGROUND_INDEX,dataCache=new Map(),stateCache=new Map(),stateReceivers=new Map(),images=new Map(),queue=[],receivers=new Map();
  const dreamCleanPages=new Set(['10_6','10_7','5_6','6_5','6_6','6_7','7_6','7_7','8_7','9_6','9_7']);
- let active=false,loading=false,current=null,currentId=null,viewNow=null,hidden=new Set(),cover=[],imageRevision=0,inFlight=0,warmKey='',lastForeground='',foregroundBox=null,originX=null,originY=null;
+ let active=false,loading=false,current=null,currentId=null,viewNow=null,hidden=new Set(),cover=[],imageRevision=0,inFlight=0,warmKey='',lastForeground='',foregroundBox=null,originX=null,originY=null,decodedBytes=0,warmKeep=new Set(),visibleKeep=new Set();
  const fill=document.createElement('div'),root=document.createElement('div'),front=document.createElement('canvas'),pen=front.getContext('2d');
  fill.className='region-background-fill';fill.style.cssText='position:absolute;inset:0;background:#101b17;pointer-events:none';
  root.className='region-background-pages';root.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;pointer-events:none';
@@ -10,12 +10,13 @@ const RegionBackground=(()=>{
  canvas.before(fill,root);game.append(front);fill.hidden=root.hidden=front.hidden=true;
  const nodes=new Map();let warnedMissing=false;
  const touch=()=>{imageRevision++;schedule();};
+ const mobile=()=>!!window.PowerSaving?.mobile;
  function pump(){
-  while(inFlight<6&&queue.length){
+  while(inFlight<(mobile()?4:6)&&queue.length){
    const item=queue.shift();if(item.started)continue;item.started=true;inFlight++;
-   const finish=()=>{inFlight--;pump();touch();};
+   const finish=()=>{inFlight--;trim(warmKeep);pump();touch();};
    item.image.onload=()=>{
-    const decoded=async()=>{if(window.RegionMapRepair?.targets(item.file)){try{item.image=await window.RegionMapRepair.repair(item.file,item.image);}catch(error){console.warn('地圖 475 圖層修復資料讀取失敗：',error);}}item.ready=true;item.bytes=(item.image.naturalWidth||item.image.width)*(item.image.naturalHeight||item.image.height)*4;item.resolve(item);finish();};
+    const decoded=async()=>{if(window.RegionMapRepair?.targets(item.file)){try{item.image=await window.RegionMapRepair.repair(item.file,item.image);}catch(error){console.warn('地圖 475 圖層修復資料讀取失敗：',error);}}item.ready=true;item.used=movementTime();item.bytes=(item.image.naturalWidth||item.image.width)*(item.image.naturalHeight||item.image.height)*4;decodedBytes+=item.bytes;item.resolve(item);finish();};
     if(item.image.decode)item.image.decode().then(decoded,decoded);else decoded();
    };
    // 2026-11-19 使用者傳送時出現「無法讀取分區地圖圖片」：檔案其實在，是那次下載剛好失敗（網路瞬斷、網站部署中），
@@ -31,11 +32,17 @@ const RegionBackground=(()=>{
  }
  function image(file,priority=false){
   let item=images.get(file);
-  if(item){item.used=movementTime();if(priority&&!item.started){const at=queue.indexOf(item);if(at>=0){queue.splice(at,1);queue.unshift(item);}pump();}return item;}
+  if(item){item.used=movementTime();if(priority){item.priority=true;if(!item.started){const at=queue.indexOf(item);if(at>=0){queue.splice(at,1);queue.unshift(item);}pump();}}return item;}
   const bitmap=new Image();bitmap.decoding='async';bitmap.draggable=false;
-  item={file,image:bitmap,ready:false,failed:false,started:false,used:movementTime(),bytes:0};
+  item={file,image:bitmap,ready:false,failed:false,started:false,priority,used:movementTime(),bytes:0};
   item.promise=new Promise((resolve,reject)=>{item.resolve=resolve;item.reject=reject;});item.promise.catch(()=>{});
   images.set(file,item);if(priority)queue.unshift(item);else queue.push(item);pump();return item;
+ }
+ function dropOldPrefetch(id){
+  if(!mobile())return;
+  // Requests already started or promoted to required pages are never cancelled.
+  // The queued, purely speculative pages from the map we left are unnecessary.
+  for(let i=queue.length-1;i>=0;i--){const item=queue[i];if(item.started||item.priority||item.tries||item.file.startsWith(id+'/'))continue;queue.splice(i,1);images.delete(item.file);item.resolve(item);}
  }
  window.__regionBackgroundReceive=(id,value)=>{const receive=receivers.get(id);if(receive){receivers.delete(id);receive(value);}};
  function mapData(id){
@@ -69,16 +76,21 @@ const RegionBackground=(()=>{
   return data.id+'/'+(data.id===303&&dreamCleanPages.has(file.slice(5,-5))?'dream-clear-v1-'+file:file);
  }
  function trim(keep){
-  let bytes=0;for(const item of images.values())bytes+=item.bytes;
-  if(images.size<=72&&bytes<=160*1024*1024)return;
-  const candidates=[...images.values()].filter(item=>item.ready&&!keep.has(item.file)&&!nodes.has(item.file)).sort((a,b)=>a.used-b.used);
-  for(const item of candidates){if(images.size<=72&&bytes<=160*1024*1024)break;images.delete(item.file);bytes-=item.bytes;item.image.onload=item.image.onerror=null;item.image.src='';}
+  const isMobile=mobile(),limit=isMobile?48:72,budget=(isMobile?96:160)*1024*1024;
+  if(images.size<=limit&&decodedBytes<=budget)return;
+  const now=movementTime();
+  // Protect visible pages, old roof pages still mounted while a replacement
+  // loads, and freshly requested pages (including prepare() for a new map).
+  const candidates=[...images.values()].filter(item=>item.ready&&!keep.has(item.file)&&!visibleKeep.has(item.file)&&!nodes.has(item.file)&&now-item.used>2000).sort((a,b)=>a.used-b.used);
+  for(const item of candidates){if(images.size<=limit&&decodedBytes<=budget)break;images.delete(item.file);decodedBytes-=item.bytes;item.image.onload=item.image.onerror=null;item.image.src='';}
  }
  function prefetch(data,v,wx,wy){
   const areaKey=[data.id,Math.floor(v.px/512),Math.floor(v.py/512)];
   const key=(data.id===303?areaKey:[...areaKey,wx,wy]).join('|');if(key===warmKey)return;warmKey=key;
-  const keep=new Set(),denseForest=data.id===783;
-  for(const page of visiblePages(data,v,512)){
+  const keep=new Set(),denseForest=data.id===783;warmKeep=keep;
+  // Keep the required 128px and on-screen 320px page margins. Limit only
+  // speculative prefetch on phones to avoid decoding too many images at once.
+  for(const page of visiblePages(data,v,mobile()?384:512)){
    regionState(data,Math.floor(page.x/data.size)+','+Math.floor(page.y/data.size));
    const file=data.id===303?pageFile(data,page,hidden):data.id+'/'+page.variants[''];keep.add(file);image(file);
    if(!denseForest)for(const file of page.coverFiles||[]){keep.add(data.id+'/'+file);image(data.id+'/'+file);}
@@ -93,7 +105,7 @@ const RegionBackground=(()=>{
   trim(keep);
  }
  function showPages(data,v,mask){
-  const wanted=new Set();let ready=true,failed=false;
+  const wanted=new Set();visibleKeep=wanted;let ready=true,failed=false;
   const baseX=Math.floor(v.px/data.size)*data.size,baseY=Math.floor(v.py/data.size)*data.size;
   const shifted=baseX!==originX||baseY!==originY;originX=baseX;originY=baseY;
   const required=visiblePages(data,v,128),shown=visiblePages(data,v,320),must=new Set(required);
@@ -130,7 +142,7 @@ const RegionBackground=(()=>{
   if(window.gameFlowState!=='playing'){active=loading=false;fill.hidden=root.hidden=front.hidden=true;return false;}
   active=true;viewNow=v;const id=window.activeMapId||0,entry=mapData(id);
   fill.hidden=root.hidden=false;terrainRaster.hidden=true;terrainForegroundRoot.hidden=true;
-  if(currentId!==id){currentId=id;current=null;originX=originY=null;root.replaceChildren();nodes.clear();warmKey='';pen.clearRect(0,0,front.width,front.height);foregroundBox=null;lastForeground='';}
+   if(currentId!==id){currentId=id;current=null;originX=originY=null;root.replaceChildren();nodes.clear();warmKey='';warmKeep=new Set();visibleKeep=new Set();dropOldPrefetch(id);trim(warmKeep);pen.clearRect(0,0,front.width,front.height);foregroundBox=null;lastForeground='';}
   if(!entry.ready){loading=true;actor.hidden=true;front.hidden=true;status.hidden=false;status.textContent=entry.error?.message||'讀取分區地圖…';return true;}
   current=entry.value;const p=visualWorldPosition(time),wx=Math.round(p.x),wy=Math.round(p.y),local=regionState(current,stateKey(current,wx,wy));
   if(!local.ready){loading=true;status.hidden=false;status.textContent=local.error?.message||'讀取區域遮擋資料…';if(!sceneStarted)actor.hidden=true;return true;}
@@ -150,5 +162,5 @@ const RegionBackground=(()=>{
   return true;
  }
  const oldRefresh=refreshCharacter;refreshCharacter=function(...args){const result=oldRefresh.apply(this,args);if(active&&viewNow)drawForeground(viewNow);return result;};
- return {render,prepare,paintEntity(target,v,wx,wy,bounds){if(active&&current)paintCover(target,v,stateAt(current,wx,wy).cover,bounds);},get active(){return active;},get loading(){return loading;},get stats(){return {source:'pre-rendered region background pictures',maps:Object.keys(index?.maps||{}).length,loadedMaps:dataCache.size,images:images.size,pending:queue.length+inFlight,mapId:currentId};}};
+ return {render,prepare,paintEntity(target,v,wx,wy,bounds){if(active&&current)paintCover(target,v,stateAt(current,wx,wy).cover,bounds);},get active(){return active;},get loading(){return loading;},get stats(){return {source:'pre-rendered region background pictures',maps:Object.keys(index?.maps||{}).length,loadedMaps:dataCache.size,images:images.size,decodedBytes,pending:queue.length+inFlight,mapId:currentId};}};
 })();window.RegionBackground=RegionBackground;

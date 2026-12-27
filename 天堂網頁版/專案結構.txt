@@ -868,3 +868,15 @@ NPC 穿衣服（2026-11-13）：
 - island-npc-ai.js：怪物技能可加 clip 欄位指定動作（例如 'special'），沒有時照舊由 type／action 決定。
 - 圖片：assets/native-monsters/kungfu-santa-140.webp（4096 寬，392 格，8 方向 × 待機／走路／攻擊／施法／特殊／倒下；v20261225e 起人物放大為 1.4 倍，原圖重新輸出，招式範圍與數值不變）、assets/skill-effects/kungfu-santa-dragon.webp、-ring.webp、-gifts.webp，要上傳 Supabase Storage。上傳用副本在 assets/_upload-kungfu-santa/。
 - 產生器：tools/kungfu-santa/（做法見 README.txt），原創造型，沒有使用影片畫面。
+
+【2026-12-27 世界 BOSS：蒼瞳白龍、紫晶魔導士（v20261227d）】
+- 世界 BOSS 專用（使用者 2026-12-27）：和功夫聖誕老人一樣沒有野外生怪點與掉落，由 GM 在 data/world-boss-list.js 的選單選用，血量與獎勵由 GM 設定。
+- data/duel-bosses-frames.js（產生檔，不要手改）與 data/duel-bosses.js，載入在 kungfu-santa-battle.js 後，要在 dungeon-monster-data.js、npc-effect-data.js、combat-sound-data.js 之後。
+- 編號＝外觀：990940 蒼瞳白龍（Lv.138，選單參考血量 800,000）、990941 紫晶魔導士（Lv.100，500,000）；特效 990942 蒼光爆裂、990943 暗晶魔爆。
+- 蒼瞳白龍招式：雷翼風暴（血量 50% 以下，自身周圍）、蒼光吐息（8 格內鎖定）、裂空龍爪（近身）。數值照巨大飛龍 107035，只提高血量與魔力，移動 480 毫秒一格。
+- 紫晶魔導士招式：千星魔陣（60% 以下，自身周圍）、暗晶魔爆（8 格內鎖定）、魔法封印（4 秒）、魔杖重擊。
+- 體型（使用者：參考聖誕 BOSS、要大一些）：魔導士本體約 200 高（聖誕老人 192），白龍含翅膀約 340 高。大小在 build.py 兩個 pack_ready 的最後一個參數。
+- 動作：白龍照巨大飛龍外觀 10573 的格數與節奏（待機 8、飛行 4、攻擊 6、特殊 14）；魔導士照新版巫妖外觀 16578（待機 12、移動 8、攻擊 7、施法 13）。影格第 10 欄 [圖集倍率,鏡射] 走高解析圖集路徑（island-monsters.js 的 hd／warm）。
+- island-monsters.js spriteFrame：高解析影格走路不套 walkOffset 位移修正，因為圖集本來就以腳底對齊。
+- 圖片（不進 git，需上傳 Storage 的 tianmo-assets）：assets/native-monsters/duel-dragon.webp、duel-mage.webp、assets/skill-effects/duel-frost.webp、duel-dark.webp。待上傳副本 assets/_upload-duel-bosses/。
+- 產生器 tools/duel-bosses/（README.txt）；測試 tools/duel-bosses.test.cjs。

@@ -37,20 +37,28 @@ const IslandMonsters = (() => {
   const lastUse=new WeakMap();
   let nextTrim=0;
   function touch(image){lastUse.set(image,performance.now());return image}
+  // Stored populations retain gameplay state, but not decoded drawing resources.
+  function discardFrame(mob){mob.lastDrawn=null;mob.lastDrawnAt=undefined;}
   function trimSheets(now){
     if(now<nextTrim)return;
-    nextTrim=now+10000;
+    const mobile=!!window.PowerSaving?.mobile,budget=(mobile?64:96)*1024*1024,limit=mobile?128:192;
+    nextTrim=now+(mobile?5000:10000);
+    // A previously drawn image is only needed while a visible replacement loads.
+    // Drop off-screen fallback references, never a live, recently drawn frame.
+    for(const mob of mobs)if(mob.lastDrawn&&now-(mob.lastDrawnAt??now)>(mobile?20000:60000))discardFrame(mob);
     releaseArt([...bitmaps].filter(([,art])=>now-art.used>60000).map(([file])=>file));
     let bytes=0;
     const cold=[];
+    const pinned=new Set(mobs.map(m=>m.lastDrawn?.sheet).filter(Boolean));
+    for(const box of hitboxes)pinned.add(box.sheet);
     for(const [key,img] of sheets){
       const size=img.naturalWidth*img.naturalHeight*4;
       bytes+=size;
-      if(img.complete&&now-(lastUse.get(img)??now)>90000)cold.push([key,size,lastUse.get(img)]);
+      if(img.complete&&decodedSheets.has(img)&&!pinned.has(img)&&now-(lastUse.get(img)??now)>(mobile?15000:90000))cold.push([key,size,lastUse.get(img)]);
     }
     cold.sort((a,b)=>a[2]-b[2]);
     for(const [key,size] of cold){
-      if(bytes<=96*1024*1024&&sheets.size<=192)break;
+      if(bytes<=budget&&sheets.size<=limit)break;
       sheets.delete(key);bytes-=size;
     }
   }
@@ -264,11 +272,12 @@ const IslandMonsters = (() => {
     }
   }
   }
-  function ensurePopulation(){const id=window.activeMapId||0;if(id===populationMap)return;if(populationMap!==null)populations.set(populationMap,mobs.splice(0).filter(m=>!m.spawn.ally));populationMap=id;occupancyTick=-1;taken.clear();selected=null;support=null;const previous=populations.get(id);activeMinions.clear();if(previous){mobs.push(...previous);for(const m of previous)if(m.master)activeMinions.add(m);}else seedPopulation();const incoming=incomingBots.get(id);if(incoming){for(const mob of incoming)if(!mobs.includes(mob))mobs.push(mob);incomingBots.delete(id);}}
+  function ensurePopulation(){const id=window.activeMapId||0;if(id===populationMap)return;if(populationMap!==null){const previous=mobs.splice(0);for(const mob of previous)discardFrame(mob);populations.set(populationMap,previous.filter(m=>!m.spawn.ally));}hitboxes=[];stallMarkers=[];populationMap=id;occupancyTick=-1;taken.clear();selected=null;support=null;const previous=populations.get(id);activeMinions.clear();if(previous){mobs.push(...previous);for(const m of previous)if(m.master)activeMinions.add(m);}else seedPopulation();const incoming=incomingBots.get(id);if(incoming){for(const mob of incoming)if(!mobs.includes(mob))mobs.push(mob);incomingBots.delete(id);}}
   function transferBot(mob,mapId,x,y){
     if(!mob?.spawn.bot)return false;ensurePopulation();
     for(const list of [mobs,...populations.values(),...incomingBots.values()]){const index=list.indexOf(mob);if(index>=0)list.splice(index,1);}
     if(selected===mob)selected=null;
+    if((mob.spawn.mapId||0)!==mapId)discardFrame(mob);
     mob.spawn.mapId=mapId;mob.x=mob.homeX=x;mob.y=mob.homeY=y;mob.step=null;mob.action=null;mob.fp.route=null;mob.fp.goal=null;mob.fp.target=null;occupancyTick=-1;
     if(mapId===populationMap)mobs.push(mob);
     else if(populations.has(mapId))populations.get(mapId).push(mob);
@@ -386,7 +395,7 @@ const IslandMonsters = (() => {
       const correction=characterWalkCorrection({clip,frame},data,heading);
       return [selected,[-correction.x,-correction.y]];
     }
-    const correction=mob.step&&!film?MonsterActions.walkOffset(frames,directions[mob.heading],index):[0,0];
+    const correction=mob.step&&!film&&!frames[index][9]?MonsterActions.walkOffset(frames,directions[mob.heading],index):[0,0];
     return [frames[index],correction];
   }
   // 2026-11-19 手機 lag：原本每格畫面都把整張地圖的怪（說話之島約 1700 隻）掃一遍；改成每 0.25 秒挑出畫面範圍內（含外圍）的怪，
@@ -418,7 +427,7 @@ const IslandMonsters = (() => {
     stallMarkers=[];
     IslandNpcAi.playerActive();
     IslandNpcAi.updateRevive();
-    if(!playing){selected=null;effects.length=0;return;}
+    if(!playing){selected=null;effects.length=0;window.PowerSaving?.reportSceneLoad?.(0);return;}
     if(!view.width||!view.height)return;
     const dpr=(window.renderDpr||Math.min(devicePixelRatio||1,2)),w=Math.round(view.width*dpr),h=Math.round(view.height*dpr);
     if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
@@ -449,6 +458,8 @@ const IslandMonsters = (() => {
       const [x,y]=mob.step?project(mob.x+(mob.step.x-mob.x)*phase,mob.y+(mob.step.y-mob.y)*phase):project(mob.x,mob.y);
       visible.push([mob,x*view.zoom+view.ox,y*view.zoom+view.oy,phase]);
     }
+    window.PowerSaving?.reportSceneLoad?.(visible.length);
+    const frameDrawnAt=performance.now();
     for(const [mob,x,y,phase] of visible.sort((a,b)=>a[2]-b[2])){
       if(mob.spawn.peer){drawPeer(mob,x,y,scale,now);continue;}
       let [[file,fx,fy,sw,sh,,sx,sy,,hd],[cx,cy]]=spriteFrame(mob,now,phase); // hd＝[圖集倍率, 是否左右鏡射]（功夫聖誕老人戰鬥型態）
@@ -458,6 +469,7 @@ const IslandMonsters = (() => {
       let cut=art?.cuts?.get(sx+','+sy),sheet=art&&!art.failed?cut?.image:loadSheet(file);
       if(!sheet||morph?.from&&now<morph.swap||!cut&&(!sheet.complete||!sheet.naturalWidth||!decodedSheets.has(sheet))){if(!mob.lastDrawn)continue;({file,sheet,cut,fx,fy,sw,sh,sx,sy,cx,cy,hd}=mob.lastDrawn);}
       else mob.lastDrawn={file,sheet,cut,fx,fy,sw,sh,sx,sy,cx,cy,hd};
+      mob.lastDrawnAt=frameDrawnAt;
       const density=hd?hd[0]:mob.spawn.petPreview?MythicPets.density(file):1;
       const spriteScale=scale*(mob.spawn.shadow?window.OilParasolAppearance.renderScale:mob.fp?.look?.renderScale??1);
       const flight=mob.hp&&mob.spawn.petPreview&&islandMonsterFrames[mob.spawn.npc.gfx]['d'+mob.heading+'/fly'];

@@ -89,6 +89,7 @@
   if(full)g3.append(row('⛶','全螢幕','手機以橫式操作為主',action('切換',()=>full.click())));
   g3.append(row('🔤','字體大小縮放','調整遊戲訊息、狀態列與面板文字',fontSelect()));
   if(window.PowerSaving){const sw=action(PowerSaving.enabled?'開啟':'關閉',()=>{PowerSaving.setEnabled(!PowerSaving.enabled);sw.textContent=PowerSaving.enabled?'開啟':'關閉';sw.setAttribute('aria-checked',String(PowerSaving.enabled))});sw.setAttribute('role','switch');sw.setAttribute('aria-label','省電模式（20 FPS）');sw.setAttribute('aria-checked',String(PowerSaving.enabled));g3.append(row('🔋','省電模式','限制畫面更新為每秒 20 幀',sw))}
+  if(window.PowerSaving?.mobile){const quality=PowerSaving,sw=action(quality.adaptive?'開啟':'關閉',()=>{quality.setAdaptive(!quality.adaptive);sw.textContent=quality.adaptive?'開啟':'關閉';sw.setAttribute('aria-checked',String(quality.adaptive))});sw.setAttribute('role','switch');sw.setAttribute('aria-label','手機自動效能');sw.setAttribute('aria-checked',String(quality.adaptive));g3.append(row('📱','手機自動效能','掛機、省電或畫面怪物／玩家密集時自動減輕畫布負擔，不影響戰鬥規則',sw))}
   // 2026-11-19 效能監看（perf-hud.js）：原本加在舊設定區，被這裡藏起來了
   if(window.PerfHud){const sw=action(PerfHud.on?'開啟':'關閉',()=>{PerfHud.setOn(!PerfHud.on);sw.textContent=PerfHud.on?'開啟':'關閉';sw.setAttribute('aria-checked',String(PerfHud.on))});sw.setAttribute('role','switch');sw.setAttribute('aria-label','效能監看');sw.setAttribute('aria-checked',String(PerfHud.on));g3.append(row('📊','效能監看','畫面上方顯示每秒格數與耗時，回報 lag 用',sw))}
   // 2026-11-21 傷害數字（damage-numbers.js）
