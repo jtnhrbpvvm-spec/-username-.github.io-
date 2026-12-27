@@ -10,3 +10,11 @@
 .dc-card-pack-product>img{width:128px;height:160px;object-fit:contain}
 @media(max-width:700px){.dc-card-pack-product>img{width:86px;height:108px}}
 @media(prefers-reduced-motion:reduce){.card-pack-mystery,.card-pack-reveal-card{animation:none}}
+/* 一次開多包 */
+.card-pack-progress{position:absolute;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:6px 16px;border-radius:16px;background:#000a;color:#ffe08a;font-size:15px;pointer-events:none}
+.card-pack-many{width:min(760px,94vw);box-sizing:border-box;overflow:hidden}.card-pack-many>*{flex:none}
+.card-pack-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:100%}.card-pack-many>.card-pack-grid{flex:0 1 auto;min-height:0;overflow-y:auto}
+.card-pack-grid-item{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.card-pack-grid-item .mc-slot{width:100%;max-width:120px}
+.card-pack-result .card-pack-error{color:#ffb39c}
+@media(max-width:560px){.card-pack-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.card-pack-many{padding:12px}}

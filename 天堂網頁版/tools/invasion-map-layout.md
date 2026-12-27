@@ -93,14 +93,23 @@ node --test tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs to
 - 引擎接受伺服器核定的 `maxHP,maxMP,attack,attackInterval,attackRange,damageTakenPermille,skills`；技能只接受 ID/目標，伺服器驗證傷害、治療、冷卻、耗魔、可攻擊距離。測試預設仍維持 HP 1000、攻擊 85。正式角色職業、裝備、技能書和增益轉換為權威 profile 的提供者尚未實作；普通治療不列入貢獻分數，此為暫定規則。
 - `data/server/invasion-world-authority.cjs` 是服務間私有 HTTPS 介接規約，不是可直接充當權威世界的伺服器。正式開場要求 `ready` 確認權威移動、權威戰鬥、互斥參戰鎖定全部就緒。世界伺服器必須自行實作 `/internal/invasion/ready`、`observe`、`reserve`、`release-round`；前兩者提供能力和新鮮可信座標/戰鬥狀態，reserve 必須原子重驗身份、站位、存活與非戰鬥狀態並鎖定原世界角色，回傳 userId、characterId、roundId、leaseId、完整 profile；確定拒絕回傳 `{denied:true}`。release-round 必須冪等並回傳 roundId、released:true。服務金鑰只能在伺服器環境，不能存入瀏覽器。
 - 角色取得鎖定後才寫參戰名冊；回覆不明、缺少完整戰力或寫入失敗即取消場次（不發獎）。斷線暫停操作、保留場次鎖及參戰數值；確認結算和解除鎖定兩者都成功後才清除 outbox。資料庫已結算但解鎖失敗仍重試同場結算，不可新開場。現有原世界戰鬥/座標來自瀏覽器，不能拿來代替上述 provider。若主機中途崩潰且無完整結算快照，管理者須透過可信服務取消殘留場次並解除其角色租約。
-- 正式玩家戰場畫面、技能圖像/音效、權威世界提供者、Storage 上傳、實際雲端 SQL 執行與多人測試仍待完成。此階段未開放真實角色參戰及發放道具。
+- 此階段未開放真實角色參戰及發放道具。
+
+### 第五階段：正式玩家實戰畫面、進場與 GM 控制（已接線，正式未開放）
+
+- `data/invasion-entry.js` 只在設定了可信 HTTPS 工作服務且登入、靠近公布裂縫時嘗試五秒引導；不提交座標、戰力或角色外觀。每次登入先查 `session`，未確認入場、斷線或帳號切換皆不可直接跳入。參戰確認後切換獨立 `invasion` 遊戲狀態，保留原世界座標，不把活動 HP/MP 寫入現有存檔。正式離場必須取得結算及世界鎖定解除確認。
+- `data/invasion-battle-ui.js` 只在加入後載入五區導航及可見分區、水晶素材；提供局部戰鬥畫面、戰術總覽、技能與指定目標、手動停止、五座水晶血條和攻占進度、BOSS/波次/倒數、貢獻及回合結算。戰術總覽使用示意標記而不一次解碼所有高解析度分區。攻城擊中、技能和水晶占領特效源自伺服器事件或狀態差異，近期特效上限 64；非音樂與專屬怪物動作素材仍待美術驗收。
+- 權威 profile 新增 appearance（role、gender 及既有 weapon 動作分類）。SQL join 額外回傳名冊職業及性別，服務端比對一致才允許加入；角色模型讀取既有角色動畫，未能載入素材時保留明示的戰術標記。角色裝備數值及已學技能仍必須由權威世界服務計算，未直接信任原世界瀏覽器的裝備、技能或存檔數字。
+- `data/server/invasion-runtime.cjs` 提供獨立工作服務路由與排程循環；GM `/api/invasion/gm` 使用呼叫者 JWT 透過現有 `tm_gm_invasion_settings('read')` 驗證 GM 權限。後台新增讀取狀態、正式開場、指定場次強制結束（取消不發獎）、重試結算；只在服務器確認通過驗收時供操控。強制結束須送目前場次 ID，不可關閉剛切換的新場次。預設 `invasionWorkerEnabled:false`、URL 空白及 SQL gate 關閉，無法從前端開場。
+- 本機啟動 `tools/start-invasion-playtest.cmd` 後，原 GM 測試畫面新增第五階段試玩入口 `http://127.0.0.1:8791/stage5`。另一分頁 GM 開場，再在試玩頁加入固定示範騎士（不使用真實玩家資料）就能操作同一新戰場畫面。測試結算不發真實道具。
+- 尚缺：原世界權威移動/戰力及互斥鎖定 provider、實際 Storage 上傳及遮擋/碰撞驗收、隔離 PostgreSQL 測試、正式工作服務部署以及真實多玩家/手機測試。因此正式工作服務不得啟用。
 
 正式啟用的必要順序：
 
 1. 以已組合的五區 7680×3840 底圖與 32 分區為驗收候選，人工驗收座標、碰撞、遮擋與角色比例；依 AGENTS.md 上傳 Storage 並核對實際遠端檔案及 SHA。不要把 `readyForRelease` 手動改成 true 代替驗收。
 2. 在隔離測試 Supabase 依序部署既有名冊、GM 設定、信箱及新增 `tianmo-invasion-live.sql`，驗證非 GM 權限、兩個測試帳號、獎勵僅發一次、週排行。此機器尚未具備授權雲端寫入憑證及 PostgreSQL/PGlite 測試環境。
-3. 部署單一持續執行的可信工作服務，將正式登入、角色屬性、伺服器位置與移動狀態接入，完成玩家公告和戰場畫面連接，測試斷線、復原、同步及多人負載。`recover()` 可重送已保存的結算；若主機在戰鬥中崩潰且沒有完整結算快照，只能由可信管理者取消該殘留場次，不發放物品。
-4. 完成上述驗收後才核准安全的野外裂縫列表、Storage SHA、正式地圖 geometry 及啟用 `tm_invasion_live_gate`。預設關閉；GM 目前仍只能儲存活動設定。不得直接部署後開啟真實玩家發獎。
+3. 部署單一持續執行的可信工作服務，將正式登入、角色屬性、伺服器位置與移動狀態接入，驗證已接線的玩家公告和戰場畫面，測試斷線、復原、同步及多人負載。`recover()` 可重送已保存的結算；若主機在戰鬥中崩潰且沒有完整結算快照，只能由可信管理者取消該殘留場次，不發放物品。
+4. 完成上述驗收後才核准安全的野外裂縫列表、Storage SHA、正式地圖 geometry 及啟用 `tm_invasion_live_gate`，最後配置正式工作服務 URL。預設關閉；GM 正式控制目前仍鎖定。不得直接部署後開啟真實玩家發獎。
 
 ```powershell
 node --test tools/invasion-region-navigation.test.cjs tools/invasion-region-layout.test.cjs tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs tools/invasion-gm.test.cjs tools/invasion-assets.test.cjs tools/invasion-live.test.cjs tools/invasion-live-ui.test.cjs

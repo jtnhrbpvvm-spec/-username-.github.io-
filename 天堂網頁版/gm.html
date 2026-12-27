@@ -172,7 +172,7 @@
  </details>
  <details class="gm-drawer" id="invasion-settings" name="gm-tools">
   <summary>異界入侵・全服水晶守衛戰</summary>
-  <p>地圖 9900 尚未開放。此處只儲存下一場活動設定；正式地圖、全服戰鬥及獎勵發放驗證完成後才開放活動。</p>
+  <p>地圖 9900 尚未開放。設定套用於下一場；正式場次控制必須通過地圖、世界權威服務及雲端結算驗收，才可開場。</p>
   <form id="invasion-settings-form">
    <fieldset disabled>
     <div class="world-boss-pair">
@@ -198,10 +198,17 @@
    <button type="button" id="invasion-settings-reload">重新讀取</button>
    <p id="invasion-settings-status" role="status"></p>
   </form>
+  <section class="world-boss-actions" aria-label="正式場次控制">
+   <button type="button" id="invasion-live-read" disabled>讀取正式場次</button>
+   <button type="button" id="invasion-live-open" disabled>正式開場</button>
+   <button type="button" id="invasion-live-close" disabled>強制結束（不發獎）</button>
+   <button type="button" id="invasion-live-retry" disabled>重試結算</button>
+  </section>
+  <p id="invasion-live-status" role="status">正式工作服務未設定，不能開場。</p>
  </details>
  </div>
 </main>
-<script src="data/cloud-account-config.js"></script>
+<script src="data/cloud-account-config.js?v=invasion2"></script>
 <script src="data/interface-catalog.js?v=client-pictures1-army-boxes-20261129"></script>
 <script src="data/item-use-data.js?v=warehouse300-20261105-clean17-inventory250-bag200"></script>
 <script src="data/db-native-catalog.js?v=arrows1-lastabad-boxes1-darkelf-weapon1-army-boxes-20261129"></script>
@@ -216,6 +223,7 @@
 <script src="data/item-effects.js?v=gm-gear1"></script>
 <script src="data/tdj-systems-data.js?v=gm-gear1"></script>
 <script src="data/world-boss-list.js?v=2"></script>
-<script src="data/gm-invasion-settings.js?v=1"></script>
-<script src="data/gm-admin.js?v=world-chain1-world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1" defer></script>
+<script src="data/invasion-client-transport.js?v=1"></script>
+<script src="data/gm-invasion-settings.js?v=2"></script>
+<script src="data/gm-admin.js?v=world-chain1-world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1-invasion2" defer></script>
 </html>

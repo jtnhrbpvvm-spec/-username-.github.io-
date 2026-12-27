@@ -12,6 +12,9 @@ const regionNavigation=require('../invasion-region-navigation.js');
 const ROOT=path.resolve(__dirname,'../..');
 const assets=new Map([['/',['tools/invasion-playtest.html','text/html; charset=utf-8']],['/data/invasion-map-layout.js',['data/invasion-map-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-playtest.js',['tools/invasion-playtest.js','text/javascript; charset=utf-8']],['/tools/invasion-region-assembler.html',['tools/invasion-region-assembler.html','text/html; charset=utf-8']],['/data/invasion-region-layout.js',['data/invasion-region-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-region-assembler.js',['tools/invasion-region-assembler.js','text/javascript; charset=utf-8']]]);
 assets.set('/data/invasion-region-navigation.js',['data/invasion-region-navigation.js','text/javascript; charset=utf-8']);
+for(const file of ['data/invasion-battle-ui.js','data/character-data.js','data/character-action-data.js','tools/invasion-stage5-preview.js'])assets.set('/'+file,[file,'text/javascript; charset=utf-8']);
+assets.set('/stage5',['tools/invasion-stage5-preview.html','text/html; charset=utf-8']);
+assets.set('/data/invasion-battle-ui.css',['data/invasion-battle-ui.css','text/css; charset=utf-8']);
 const artNames=['永恆水晶戰場正式底圖.webp','永恆水晶戰場概念圖.webp',...objectives.map(o=>o.asset)];
 const regionNames=regionLayout.regions.map(r=>r.file);
 const taipei=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -56,6 +59,9 @@ function createPlaytestServer(options={}){
    if(req.method==='GET'&&assets.has(route)){const [file,type]=assets.get(route);res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(fs.readFileSync(path.join(ROOT,file)));}
    if(req.method==='GET'&&route==='/api/region-navigation')return json(res,200,regionAssets?.manifest||null);
    if(req.method==='GET'&&route.startsWith('/region-pages/')){const parts=route.split('/'),file=parts.length===4&&regionAssets?.locate(parts[2],parts[3]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/webp');}
+   if(req.method==='GET'&&route.startsWith('/assets/invasion-map/region-draft/')){const parts=route.split('/'),file=parts.length===7&&parts[5]==='9900'&&regionAssets?.locate(parts[4],parts[6]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/webp');}
+   if(req.method==='GET'&&route.startsWith('/assets/invasion-map/crystals/')){const name=route.split('/').at(-1);if(!objectives.some(o=>name===o.id+'.png'))throw error(404,'不存在');return serveImage(res,path.join(crystalDir,name),'image/png');}
+   if(req.method==='GET'&&route.startsWith('/assets/character-actions/')){const m=decodeURIComponent(route).match(/^\/assets\/character-actions\/(男騎士)\/(N|NE|E|SE|S|SW|W|NW)\/([a-z0-9_]+\.png)$/);if(!m)throw error(404,'不存在');return serveImage(res,path.join(ROOT,'assets/character-actions',m[1],m[2],m[3]),'image/png');}
    if(req.method==='GET'&&route==='/api/art')return json(res,200,listArt());
    if(req.method==='GET'&&route==='/api/region-art')return json(res,200,regionLayout.regions.map(r=>{const info=validFile(path.join(source,r.file),webpInfo);return {id:r.id,name:r.file,available:!!info,...(info?{width:info.width,height:info.height,url:'/source/'+encodeURIComponent(r.file)}:{})};}));
    if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name)&&!regionNames.includes(name))throw error(404,'不存在');return serveImage(res,path.join(source,name),'image/webp');}
@@ -69,7 +75,9 @@ function createPlaytestServer(options={}){
    const data=await body(req);
    if(route==='/api/join'){
     const current=session(req);if(current)return json(res,200,{state:engine.snapshot(current.id)});
-    const token=crypto.randomBytes(24).toString('hex'),id=crypto.randomUUID();const state=engine.join(id,data.name);sessions.set(token,{id,lastAt:0});return json(res,200,{token,state});
+    const token=crypto.randomBytes(24).toString('hex'),id=crypto.randomUUID();
+    const demo=data.mode==='stage5'&&useRegions?{maxHP:2500,maxMP:400,attack:130,attackRange:4,damageTakenPermille:800,appearance:{role:'騎士',gender:0,weapon:'sword1'},skills:[{id:'demo-strike',name:'測試・破軍斬',kind:'damage',power:160,mp:20,cooldown:4,range:5},{id:'demo-heal',name:'測試・回復',kind:'heal',power:240,mp:30,cooldown:6,range:5}]}:undefined;
+    const state=engine.join(id,data.name,demo);sessions.set(token,{id,lastAt:0});return json(res,200,{token,state});
    }
    if(route==='/api/action'){
     const current=session(req);if(!current)throw error(401,'請先加入測試戰場');const t=now();if(t-current.lastAt<100)throw error(429,'操作太快');

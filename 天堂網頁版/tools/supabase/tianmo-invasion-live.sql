@@ -57,11 +57,11 @@ end$$;
 -- Roster name and ownership are resolved from database, never from the client request.
 create or replace function public.tm_invasion_worker_join(p_round uuid,p_user uuid,p_character text) returns jsonb
 language plpgsql security definer set search_path='' as $$
-declare b public.tm_invasion_rounds%rowtype; p public.tm_invasion_participants%rowtype; n text;
+declare b public.tm_invasion_rounds%rowtype; p public.tm_invasion_participants%rowtype; n text; roster_role text; roster_gender jsonb;
 begin
  select * into b from public.tm_invasion_rounds where id=p_round for update;
  if not found or b.phase<>'active' or b.ends_at<=clock_timestamp() or not exists(select 1 from public.tm_invasion_live_gate where singleton and enabled) then raise exception 'TM_INVASION_CLOSED';end if;
- select v->>'name' into n from public.tm_player_rosters r cross join lateral jsonb_array_elements(r.characters) v where r.user_id=p_user and v->>'id'=p_character;
+ select v->>'name',v->>'role',v->'gender' into n,roster_role,roster_gender from public.tm_player_rosters r cross join lateral jsonb_array_elements(r.characters) v where r.user_id=p_user and v->>'id'=p_character;
  if n is null or char_length(n) not between 1 and 24 then raise exception 'TM_INVASION_CHARACTER';end if;
  select * into p from public.tm_invasion_participants where round_id=p_round and user_id=p_user;
  if found then if p.character_id is distinct from p_character then raise exception 'TM_INVASION_CHARACTER_LOCK';end if;
@@ -69,7 +69,7 @@ begin
   if (select count(*) from public.tm_invasion_participants where round_id=p_round)>=200 then raise exception 'TM_INVASION_FULL';end if;
   insert into public.tm_invasion_participants(round_id,user_id,character_id,name) values(p_round,p_user,p_character,n) returning * into p;
  end if;
- return jsonb_build_object('characterId',p.character_id,'name',p.name);
+ return jsonb_build_object('characterId',p.character_id,'name',p.name,'role',roster_role,'gender',roster_gender);
 end$$;
 
 -- Final score comes only from authoritative engine. Lock the round, reject unknown/duplicate accounts,

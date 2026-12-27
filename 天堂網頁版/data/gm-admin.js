@@ -335,7 +335,10 @@ async function loadPackSale(save=false){
 packSaleReload.onclick=()=>loadPackSale();
 packSaleDrawer.addEventListener('toggle',()=>{if(packSaleDrawer.open)loadPackSale();});
 packSaleForm.addEventListener('submit',e=>{e.preventDefault();loadPackSale(true);});
-const invasionGM=window.GMInvasionSettings?.attach({rpc,loggedIn:()=>!!token});
+const invasionGM=window.GMInvasionSettings?.attach({rpc,loggedIn:()=>!!token,liveRequest:window.InvasionTransport?.origin(config)?async data=>{
+ const actor=token;if(!actor)throw Error('請先登入 GM');
+ const result=await window.InvasionTransport.request(config,actor,'gm',data);if(token!==actor)throw Error('GM 登入已切換');return result;
+}:null});
 function logout() {
  resetFunding();
  resetWorldBoss();

@@ -35,7 +35,14 @@ function validateProfile(input={}){
  const seen=new Set();out.skills=p.skills.map(v=>{
   if(!v||typeof v.id!=='string'||!/^[-_a-zA-Z0-9]{1,50}$/.test(v.id)||seen.has(v.id)||typeof v.name!=='string'||!v.name.trim()||v.name.length>40||!['damage','heal'].includes(v.kind))throw Error('Invalid skill');
   seen.add(v.id);return {id:v.id,name:v.name,kind:v.kind,power:integer(v.power,1,100000,'power'),mp:integer(v.mp,0,out.maxMP,'mp'),cooldown:integer(v.cooldown,1,120,'cooldown'),range:integer(v.range,1,8,'range')};
- });return out;
+ });
+ // Appearance is cosmetic, never a source of attack/defense. The provider may
+ // supply the equipped weapon animation category, not arbitrary asset URLs.
+ if(p.appearance&&typeof p.appearance==='object'){
+  const a=p.appearance;
+  if(typeof a.role==='string'&&/^[\p{L}\p{N}_-]{1,32}$/u.test(a.role)&&[0,1].includes(a.gender)&&typeof a.weapon==='string'&&/^[a-zA-Z0-9_-]{1,32}$/.test(a.weapon))out.appearance={role:a.role,gender:a.gender,weapon:a.weapon};
+ }
+ return out;
 }
 function makeEngine(settings={},options={}){
  const config=validateSettings(settings),random=options.random||Math.random;
@@ -47,16 +54,17 @@ function makeEngine(settings={},options={}){
  // Local targets first; use cheap proximity for moving units, exact route distance for objectives.
  const proximity=(a,b)=>gridDist(a,b)+(L.regionAt&&L.regionAt(a.x,a.y)!==L.regionAt(b.x,b.y)?200:0);
  const closest=(position,rows)=>{let best=null,score=Infinity;for(const r of rows){const d=proximity(position,r);if(d<score){score=d;best=r;}}return best;};
- let round=null,serial=0;const players=new Map(),monsters=new Map(),pathCache=new Map();
+ let round=null,serial=0,effectSerial=0;const players=new Map(),monsters=new Map(),pathCache=new Map();
  const log=(message)=>{round.logs.push({elapsed:round.elapsed,message});if(round.logs.length>40)round.logs.shift();};
+ const effect=(kind,source,target)=>{round.effects.push({id:++effectSerial,elapsed:round.elapsed,kind,source:{x:source.x,y:source.y},target:{x:target.x,y:target.y}});if(round.effects.length>64)round.effects.shift();};
  function requireRound(){if(!round)throw Error('尚未開場');return round;}
  function begin({difficulty,start=Date.now()}={}){
   if(round&&['prep','battle'].includes(round.phase))throw Error('活動已開放');
   if(difficulty!==undefined&&!DIFFICULTIES.includes(difficulty))throw Error('難度錯誤');
   if(!Number.isFinite(start))throw Error('開始時間有誤');
-  players.clear();monsters.clear();pathCache.clear();serial=0;
+  players.clear();monsters.clear();pathCache.clear();serial=0;effectSerial=0;
   round={id:options.id?.()||`${start}-${Math.floor(random()*1e9)}`,phase:'prep',difficulty:difficulty||chooseDifficulty(config.weights,random),startedAt:start,elapsed:0,
-   crystals:Object.fromEntries([...REGIONS,'core'].map(id=>[id,makeCrystal(id,config)])),kills:0,wave:0,nextWave:config.prepMinutes*60,boss:null,logs:[],result:null};
+   crystals:Object.fromEntries([...REGIONS,'core'].map(id=>[id,makeCrystal(id,config)])),kills:0,wave:0,nextWave:config.prepMinutes*60,boss:null,logs:[],effects:[],result:null};
   log('異界裂縫開啟，全軍集結。');return snapshot();
  }
  function stop(){requireRound();if(['prep','battle'].includes(round.phase))finish('cancelled','GM 關閉活動');return snapshot();}
@@ -77,6 +85,7 @@ function makeEngine(settings={},options={}){
    const target=skill.kind==='damage'?monsters.get(command.id):players.get(command.id);
    if(!target||target.hp<=0||target.online===false||!near(p,target,skill.range))throw Error('Invalid skill target');
    p.mp-=skill.mp;p.skillAt.set(skill.id,round.elapsed+Math.max(1,Math.ceil(skill.cooldown*pb.cooldown/2)));
+   effect(skill.kind==='damage'?'skill':'heal',p,target);
    if(skill.kind==='damage')damageMonster(p,target,Math.round(skill.power*pb.attack));else target.hp=Math.min(target.maxHP,target.hp+skill.power);
   }
   else if(command.type==='stop'){p.target=null;p.route=[];}
@@ -121,7 +130,7 @@ function makeEngine(settings={},options={}){
   const targetPlayer=players.get(m.target);
   if(targetPlayer?.hp&&targetPlayer.online!==false&&near(m,targetPlayer,3)){hurtPlayer(targetPlayer,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}
   if(m.role==='hunter'||m.role==='guard'){const local=closest(m,activePlayers());if(local&&near(m,local,3)){hurtPlayer(local,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}}
-  const c=round.crystals[m.target];if(c&&c.owner!=='enemy'&&near(m,crystalPosition(c.id),5)&&c.owner==='players'&&c.hp>0){c.hp=Math.max(0,c.hp-Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));if(!c.hp){if(c.id==='core'){finish('defeat','玩家陣營核心被摧毀。');return;}c.owner='neutral';c.capture=0;c.disabled=true;log(`${L.nodes[c.id].name} 遭破壞，可重新占領。`);}}
+  const c=round.crystals[m.target];if(c&&c.owner!=='enemy'&&near(m,crystalPosition(c.id),5)&&c.owner==='players'&&c.hp>0){effect('siege',m,crystalPosition(c.id));c.hp=Math.max(0,c.hp-Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));if(!c.hp){if(c.id==='core'){finish('defeat','玩家陣營核心被摧毀。');return;}c.owner='neutral';c.capture=0;c.disabled=true;log(`${L.nodes[c.id].name} 遭破壞，可重新占領。`);}}
  }}
  function capture(){for(const id of REGIONS){const c=round.crystals[id],p=contestedPoint(id,'players'),e=contestedPoint(id,'enemy');c.contested=p.length>0&&e.length>0;
   if(c.contested)continue;const side=p.length?'players':e.length?'enemy':null;if(!side)continue;
@@ -139,8 +148,8 @@ function makeEngine(settings={},options={}){
  function tick(seconds=1){integer(seconds,1,3600,'模擬秒數');for(let i=0;i<seconds;i++){step();if(round?.phase==='ended')break;}return snapshot();}
  function snapshot(me){if(!round)return {phase:'idle',mapId:L.map.id,geometry:L.map.geometryStatus,settings:clone(config)};
   const rank=[...players.values()].sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).map((p,i)=>({rank:i+1,name:p.name,score:p.score,kills:p.kills,captures:p.captures,damage:p.damage}));
-  const publicPlayer=p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,maxHP:p.maxHP,mp:p.mp,maxMP:p.maxMP,score:p.score,kills:p.kills,captures:p.captures,respawn:p.respawn});
-  return {id:round.id,mapId:L.map.id,geometry:L.map.geometryStatus,phase:round.phase,result:round.result,difficulty:round.difficulty,elapsed:round.elapsed,remaining:Math.max(0,config.minutes*60-round.elapsed),prepRemaining:Math.max(0,config.prepMinutes*60-round.elapsed),wave:round.wave,kills:round.kills,boss:round.boss,crystals:clone(round.crystals),buffs:{players:buffs(round.crystals,'players'),enemy:buffs(round.crystals,'enemy')},players:[...players.values()].map(publicPlayer),monsters:[...monsters.values()].map(({id,role,boss,x,y,hp,maxHP,target})=>({id,role,boss,x,y,hp,maxHP,target})),rank,logs:clone(round.logs),me:players.has(me)?{...publicPlayer(players.get(me)),skills:players.get(me).combat.skills.map(v=>({id:v.id,name:v.name,kind:v.kind,mp:v.mp,range:v.range,readyIn:Math.max(0,(players.get(me).skillAt.get(v.id)||0)-round.elapsed)}))}:null,settings:clone(config)};
+  const publicPlayer=p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,maxHP:p.maxHP,mp:p.mp,maxMP:p.maxMP,score:p.score,kills:p.kills,captures:p.captures,respawn:p.respawn,appearance:p.combat.appearance||null,online:p.online!==false});
+  return {id:round.id,mapId:L.map.id,geometry:L.map.geometryStatus,geometryFingerprint:L.fingerprint||null,phase:round.phase,result:round.result,difficulty:round.difficulty,elapsed:round.elapsed,remaining:Math.max(0,config.minutes*60-round.elapsed),prepRemaining:Math.max(0,config.prepMinutes*60-round.elapsed),wave:round.wave,kills:round.kills,boss:round.boss,crystals:clone(round.crystals),buffs:{players:buffs(round.crystals,'players'),enemy:buffs(round.crystals,'enemy')},players:[...players.values()].map(publicPlayer),monsters:[...monsters.values()].map(({id,role,boss,x,y,hp,maxHP,target})=>({id,role,boss,x,y,hp,maxHP,target})),rank,logs:clone(round.logs),effects:clone(round.effects),me:players.has(me)?{...publicPlayer(players.get(me)),skills:players.get(me).combat.skills.map(v=>({id:v.id,name:v.name,kind:v.kind,mp:v.mp,range:v.range,readyIn:Math.max(0,(players.get(me).skillAt.get(v.id)||0)-round.elapsed)}))}:null,settings:clone(config)};
  }
  return {begin,stop,join,issue,tick,snapshot,setOnline};
 }

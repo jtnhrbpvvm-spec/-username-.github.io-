@@ -160,6 +160,12 @@ function showItemDetails(item,detail,entry,bringToFront=true,origin){
  const soul=window.TdjSystems?.enchant.soulLabel(entry);
  if(soul)detail.append(uiElement('p','classic-weapon-soul','BOSS 附魔：'+soul));
  const b=uiElement('button','classic-use',entry.slot?'卸下':slotForItem(item)?'穿戴':'使用');b.disabled=entry.weaponBlessing==='damaged';b.onclick=()=>kind?beginBagEnchant(entry):OwnedInventory.use(entry.uid);detail.append(b);
+ const packCount=!entry.slot&&entry.key===window.CARD_PACK?.key?window.CardPack?.batchSize()||0:0;
+ if(packCount>1){
+  const openMany=uiElement('button','classic-use','一次開 '+packCount+' 個');
+  openMany.type='button';openMany.onclick=()=>CardPack.openBatch(entry.uid);
+  detail.append(openMany);
+ }
  if(window.DBGameRules?.canUseAllBoxes(entry)){
   const useAll=uiElement('button','classic-use','全部使用');
   useAll.type='button';

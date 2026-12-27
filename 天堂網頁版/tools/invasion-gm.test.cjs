@@ -12,9 +12,9 @@ test('正式 GM 設定表讀取、儲存修訂版本、部署未就緒時不提�
 test('正式 GM 讀寫未部署時欄位鎖定，不偽造成功狀態',async()=>{
  const m=mock();attach({document:m.document,loggedIn:()=>true,rpc:async()=>{throw Error('PGRST202 could not find tm_gm_invasion_settings');}});await m.reload.onclick();assert.equal(m.fields.disabled,true);assert.match(m.status.textContent,/尚未部署/);
 });
-test('正式入口有 GM 設定區但不含開場按鈕；SQL 限制表權限與 RPC 行為',()=>{
+test('正式入口有 GM 場次控制且預設停用；SQL 限制表權限與 RPC 行為',()=>{
  const root=path.resolve(__dirname,'..'),gm=fs.readFileSync(path.join(root,'gm.html'),'utf8'),sql=fs.readFileSync(path.join(__dirname,'supabase/tianmo-invasion-settings.sql'),'utf8');
- const section=gm.match(/<details class="gm-drawer" id="invasion-settings"[\s\S]*?<\/details>/)[0];assert.match(section,/尚未開放/);assert.match(section,/儲存活動設定/);assert.doesNotMatch(section,/儲存並開放|立即開場/);assert.match(gm,/data\/gm-invasion-settings\.js\?v=1/);
+ const section=gm.match(/<details class="gm-drawer" id="invasion-settings"[\s\S]*?<\/details>/)[0];assert.match(section,/尚未開放/);assert.match(section,/儲存活動設定/);assert.match(section,/id="invasion-live-open" disabled/);assert.match(section,/id="invasion-live-close" disabled/);assert.match(gm,/data\/gm-invasion-settings\.js\?v=2/);
  assert.match(sql,/public\.tm_require_gm\(\)/);assert.match(sql,/enable row level security/);assert.match(sql,/revoke all on public\.tm_invasion_settings from public,anon,authenticated/);assert.match(sql,/p_revision is distinct from b\.revision/);assert.match(sql,/p_action not in \('read','save'\)/);assert.match(sql,/'ready',false/);assert.match(sql,/public\.tm_gm_item_stackable\(item_key\)/);
 });
 let PGlite;try{PGlite=require('@electric-sql/pglite').PGlite;}catch{}

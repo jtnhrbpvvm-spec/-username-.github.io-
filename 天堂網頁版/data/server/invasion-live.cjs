@@ -63,7 +63,9 @@ function createCoordinator({cloud,journal,readiness,verifyActor,worldAuthority,c
   if(reservation?.denied===true){channel.delete(key);return {phase:'rift',seconds:0,required:5};}
   if(!reservation||reservation.userId!==a.userId||reservation.characterId!==a.characterId||reservation.roundId!==round.id||typeof reservation.leaseId!=='string'||!reservation.leaseId||!reservation.profile||!['maxHP','maxMP','attack','attackInterval','attackRange','damageTakenPermille','skills'].every(k=>Object.hasOwn(reservation.profile,k)))throw Error('Invalid world reservation');
   const profile=validateProfile(reservation.profile);
+  if(!profile.appearance)throw Error('缺少權威角色職業與武器外觀');
   const joined=await cloud.join({p_round:round.id,p_user:a.userId,p_character:a.characterId});if(joined?.characterId!==a.characterId||typeof joined.name!=='string')throw Error('參戰名冊驗證失敗');
+  if(joined.role!==profile.appearance.role||joined.gender!==profile.appearance.gender)throw Error('權威角色職業與名冊不一致');
   const m={...a,id:crypto.randomUUID(),lastSeen:now,lastAction:-Infinity};engine.join(m.id,joined.name,profile);members.set(a.userId,m);channel.delete(key);return snapshot(m);
   }catch(error){engine.stop();await finalize();throw error;}
  }
@@ -85,7 +87,15 @@ function createCoordinator({cloud,journal,readiness,verifyActor,worldAuthority,c
   open:()=>serial(async()=>open(await cloud.config())),
   scheduled:()=>serial(async()=>{if(active(engine?.snapshot()))return snapshot();const config=await cloud.config(),slot=timeSlot(new Date(clock()));if(slot.key===lastSlot||!config.enabled||!config.settings?.schedule?.some(v=>v.day===slot.day&&v.time===slot.time))return snapshot();const s=await open(config,slot.key);lastSlot=slot.key;return s;}),
   tick:()=>serial(tick),enter:(credential,id)=>serial(()=>enter(credential,id)),state:(credential,id)=>serial(()=>personal(credential,id)),action:(credential,id,command)=>serial(()=>personal(credential,id,command)),
-  session:(credential,id)=>serial(async()=>{const a=await actor(credential,id),m=members.get(a.userId);if(!m)return {phase:'outside'};if(m.characterId!==a.characterId)return {phase:active(engine?.snapshot())?'held':'outside'};return personal(credential,id);}),
+  session:(credential,id)=>serial(async()=>{
+   const a=await actor(credential,id),m=members.get(a.userId),s=engine?.snapshot();
+   if(!m){
+    if(journal.pending().length||(s?.phase==='ended'&&!completed)||(!round&&(await cloud.config()).active))return {phase:'unconfirmed'};
+    return {phase:'outside',released:true};
+   }
+   if(m.characterId!==a.characterId)return active(s)||!completed?{phase:'held',id:round.id}:{phase:'outside',released:true};
+   return personal(credential,id);
+  }),
   disconnect:(credential,id)=>serial(async()=>{const a=await actor(credential,id),m=members.get(a.userId);if(m?.characterId===a.characterId)engine.setOnline(m.id,false);}),
   close:(expectedId)=>serial(async()=>{if(!active(engine?.snapshot())||(expectedId&&engine.snapshot().id!==expectedId))throw Error('活動未開放或場次已切換');engine.stop();await finalize();return snapshot();}),
   gmStatus:()=>serial(gmStatus),
@@ -135,7 +145,7 @@ function createGMHandler(worker,{verifyGM,origins=[]}={}){
   if(req.method==='OPTIONS'&&origin){res.writeHead(204,{...headers,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type'});return res.end();}
   if(req.method!=='POST'||new URL(req.url,'http://localhost').pathname!=='/api/invasion/gm')return send(404,{error:'不存在'});
   const token=String(req.headers.authorization||'').match(/^Bearer ([^\s]+)$/i)?.[1];
-  if(!token||!await verifyGM(token))return send(403,{error:'GM 權限驗證失敗'});
+  let authorized=false;try{authorized=!!token&&await verifyGM(token)===true;}catch{}if(!authorized)return send(403,{error:'GM 權限驗證失敗'});
   try{
    const parts=[];let size=0;for await(const p of req){size+=p.length;if(size>2048)return send(413,{error:'請求過大'});parts.push(p);}
    const b=JSON.parse(Buffer.concat(parts).toString('utf8'));
