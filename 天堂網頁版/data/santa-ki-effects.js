@@ -4,6 +4,9 @@
 window.SantaKi=(()=>{
  const TAIL=700,FIRE={kame:.5,dragon:.45,spirit:.62},HIT={kame:.58,dragon:.62,spirit:.78},glows=new Map();
  let art=null;
+ // Only decorative sparks and flying debris are reduced; the main beam,
+ // dragon, charge sphere, impact rings and timings remain unchanged.
+ const particleStep=()=>window.PowerSaving?.reduced?2:1;
  function preload(){if(!art){art=new Image();art.decoding='async';art.src='assets/skill-effects/kungfu-santa-ki-dragon.webp?v=1';}return art;}
  // 圓形光暈先畫成小圖重複使用，手機不必每格重算漸層
  function glow(color){
@@ -18,7 +21,7 @@ window.SantaKi=(()=>{
   pen.save();pen.globalCompositeOperation='lighter';
   ball(pen,x,cy,h*(.45+.5*power),color,power);ball(pen,x,cy,h*(.2+.5*power),'255,255,255',power);
   pen.strokeStyle=`rgb(${color})`;
-  if(now<m.swap)for(let i=0;i<14;i++){const q=(up*1.6+rnd(i))%1,a=rnd(i+9)*6.283,d=(1-q)*h*.8;ball(pen,x+Math.cos(a)*d,cy+Math.sin(a)*d*.8,(2+4*q)*s,color,q*up);}
+  if(now<m.swap)for(let i=0,step=particleStep();i<14;i+=step){const q=(up*1.6+rnd(i))%1,a=rnd(i+9)*6.283,d=(1-q)*h*.8;ball(pen,x+Math.cos(a)*d,cy+Math.sin(a)*d*.8,(2+4*q)*s,color,q*up);}
   else for(let i=0;i<2;i++){const q=clamp(out*1.25-i*.2);if(!q)continue;pen.globalAlpha=(1-q)*.9;pen.lineWidth=(6-4*q)*s;pen.beginPath();pen.ellipse(x,y,h*(.25+1.1*q),h*(.1+.45*q),0,0,7);pen.stroke();}
   pen.restore();
  }
@@ -35,9 +38,9 @@ window.SantaKi=(()=>{
   pen.globalAlpha=.4*fade;pen.fillStyle='#120d0c';pen.beginPath();pen.ellipse(x,y,size*.62*s*grow,size*.28*s*grow,0,0,7);pen.fill();
   pen.globalCompositeOperation='lighter';ball(pen,x,y-size*.18*s,size*s*(.45+.75*grow),color,fade);ball(pen,x,y-size*.2*s,size*s*(.3+.4*grow),edge,fade*fade);
   pen.lineCap='round';for(const [k,w]of [[1,7],[.72,4]]){pen.globalAlpha=fade*.9;pen.strokeStyle=`rgb(${edge})`;pen.lineWidth=w*s*fade+.5;pen.beginPath();pen.ellipse(x,y,size*1.15*k*s*grow,size*.52*k*s*grow,0,0,7);pen.stroke();}
-  for(let i=0;i<14;i++){const a=i*.449+rnd(i)*.3,r0=size*s*(.2+grow*.55),r1=r0+size*s*.45*fade*(.5+rnd(i+9));pen.globalAlpha=fade;pen.lineWidth=(i%3?2:3.5)*s;pen.strokeStyle=i%2?'#fff':`rgb(${edge})`;pen.beginPath();pen.moveTo(x+Math.cos(a)*r0,y-size*.15*s+Math.sin(a)*r0*.7);pen.lineTo(x+Math.cos(a)*r1,y-size*.15*s+Math.sin(a)*r1*.7);pen.stroke();}
+  for(let i=0,step=particleStep();i<14;i+=step){const a=i*.449+rnd(i)*.3,r0=size*s*(.2+grow*.55),r1=r0+size*s*.45*fade*(.5+rnd(i+9));pen.globalAlpha=fade;pen.lineWidth=(i%3?2:3.5)*s;pen.strokeStyle=i%2?'#fff':`rgb(${edge})`;pen.beginPath();pen.moveTo(x+Math.cos(a)*r0,y-size*.15*s+Math.sin(a)*r0*.7);pen.lineTo(x+Math.cos(a)*r1,y-size*.15*s+Math.sin(a)*r1*.7);pen.stroke();}
   pen.globalCompositeOperation='source-over'; // 飛起的碎石
-  for(let i=0;i<12;i++){const a=rnd(i+40)*6.283,d=size*s*(.3+rnd(i+3)*.9)*grow,h=size*s*(1.1+rnd(i+7))*t*(1-t)*2.4,q=(2+rnd(i+20)*5)*s;pen.globalAlpha=Math.min(1,fade*2);pen.fillStyle=i%2?'#6b6470':'#48434c';pen.save();pen.translate(x+Math.cos(a)*d,y+Math.sin(a)*d*.45-h);pen.rotate(a+t*8);pen.fillRect(-q/2,-q/2,q,q*.8);pen.restore();}
+  for(let i=0,step=particleStep();i<12;i+=step){const a=rnd(i+40)*6.283,d=size*s*(.3+rnd(i+3)*.9)*grow,h=size*s*(1.1+rnd(i+7))*t*(1-t)*2.4,q=(2+rnd(i+20)*5)*s;pen.globalAlpha=Math.min(1,fade*2);pen.fillStyle=i%2?'#6b6470':'#48434c';pen.save();pen.translate(x+Math.cos(a)*d,y+Math.sin(a)*d*.45-h);pen.rotate(a+t*8);pen.fillRect(-q/2,-q/2,q,q*.8);pen.restore();}
   pen.restore();
  }
  function kame(pen,e,ms,x,y,tx,ty,s,h){
@@ -46,7 +49,7 @@ window.SantaKi=(()=>{
    const X=x+cx*s,Y=y+cy*s,r=(4+17*smooth(charge))*s*(1+.08*Math.sin(ms/28));ball(pen,X,Y,r*2.6,BLUE,.75);ball(pen,X,Y,r*1.35,CYAN);
    pen.strokeStyle=`rgb(${CYAN})`;for(let i=0;i<3;i++){const q=(ms/520+i/3)%1;pen.globalAlpha=(1-q)*charge;pen.lineWidth=2*s;pen.beginPath();pen.ellipse(X,Y,r*(4-3*q),r*(4-3*q)*(.55+.4*Math.abs(Math.sin(i+ms/700))),ms/600+i,0,7);pen.stroke();}
    pen.globalAlpha=charge;for(let i=0;i<4;i++)bolt(pen,X,Y,rnd(i+Math.floor(ms/70)*7)*6.283,r*3.2,i*11+Math.floor(ms/70),1.5*s);
-   for(let i=0;i<12;i++){const q=(ms/600+rnd(i))%1,a=rnd(i+5)*6.283,d=(1-q)*70*s;ball(pen,X+Math.cos(a)*d,Y+Math.sin(a)*d,(1+3*q)*s,CYAN,charge*q);}
+   for(let i=0,step=particleStep();i<12;i+=step){const q=(ms/600+rnd(i))%1,a=rnd(i+5)*6.283,d=(1-q)*70*s;ball(pen,X+Math.cos(a)*d,Y+Math.sin(a)*d,(1+3*q)*s,CYAN,charge*q);}
   }else{
    const X=x+fx*s,Y=y+fy*s,TX=tx,TY=ty-34*s,len=Math.hypot(TX-X,TY-Y),a=Math.atan2(TY-Y,TX-X),go=part(e,FIRE.kame,HIT.kame),off=part(e,.84,.98),L=len*go,w=(24+5*Math.sin(ms/22))*s*(1-off);
    if(off<1){
@@ -54,7 +57,7 @@ window.SantaKi=(()=>{
     // 外層藍光 → 青色 → 白色光芯，往前逐漸變粗
     for(const [k,col,al]of [[2.5,BLUE,.20],[1.75,BLUE,.42],[1.15,CYAN,.75]]){pen.globalAlpha=al;pen.fillStyle=`rgb(${col})`;pen.beginPath();pen.moveTo(0,-w*k*.55);pen.lineTo(L,-w*k);pen.arc(L,0,w*k,-1.57,1.57);pen.lineTo(0,w*k*.55);pen.closePath();pen.fill();}
     pen.globalCompositeOperation='source-over';pen.globalAlpha=.96;pen.fillStyle='#fff';pen.beginPath();pen.moveTo(0,-w*.36);pen.lineTo(L,-w*.68);pen.arc(L,0,w*.68,-1.57,1.57);pen.lineTo(0,w*.36);pen.closePath();pen.fill();
-    pen.globalCompositeOperation='lighter';for(let i=0;i<16;i++){const q=(ms/260+rnd(i))%1,v=(rnd(i+30)-.5)*2.6*w;pen.globalAlpha=.8*(1-Math.abs(q-.5));pen.strokeStyle=i%3?`rgb(${CYAN})`:'#fff';pen.lineWidth=(1+rnd(i)*2)*s;pen.beginPath();pen.moveTo(L*q,v*(.5+.5*q));pen.lineTo(Math.min(L,L*q+46*s),v*(.5+.6*q));pen.stroke();}
+    pen.globalCompositeOperation='lighter';for(let i=0,step=particleStep();i<16;i+=step){const q=(ms/260+rnd(i))%1,v=(rnd(i+30)-.5)*2.6*w;pen.globalAlpha=.8*(1-Math.abs(q-.5));pen.strokeStyle=i%3?`rgb(${CYAN})`:'#fff';pen.lineWidth=(1+rnd(i)*2)*s;pen.beginPath();pen.moveTo(L*q,v*(.5+.5*q));pen.lineTo(Math.min(L,L*q+46*s),v*(.5+.6*q));pen.stroke();}
     pen.strokeStyle=`rgb(${CYAN})`;pen.globalAlpha=.9;for(let i=0;i<3;i++){const n=Math.floor(ms/60)*5+i;pen.beginPath();for(let k=0;k<=9;k++)pen[k?'lineTo':'moveTo'](L*k/9,(rnd(n+k)-.5)*w*3.4*(.4+.6*k/9));pen.lineWidth=1.6*s;pen.stroke();}
     pen.restore();ball(pen,X,Y,w*3,CYAN,.95);ball(pen,X+Math.cos(a)*L,Y+Math.sin(a)*L,w*(3.4+.4*Math.sin(ms/31)),CYAN,.95);
    }
@@ -78,7 +81,7 @@ window.SantaKi=(()=>{
    pen.imageSmoothingEnabled=true;pen.globalCompositeOperation='source-over';
    for(let d=L;d>14*s;d-=step){const [px,py,a,al]=along(r,head-d),thin=Math.min(1,(1-d/(L+1))*1.7+.12)*(head<60*s?head/(60*s):1),wave=Math.sin(d/(26*s)-ms/70)*3*s,sx=350+(Math.max(0,head-d)/k*1.0+6000)%820;pen.save();pen.globalAlpha=al*gone;pen.translate(px,py+wave);pen.rotate(a);pen.scale(k,k*thin*1.12*flip);pen.drawImage(img,Math.min(sx,1175),0,15,100,-5,-58,step/k+12,100);pen.restore();}
    const [px,py,a,al]=along(r,head),hk=.3*s*Math.min(1,.35+head/(120*s));pen.save();pen.globalAlpha=Math.max(al,.6)*gone;pen.translate(px,py);pen.rotate(a);pen.scale(hk,hk*flip);pen.rotate(-.2);pen.drawImage(img,0,0,343,600,-110,-290,343,600);pen.restore();
-   pen.globalCompositeOperation='lighter';ball(pen,px,py,64*s,GOLD,.32*gone);for(let i=0;i<14;i++){const [qx,qy]=along(r,head-L*rnd(i+Math.floor(ms/90)));ball(pen,qx+(rnd(i+ms)-.5)*46*s,qy+(rnd(i+3+ms)-.5)*46*s,(2+rnd(i)*3)*s,GOLD,gone);}
+   pen.globalCompositeOperation='lighter';ball(pen,px,py,64*s,GOLD,.32*gone);for(let i=0,step=particleStep();i<14;i+=step){const [qx,qy]=along(r,head-L*rnd(i+Math.floor(ms/90)));ball(pen,qx+(rnd(i+ms)-.5)*46*s,qy+(rnd(i+3+ms)-.5)*46*s,(2+rnd(i)*3)*s,GOLD,gone);}
   }
   pen.restore();
  }
@@ -91,7 +94,7 @@ window.SantaKi=(()=>{
    pen.strokeStyle='rgba(225,250,255,.8)';for(let i=0;i<5;i++){pen.globalAlpha=.55;pen.lineWidth=1.5*s;pen.beginPath();pen.ellipse(X,Y,r*.94,r*Math.abs(Math.sin(ms/500+i*.63)),i*.7+ms/900,0,7);pen.stroke();}
    pen.globalAlpha=.9;pen.strokeStyle=`rgb(${CYAN})`;for(let i=0;i<5;i++){const a=rnd(i+Math.floor(ms/80)*5)*6.283;bolt(pen,X+Math.cos(a)*r*.8,Y+Math.sin(a)*r*.8,a,r*.75,i*13+Math.floor(ms/80),1.6*s);}
    // 四面八方聚集而來的元氣
-   if(!t)for(let i=0;i<26;i++){const q=(ms/900+rnd(i))%1,a=rnd(i+5)*6.283,d=(1-q)*190*s+r;ball(pen,X+Math.cos(a)*d,Y+Math.sin(a)*d*.8,(1.5+3*q)*s,CYAN,q);}
+   if(!t)for(let i=0,step=particleStep();i<26;i+=step){const q=(ms/900+rnd(i))%1,a=rnd(i+5)*6.283,d=(1-q)*190*s+r;ball(pen,X+Math.cos(a)*d,Y+Math.sin(a)*d*.8,(1.5+3*q)*s,CYAN,q);}
   } // 頭頂超出畫面時，光球往目標側下移，保持看得到
   pen.restore();
  }

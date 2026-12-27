@@ -27,7 +27,11 @@ const TmCloud=(()=>{
  const mercAssetDebits=new Map();
  let verifiedVitalStamp=null;
  let assetFlight=null;
- const progressQueue=new Set();
+ const progressQueue=new Set(),forcedProgress=new Set();
+ // Ordinary autosaves can be deduplicated against the acknowledged revision;
+ // login, character entry and reward reconciliation always verify remotely.
+ function queueProgress(id,force=false){progressQueue.add(id);if(force)forcedProgress.add(id);}
+ function clearProgress(){progressQueue.clear();forcedProgress.clear();verifiedVitalStamp=null;}
  let progressTimer=null,progressFlight=null,enterSyncing=false;
 
  function sdk(){
@@ -55,7 +59,7 @@ const TmCloud=(()=>{
  function enterOfflineOnly(){
   if(offlineOnly)return;
   offlineOnly=true;window.MonsterCards?.resetLedger();
-  user=null;pending=null;assetBaseline=null;progressQueue.clear();
+  user=null;pending=null;assetBaseline=null;clearProgress();
   clearTimeout(timer);clearTimeout(progressTimer);progressTimer=null;
   message('.selection-bottom small',offlineOnlyMessage);
   window.Mercenary?.close();
@@ -126,7 +130,7 @@ const TmCloud=(()=>{
     for(const character of result){
      if(character&&(PlayerProgression.initialExperience(character)!==character.cloudProgress?.experience||
         checkpointEnabled&&checkpointStamp(character)!==(character.cloudProgress?.checkpointStamp??'null')))
-      progressQueue.add(character.id);
+      queueProgress(character.id);
     }
     if(progressQueue.size&&progressTimer===null){
      progressTimer=setTimeout(()=>{progressTimer=null;flush().catch(()=>{});},15000);
@@ -141,7 +145,7 @@ const TmCloud=(()=>{
   if(user&&checkpointEnabled&&entryAccount===accountKey()&&window.gameFlowState==='playing'){
    const active=CharacterStore.load(accountKey()).find(row=>row?.id===window.activeCharacterId);
    const proof=vitalAssetProof(active,checkpointOf(active));
-   if(proof&&proof.stamp!==verifiedVitalStamp)progressQueue.add(active.id);
+   if(proof&&proof.stamp!==verifiedVitalStamp)queueProgress(active.id);
   }
   await flushProgress();
   await flushAssets();
@@ -379,12 +383,21 @@ const TmCloud=(()=>{
   try{await inFlight;}finally{inFlight=null;saving=null;}
   if(pending)return flushRoster();
  }
- async function syncCharacterProgress(id){
+ function unchangedProgress(character,sent,sentCheckpoint,proof){
+  const ack=character.cloudProgress;
+  return Number.isSafeInteger(ack?.revision)&&ack.revision>=0&&ack.experience===sent&&
+   (!checkpointEnabled||JSON.stringify(sentCheckpoint)===(ack.checkpointStamp??'null'))&&(!proof||proof.stamp===verifiedVitalStamp);
+ }
+ async function syncCharacterProgress(id,force=false){
   const key=accountKey(),character=CharacterStore.load(key).find(row=>row?.id===id);
   if(!character)return;
   const sent=PlayerProgression.initialExperience(character);
   const sentCheckpoint=checkpointEnabled?checkpointOf(character):null;
   const proof=vitalAssetProof(character,sentCheckpoint);
+  // Another save may have queued this ID while the previous request was in
+  // flight. If that request acknowledged the identical data, don't acquire
+  // another remote row lock just to send the same checkpoint again.
+  if(!force&&unchangedProgress(character,sent,sentCheckpoint,proof))return;
   const remote=await rpc(checkpointEnabled?'tm_sync_character_checkpoint':'tm_sync_experience',{
    p_character_id:id,p_experience:sent,p_revision:character.cloudProgress?.revision??null,
    ...(checkpointEnabled?{p_checkpoint:proof?{...sentCheckpoint,vitalsAssetRevision:proof.revision}:sentCheckpoint}:{})
@@ -440,8 +453,8 @@ const TmCloud=(()=>{
     ...(checkpointEnabled?{checkpointStamp:JSON.stringify(cloudCheckpoint)}:{})}
   };
   const saved=prevSave(key,current);
-  if(remote.conflict)progressQueue.delete(id);
-  else if(experience!==remote.experience||checkpointChanged)progressQueue.add(id);
+  if(remote.conflict&&!forcedProgress.has(id))progressQueue.delete(id);
+  else if(!remote.conflict&&(experience!==remote.experience||checkpointChanged))queueProgress(id);
   if(entryAccount===key){
    entryCharacters=saved;
    if(active&&remote.conflict){
@@ -461,9 +474,9 @@ const TmCloud=(()=>{
   clearTimeout(progressTimer);progressTimer=null;
   progressFlight=(async()=>{
    for(const id of [...progressQueue]){
-    progressQueue.delete(id);
-    try{await syncCharacterProgress(id);}
-    catch(error){if(!['TM_CHARACTER_DISABLED','TM_FORMAT'].includes(error.message))progressQueue.add(id);throw error;}
+    progressQueue.delete(id);const force=forcedProgress.delete(id);
+    try{await syncCharacterProgress(id,force);}
+    catch(error){if(!['TM_CHARACTER_DISABLED','TM_FORMAT'].includes(error.message))queueProgress(id,force);throw error;}
    }
   })();
   try{await progressFlight;}finally{
@@ -479,7 +492,7 @@ const TmCloud=(()=>{
    if(enterSyncing)return false;
    const slot=entrySelectedSlot,id=entryCharacters[slot]?.id;
    if(!id)return false;
-   if(progressEnabled)progressQueue.add(id);
+   if(progressEnabled)queueProgress(id,true);
    enterSyncing=true;
    selectionMessage('正在同步角色資料…');
    rpc('tm_character_access',{p_character_id:id}).then(allowed=>{
@@ -545,7 +558,7 @@ const TmCloud=(()=>{
     install(await rpc('tm_load_roster'));
    }
    if(progressEnabled){
-    for(const character of CharacterStore.load(accountKey()))if(character)progressQueue.add(character.id);
+    for(const character of CharacterStore.load(accountKey()))if(character)queueProgress(character.id,true);
     await flushProgress();
    }
    if(assetsEnabled)await flushAssets(true);
@@ -554,7 +567,7 @@ const TmCloud=(()=>{
   }catch(error){
    if(offlineOnly&&error.message==='TM_ACCOUNT_OFFLINE_ONLY'){openLocalSave();return;}
    user=null;
-   progressQueue.clear();
+   clearProgress();
    assetBaseline=null;
    clearTimeout(progressTimer);progressTimer=null;
    throw error;
@@ -601,7 +614,7 @@ const TmCloud=(()=>{
    await syncPresence(true);
    const {error}=await (await sdk()).auth.signOut({scope:'local'});
    if(error)throw error;
-   user=null;revision=0;acknowledged='';progressQueue.clear();mercAssetDebits.clear();assetBaseline=null;
+   user=null;revision=0;acknowledged='';clearProgress();mercAssetDebits.clear();assetBaseline=null;
    return prevLogout();
   }catch{window.toast?.('操作未完成，請確認網路後再登出。');}
   finally{authBusy=false;}
@@ -1188,7 +1201,7 @@ const TmCloud=(()=>{
     const experience=result.granted===false?0:result.result?.experience;
     if(Number.isSafeInteger(experience)&&experience>0)mercMissionRewards.set(account+':'+characterId,experience);
     if(result.result?.gold)await flushAssets(true);
-    if(result.result?.experience){progressQueue.add(characterId);await flushProgress();}
+   if(result.result?.experience){queueProgress(characterId,true);await flushProgress();}
    }else if(action==='start'&&useToken){
     await syncMercDebit(account,characterId,revisionKey,before,result,'etcitem:990102',1);
    }

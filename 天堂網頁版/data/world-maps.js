@@ -35,7 +35,11 @@ const WorldMaps=(()=>{
   if(!OwnedInventory.applyChange(inventory,{position:{x,y}})){activate(before.mapId);worldX=before.x;worldY=before.y;resetMovementState();recenter();return false;}
   arrived();return true;
  }
- function name(id){return get(id)?.info.name||'地圖 '+id;}
+ // Names, existence and map types are used by catalogs/selection before a
+ // destination is entered. Do not unpack its terrain just to read metadata.
+ function name(id){return maps.get(id)?.info.name||window.NATIVE_DUNGEON_MAPS?.[id]?.name||'地圖 '+id;}
+ function has(id){return maps.has(id)||Object.hasOwn(window.NATIVE_DUNGEON_MAPS||{},id);}
+ function isDungeon(id){return maps.has(id)?!!maps.get(id).dungeon:Object.hasOwn(window.NATIVE_DUNGEON_MAPS||{},id);}
  window.activeMapId=0;
- return {cell,monsterSafe,activate,prepare,arrived,travel,name,has:id=>!!get(id),isDungeon:id=>!!get(id)?.dungeon};
+ return {cell,monsterSafe,activate,prepare,arrived,travel,name,has,isDungeon};
 })();window.WorldMaps=WorldMaps;

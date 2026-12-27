@@ -58,8 +58,14 @@ window.ArenaBattle=(()=>{
  // 世界 BOSS 的招式特效圖先下載好，否則每招第一次施放看不到；每 30 秒碰一次，避免久沒用被清出記憶體
  function keepArt(mob){
   const now=performance.now();if(!mob.spawn.boss||now<(mob.artAt||0))return;mob.artAt=now+30000;
-  mob.art??=[...new Set([...(mob.spawn.npc.skills||[]).map(k=>k.gfx||k.spell?.gfx),window.BossCombat?.WAVE].filter(Boolean).flatMap(gfx=>Object.values(NPC_EFFECT_DATA[gfx]?.directions||{}).flat().map(f=>f[0])).filter(Boolean))];
+  const screen=window.NpcEffectRenderer?.preload;
+  const gfxs=[...new Set([...(mob.spawn.npc.skills||[]).map(k=>k.gfx||k.spell?.gfx),window.BossCombat?.WAVE].filter(Boolean))];
+  mob.art??=[...new Set(gfxs.filter(gfx=>!screen||NPC_EFFECT_DATA[gfx]?.attribute!==8).flatMap(gfx=>Object.values(NPC_EFFECT_DATA[gfx]?.directions||{}).flat().map(f=>f[0])).filter(Boolean))];
   IslandMonsters.preload(mob.art);
+  // Screen-blended skills use their own bounded, shared decode queue; do not
+  // also decode them into the monster sprite cache.
+  if(screen)for(const gfx of gfxs)if(NPC_EFFECT_DATA[gfx]?.attribute===8)window.NpcEffectRenderer.preload(gfx,null,false);
+  window.DuelSkills?.preload(mob.spawn.npc);
  }
  // 無限大戰掉落表（使用者 2026-12-25）：[道具,機率,最少,最多]。站著的玩家各抽各的；每 4 關的第 4 關是 BOSS。世界 BOSS 不掉
  const DROPS=[
@@ -273,7 +279,11 @@ window.ArenaBattle=(()=>{
    // 點隊友名字＝設為補血對象，再點一次切回自己（名單常重畫，所以由外框接收）
    hud.addEventListener('pointerdown',e=>{const seat=e.target.closest?.('[data-seat]')?.dataset.seat,m=peers.get(Number(seat));if(seat==null||!m?.hp)return;e.preventDefault();e.stopPropagation();IslandMonsters.setSupport(IslandMonsters.support===m?null:m);hudKey='';});}
   // 倒下時畫面中央已有「結算離場」，不重複顯示
-  hud.hidden=false;exitBtn.hidden=!!state.world||state.phase==='end'||CharacterActions.dead;placeHud();const left=state.left-(performance.now()-got),alive=[...mobs.values()].filter(m=>m.hp>0).length;
+  hud.hidden=false;exitBtn.hidden=!!state.world||state.phase==='end'||CharacterActions.dead;
+  // In world battles the HUD was already limited to 2 rebuilds/sec. Skip
+  // expensive layout reads, sorting and name/HP signature work in between.
+  if(state.world&&hudKey&&performance.now()-hudAt<500)return;
+  placeHud();const left=state.left-(performance.now()-got),alive=[...mobs.values()].filter(m=>m.hp>0).length;
   const boss=state.world&&mobs.get(1);
   const title=state.world?(state.phase==='end'?'世界 BOSS 戰結束':'世界 BOSS'):state.phase==='wait'?'等待隊友進場':state.phase==='rest'?(state.stage?'第 '+state.stage+' 關過關':'準備開始'):state.phase==='end'?'挑戰結束':'第 '+state.stage+' 關';
   const rest=state.limit==null?null:state.limit-(performance.now()-got);

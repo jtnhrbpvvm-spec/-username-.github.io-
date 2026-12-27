@@ -429,6 +429,7 @@ const IslandMonsters = (() => {
     IslandNpcAi.updateRevive();
     if(!playing){selected=null;effects.length=0;window.PowerSaving?.reportSceneLoad?.(0);return;}
     if(!view.width||!view.height)return;
+    window.NpcEffectRenderer?.prewarmPotions?.();
     const dpr=(window.renderDpr||Math.min(devicePixelRatio||1,2)),w=Math.round(view.width*dpr),h=Math.round(view.height*dpr);
     if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
     pen.setTransform(dpr,0,0,dpr,0,0);
@@ -585,7 +586,7 @@ const IslandMonsters = (() => {
     drawKi(view,now,scale);
     for(let i=effects.length-1;i>=0;i--){
       const effect=effects[i];
-      if(effect.failed||effect.owner&&effect.owner!==window.activeCharacterId||(effect.weaponMagic||effect.parasol||effect.ki)&&effect.map!==(window.activeMapId||0)){effects.splice(i,1);continue;}
+      if(effect.failed||effect.owner&&effect.owner!==window.activeCharacterId||effect.map!=null&&effect.map!==(window.activeMapId||0)){effects.splice(i,1);continue;}
       if(effect.waiting)continue;
       const elapsed=now-effect.start;
       if(elapsed>=effect.duration){effects.splice(i,1);continue;}
@@ -600,13 +601,15 @@ const IslandMonsters = (() => {
         continue;
       }
       if(effect.weaponMagic){drawWeaponMagic(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
-      if(effect.nativeScreen&&window.NpcEffectRenderer){NpcEffectRenderer.draw(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
+      if(effect.nativeScreen&&window.NpcEffectRenderer){NpcEffectRenderer.draw(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale,view);continue;}
       let remaining=elapsed;
       const frame=effect.frames.find(f=>(remaining-=f[5])<0)||effect.frames.at(-1);
       const [file,fx,fy,sw,sh,,sx,sy]=frame;
       if(!file||!sw||!sh)continue;
-      if(!sheets.has(file)){const img=new Image();img.decoding='async';img.onload=()=>{const ready=()=>decodedSheets.add(img);if(img.decode)img.decode().then(ready,ready);else ready()};img.src=(typeof nativeMonsterFiles!=='undefined'&&nativeMonsterFiles.has(file)?'assets/native-monsters/':'assets/island-monsters-v2/')+file;sheets.set(file,img);}
-      const image=touch(sheets.get(file));
+      const left=px*view.zoom+view.ox+fx*scale,top=py*view.zoom+view.oy+fy*scale;
+      if(left+sw*scale<0||top+sh*scale<0||left>view.width||top>view.height)continue;
+      // Use the common sheet cache rather than a second decode path.
+      const image=loadSheet(file);
       if(image.complete&&image.naturalWidth&&decodedSheets.has(image)){pen.save();pen.globalCompositeOperation=effect.attribute===8?'screen':effect.attribute===128?'multiply':'source-over';pen.drawImage(image,sx||0,sy||0,sw,sh,px*view.zoom+view.ox+fx*scale,py*view.zoom+view.oy+fy*scale,sw*scale,sh*scale);pen.restore();}
     }
     // 傷害數字：怪物用這一幀畫的頭頂位置；玩家用目前位置往上約一個身高
@@ -649,15 +652,16 @@ const IslandMonsters = (() => {
   }
   // 功夫聖誕老人的龍拳／龜派氣功／元氣彈（santa-ki-effects.js）：從 BOSS 畫到目標，畫在人物上層
   function cancelKi(mob){for(let i=effects.length;i--;)if(effects[i].ki&&effects[i].mob===mob)effects.splice(i,1);} // 招式被變身中斷
+  const kiArt=kind=>[window.SantaKi,window.DuelSkills].find(art=>art?.kinds.includes(kind)); // 白龍吐息、暗晶魔爆在 duel-skill-effects.js
   function playKi(kind,mob,tx,ty,now,cast){
-    if(!window.SantaKi?.kinds.includes(kind)||!window.activeCharacterId)return;
-    effects.push({ki:kind,mob,x:mob.x,y:mob.y,to:[tx,ty],heading:mob.heading,cast,start:now,duration:SantaKi.duration(cast),owner:window.activeCharacterId,map:window.activeMapId||0});
+    const art=kiArt(kind);if(!art||!window.activeCharacterId)return;
+    effects.push({ki:kind,mob,x:mob.x,y:mob.y,to:[tx,ty],heading:mob.heading,cast,start:now,duration:art.duration(cast),owner:window.activeCharacterId,map:window.activeMapId||0});
   }
   function drawKi(view,now,scale){
     for(const effect of effects)if(effect.ki&&now>=effect.start&&now<effect.start+effect.duration&&effect.map===(window.activeMapId||0)){
       const at=(x,y)=>{const [px,py]=project(x,y);return [px*view.zoom+view.ox,py*view.zoom+view.oy];};
       const [x,y]=at(effect.x,effect.y);if(!effect.view||effect.view[0]!==x||effect.view[1]!==y){effect.view=[x,y];effect.route=null;} // 鏡頭移動時重算路線
-      SantaKi.draw(pen,effect,now-effect.start,x,y,...at(...effect.to),scale);
+      kiArt(effect.ki).draw(pen,effect,now-effect.start,x,y,...at(...effect.to),scale);
     }
   }
   function playWeaponMagic(x,y,now,{follow,element}={}){
@@ -682,8 +686,8 @@ const IslandMonsters = (() => {
     // 2026-11-20 有 8 方向的技能特效（光箭等，skill-effect-data.js）：沒指定方向就用玩家→目標的方向（天堂 heading 0＝北，順時針）
     if(options.heading===undefined&&(x!==worldX||y!==worldY)){const dx=Math.sign(x-worldX),dy=Math.sign(y-worldY);options={...options,heading:[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([a,b])=>a===dx&&b===dy)};}
     const native=typeof NPC_EFFECT_DATA!=='undefined'&&NPC_EFFECT_DATA[gfx],frames=native?.directions['d'+(options.heading||0)+'/idle']||native?.directions['d0/idle']||islandMonsterFrames[gfx]?.['d0/idle'];
-    if(frames){const effect={gfx,heading:options.heading||0,nativeScreen:native?.attribute===8,frames,attribute:native?.attribute||0,x,y,start:now,follow:options.follow,owner:window.activeCharacterId,duration:frames.reduce((sum,f)=>sum+f[5],0)};effects.push(effect);
-      if(effect.nativeScreen&&window.NpcEffectRenderer?.preload){effect.waiting=true;NpcEffectRenderer.preload(gfx).then(ready=>{effect.failed=!ready;effect.waiting=false;effect.start=movementTime();schedule();});}
+    if(frames){const effect={gfx,heading:options.heading||0,nativeScreen:native?.attribute===8,frames,attribute:native?.attribute||0,x,y,start:now,follow:options.follow,owner:window.activeCharacterId,map:window.activeMapId||0,duration:frames.reduce((sum,f)=>sum+f[5],0)};effects.push(effect);
+      if(effect.nativeScreen&&window.NpcEffectRenderer?.preload){effect.waiting=true;NpcEffectRenderer.preload(gfx,effect.heading).then(ready=>{effect.failed=!ready;effect.waiting=false;effect.start=movementTime();if(effects.includes(effect))schedule();});}
     }
     let played=!!frames;
     for(const child of native?.attribute===8?[]:native?.parts||[])if(playEffect(child,x,y,now,{...options,visited}))played=true;

@@ -76,7 +76,8 @@
   let mobs='';try{if(typeof IslandMonsters!=='undefined')mobs=' 怪'+IslandMonsters.all.filter(m=>(m.spawn.mapId||0)===(window.activeMapId||0)).length}catch{}
   const region=window.RegionBackground?.stats,quality=window.PowerSaving?.reduced?'  自動降載':'';
   const memory=Number.isFinite(region?.decodedBytes)?`\n分區圖解碼估算 ${(region.decodedBytes/1048576).toFixed(0)} MiB · ${region.images} 張 · 待載 ${region.pending}`:'';
-  el.textContent=`FPS ${(frames/span).toFixed(0)}  最慢一格 ${worst.toFixed(0)}ms  卡頓 ${janks}次\n忙碌 ${busy.toFixed(0)}ms/s  DPR ${window.renderDpr||devicePixelRatio}${size}${mobs}${quality}${memory}\n最慢那格：${worstWork||'-'}\n`+rows.join('\n');
+  const fx=window.NpcEffectRenderer?.stats,fxMemory=fx?`\n技能圖/合成估算 ${Math.round(fx.imageBytes/1048576)}/${Math.round(fx.compositeBytes/1048576)} MiB · 待載 ${fx.pending}`:'';
+  el.textContent=`FPS ${(frames/span).toFixed(0)}  最慢一格 ${worst.toFixed(0)}ms  卡頓 ${janks}次\n忙碌 ${busy.toFixed(0)}ms/s  DPR ${window.renderDpr||devicePixelRatio}${size}${mobs}${quality}${memory}${fxMemory}\n最慢那格：${worstWork||'-'}\n`+rows.join('\n');
   stats=new Map();frames=0;worst=0;janks=0;worstWork='';since=now();
  }
  function setOn(v){on=!!v;try{localStorage.setItem(KEY,on?'1':'0')}catch{}if(on){wrapGame();lastFrame=0;stats=new Map();frames=0;since=now();raf.call(window,loop);}else report();}

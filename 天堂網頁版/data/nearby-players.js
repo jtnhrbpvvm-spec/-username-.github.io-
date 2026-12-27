@@ -75,17 +75,19 @@
   for(const [id,at] of heard)if(t-at>15000)heard.delete(id);
   if(peers.size&&!frame)frame=requestAnimationFrame(drawPeers);
  }
- function drawPet(m,t,v,s){
+ function drawPet(m,t,v,s,poseGap=0){
   const [x,y,walk]=point(m,t,v),clips=islandMonsterFrames[m.gfx],prefix='d'+m.dir+'/';
   const flight=clips[prefix+'fly'],frames=flight||clips[prefix+(walk?'walk':'idle')]||clips[prefix+'idle']||clips['d0/idle'];
   if(!frames?.length){m.node.hidden=true;return}
-  const f=frames[Math.floor(t/Math.max(40,frames[0][5]))%frames.length];
+  if(m.frames!==frames||!m.pose||t-m.poseAt>=poseGap){m.frames=frames;m.poseAt=t;m.pose=frames[Math.floor(t/Math.max(40,frames[0][5]))%frames.length];}
+  const f=m.pose;
   const [file,fx,fy,w,h,,sx=0,sy=0,atlas]=f;
-  const url=(nativeMonsterFiles.has(file)?'assets/native-monsters/':'assets/island-monsters-v2/')+file;
+  const left=x+fx*s,top=y+(fy-(flight?17:0))*s;
+  if(left+w*s<0||top+h*s<0||left>v.width||top>v.height){m.node.hidden=true;return;}
   const st=m.node.style;m.node.hidden=false;
-  st.backgroundImage='url("'+url+'")';st.backgroundPosition=(-sx)+'px '+(-sy)+'px';st.backgroundSize=atlas?atlas+'px auto':'auto';
-  st.width=w+'px';st.height=h+'px';st.transformOrigin='0 0';
-  st.transform='translate('+(x+fx*s)+'px,'+(y+(fy-(flight?17:0))*s)+'px) scale('+s+')';
+  if(m.painted!==f){m.painted=f;const url=(nativeMonsterFiles.has(file)?'assets/native-monsters/':'assets/island-monsters-v2/')+file;
+   st.backgroundImage='url("'+url+'")';st.backgroundPosition=(-sx)+'px '+(-sy)+'px';st.backgroundSize=atlas?atlas+'px auto':'auto';st.width=w+'px';st.height=h+'px';st.transformOrigin='0 0';}
+  const transform='translate('+left+'px,'+top+'px) scale('+s+')';if(transform!==st.transform)st.transform=transform;
  }
  // 對方持續攻擊／施法時動作要循環，否則只播一次就定格；1.5 秒沒有新資料就停住
  const repeat=(p,action,elapsed,total,t)=>(action==='attack'||action==='skill')&&total>0&&t-p.at<1500?elapsed%total:elapsed;
@@ -94,12 +96,15 @@
   if(!active()||session.map!==map()||session.owner!==active()){if(!session.arena)leave();return}
   frame=requestAnimationFrame(drawPeers);
   const v=getRenderedSceneView(),s=characterRenderScale();
+  const adaptive=window.PowerSaving?.mobile&&window.PowerSaving?.adaptive&&(window.PowerSaving?.reduced||peers.size>=12),poseGap=adaptive?1000/15:session.faint?50:0;
   for(const p of peers.values()){
    const [x,y,moving]=point(p,t,v),l=p.look,dir=headings.includes(l.dir)?l.dir:'S';
-   p.box.style.transform='translate('+x+'px,'+y+'px)';
-   // 世界 BOSS：位置每格照跟，人物動作圖每秒最多換 20 次，降低卡頓
-   if(session.faint){if(t-p.drawn<50){for(const m of p.pets)drawPet(m,t,v,s);continue;}p.drawn=t;}
+   const transform='translate('+x+'px,'+y+'px)';if(transform!==p.box.style.transform)p.box.style.transform=transform;
    const action=moving?'walk':['attack','skill','death'].includes(p.action)?p.action:'idle';
+   // Keep interpolation at full render rate; only refresh remote pose art.
+   // Direction/action/scale changes are always shown immediately.
+   const poseKey=[action,dir,l.gfx,l.weapon,l.scale,s,p.avatar].join('|');
+   if(poseGap&&p.poseKey===poseKey&&t-p.drawn<poseGap){for(const m of p.pets)drawPet(m,t,v,s,poseGap);continue;}p.drawn=t;p.poseKey=poseKey;
    const elapsed=action==='idle'||moving?t:t-p.since;
    const st=p.body.style;
    let transformed=false;
@@ -119,7 +124,7 @@
     const correction=characterWalkCorrection(pose,data,dir);
     st.transform='translate('+correction.x*s+'px,'+correction.y*s+'px)'+(data.mirror?.[dir]?' scaleX(-1)':'');p.name.style.top=-65*s+'px';
    }
-   for(const m of p.pets)drawPet(m,t,v,s);
+   for(const m of p.pets)drawPet(m,t,v,s,poseGap);
   }
  }
  async function tick(){
@@ -130,10 +135,17 @@
   if(peers.size&&now-lastOk>6000)receive([],now);
   if(flight)return;
   // Skip the solo delay on large same-map jumps, but respect retry backoff.
-  if(now<next&&(failures||session.x==null||Math.max(Math.abs(worldX-session.x),Math.abs(worldY-session.y))<8))return;
+  const jump=session.x!=null&&Math.max(Math.abs(worldX-session.x),Math.abs(worldY-session.y))>=8;
+  const wake=session.idleStable&&now-session.sentAt>=1200&&(worldX!==session.x||worldY!==session.y||characterLastAction!=='idle'||queue.length);
+  if(now<next&&(failures||!jump&&!wake))return;
   const current=session,scene=snapshot();flight=true;
+  const fingerprint=JSON.stringify([scene.x,scene.y,scene.look,scene.pets]),unchanged=current.fingerprint===fingerprint;
+  current.fingerprint=fingerprint;
   current.x=scene.x;current.y=scene.y;
-  next=now+(peers.size?650:scene.look.action==='idle'?3000:1200);
+  // The server expires nearby presence after 6s. Keep a 4s maximum solo
+  // heartbeat only for an unchanged idle scene; active/multiplayer sync is unchanged.
+  current.idleStable=!peers.size&&scene.look.action==='idle'&&unchanged&&!scene.say;current.sentAt=now;
+  next=now+(peers.size?650:scene.look.action==='idle'?(current.idleStable?4000:3000):1200);
   try{
    const rows=await TmCloud.nearby(owner,current.id,scene);
    if(session!==current||owner!==active()||current.map!==map())return;

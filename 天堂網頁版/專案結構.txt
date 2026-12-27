@@ -872,11 +872,28 @@ NPC 穿衣服（2026-11-13）：
 【2026-12-27 世界 BOSS：蒼瞳白龍、紫晶魔導士（v20261227d）】
 - 世界 BOSS 專用（使用者 2026-12-27）：和功夫聖誕老人一樣沒有野外生怪點與掉落，由 GM 在 data/world-boss-list.js 的選單選用，血量與獎勵由 GM 設定。
 - data/duel-bosses-frames.js（產生檔，不要手改）與 data/duel-bosses.js，載入在 kungfu-santa-battle.js 後，要在 dungeon-monster-data.js、npc-effect-data.js、combat-sound-data.js 之後。
-- 編號＝外觀：990940 蒼瞳白龍（Lv.138，選單參考血量 800,000）、990941 紫晶魔導士（Lv.100，500,000）；特效 990942 蒼光爆裂、990943 暗晶魔爆。
+- 編號＝外觀：990940 蒼瞳白龍（Lv.138，選單參考血量 800,000）、990941 紫晶魔導士（Lv.100，500,000）。
 - 蒼瞳白龍招式：雷翼風暴（血量 50% 以下，自身周圍）、蒼光吐息（8 格內鎖定）、裂空龍爪（近身）。數值照巨大飛龍 107035，只提高血量與魔力，移動 480 毫秒一格。
 - 紫晶魔導士招式：千星魔陣（60% 以下，自身周圍）、暗晶魔爆（8 格內鎖定）、魔法封印（4 秒）、魔杖重擊。
 - 體型（使用者：參考聖誕 BOSS、要大一些）：魔導士本體約 200 高（聖誕老人 192），白龍含翅膀約 340 高。大小在 build.py 兩個 pack_ready 的最後一個參數。
 - 動作：白龍照巨大飛龍外觀 10573 的格數與節奏（待機 8、飛行 4、攻擊 6、特殊 14）；魔導士照新版巫妖外觀 16578（待機 12、移動 8、攻擊 7、施法 13）。影格第 10 欄 [圖集倍率,鏡射] 走高解析圖集路徑（island-monsters.js 的 hd／warm）。
 - island-monsters.js spriteFrame：高解析影格走路不套 walkOffset 位移修正，因為圖集本來就以腳底對齊。
-- 圖片（不進 git，需上傳 Storage 的 tianmo-assets）：assets/native-monsters/duel-dragon.webp、duel-mage.webp、assets/skill-effects/duel-frost.webp、duel-dark.webp。待上傳副本 assets/_upload-duel-bosses/。
+- 圖片（不進 git，需上傳 Storage 的 tianmo-assets）：assets/native-monsters/duel-dragon.webp、duel-mage.webp。待上傳副本 assets/_upload-duel-bosses/。
 - 產生器 tools/duel-bosses/（README.txt）；測試 tools/duel-bosses.test.cjs。
+
+【2026-12-27 蒼光吐息、暗晶魔爆換成使用者提供的技能圖（v20261227e）】
+- data/duel-skill-art.js（產生檔）→ data/duel-skill-effects.js（window.DuelSkills）→ data/duel-bosses.js，依此順序載入。
+- 用法同 santa-ki-effects.js：招式範本加 ki:'breath' 或 'burst'，出招時由 island-monsters.js playKi 播放，island-monsters.js 的 kiArt 決定由 SantaKi 或 DuelSkills 畫；其他玩家由 arena-battle.js play 同步。
+- 命中時點在 DuelSkills.HIT（吐息 .52、魔爆 .5），duel-bosses.js 直接引用。動作時間：吐息 2400 毫秒、魔爆 2200 毫秒。傷害、範圍、冷卻沒有改。
+- 吐息姿勢（clip breath）：除了正上與正下，六個方向都用新圖（面右，朝左時鏡射）；正上與正下沒有對應的圖，沿用八方向的特殊動作，光束照樣從嘴邊射向目標。
+- 魔爆：目標腳下七個階段，前半是預警法陣，命中時噴發光柱。
+- arena-battle.js keepArt 會呼叫 DuelSkills.preload 先下載圖。
+- 圖片（不進 git，需上傳 Storage）：assets/native-monsters/duel-dragon-breath.webp、assets/skill-effects/duel-breath.webp、duel-burst.webp。duel-frost.webp 已不使用。產生器 tools/duel-bosses/skills.py。
+
+【2026-12-27 其餘五招換成使用者提供的技能圖（v20261227e）】
+- 雷翼風暴 storm、裂空龍爪 claw、千星魔陣 stars、魔法封印 seal、魔杖重擊 slam：同樣用 ki 播放，動作 clip 與 ki 同名，影格在 duel-bosses.js 的 PLAN 組成，圖集座標在 DUEL_SKILL_ART.more。
+- 方向用 DuelSkills.flip(ki,方向)：1 原圖、-1 鏡射、0 沿用八方向圖（只有爪、封印、重擊朝正上時）。魔杖重擊原圖朝左砸，鏡射方向相反；重擊的前 400 毫秒借用魔法封印的舉杖姿勢。
+- 雷翼風暴與千星魔陣以 BOSS 自己為中心，其餘以目標為中心。千星魔陣的六格圖已對位並挖空人物，必須和 stars 姿勢用同一個鏡射。
+- 命中時點：storm .45、claw .45、stars .55、seal .5、slam .45。傷害、範圍、冷卻沒有改；有 ki 的招式狂暴時不縮短動作時間。
+- 舊的千星魔陣特效 990943（duel-dark.webp、fx.py）已移除。
+- 圖片（不進 git，需上傳 Storage）：assets/native-monsters/duel-dragon-skills.webp、duel-mage-skills.webp、assets/skill-effects/duel-storm.webp、duel-claw.webp、duel-stars.webp、duel-seal.webp、duel-slam.webp。產生器 tools/duel-bosses/skills2.py。
