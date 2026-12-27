@@ -948,3 +948,16 @@ NPC 穿衣服（2026-11-13）：
 【2026-12-27 測試修正】
 - 更新 morph-ground、negative-status、creation-dice、doll-evolution、element-arrows、item-properties、player-appearance、render-status、player-skill-icons、npc-social、crafting-visibility、diamond-commerce、asset-cache、region-background 的測試環境與預期值，遊戲程式未改。
 - asset-cache 需要 playwright-core 與 Chrome／Edge（可用 CHROME_BIN 指定）；region-background 的繪圖項目需要 @napi-rs/canvas、sharp。套件用 NODE_PATH 指到安裝位置，沒裝時標示略過，不算通過。
+
+【2026-12-27 同帳號依數量共用變身／娃娃／武魂、批量開箱彙總（v20261227l）】
+- account-collections.js：users(kind,id)＝其他角色使用中的份數；reserved(kind,id,持有數)＝份數已達持有數才算佔用（寵物每種一隻，不傳持有數）。reconcile 同一種最多保留「持有數」個角色的使用狀態。
+- 持有數＝存檔數量＋雲端轉蛋數量。cloud-account.js accountPrizes(kind,id) 查整個帳號的轉蛋數量，還沒載入回傳 null，此時 reconcile 不清除使用狀態（登入先整理、進入角色前才載入轉蛋數量）。
+- 可消耗數量＝存檔數量－所有角色使用中的份數：tdj-systems.js dollsInUse／soulsInUse／freeDolls、transform-cards.js fusionRecipe、soul-rings.js candidates。轉蛋數量不能當材料，規則不變。
+- 批量開箱：db-game-rules.js useAllBoxes 用 boxBatch 彙總，結束後 showBoxRewards 列出全部道具（#box-rewards，樣式在 awakening.css），#log 只記一筆完整總結。單個開啟不變。
+- 測試：tools/account-copies.test.cjs、tools/box-batch.test.cjs。
+
+【2026-12-27 BOSS 附魔石同帳號共用（v20261227l）】
+- 正本仍是角色清單的 bossEnchant={stones,weapons,shared}；shared:1 表示 stones 已是全帳號共用的一份。weapons（舊附魔紀錄）各角色自己的；已附在武器上的附魔仍跟著武器。
+- account-collections.js reconcile：第一次把各角色 stones 相加並標記 shared，之後取最大值，不會重複加總。shareStones 由 entry-flow.js saveActiveCharacter 呼叫，和背包同一次存檔寫給所有角色。
+- 刪除最後一個角色時，附魔石隨本機封存保留；雲端封存（tm_preserve_account_collections）沒有附魔石，換裝置重建角色時不會帶回。
+- 測試：tools/account-copies.test.cjs。

@@ -7,7 +7,7 @@ window.TdjSystems = (() => {
   const wuhunById = new Map(wuhunData.map(w => [w.id, w]));
   let restoredEnchant = null;
   let owner = '', state = null;
-  const blank = () => ({petActives:[],pets:{},dolls: {owned: {}, active: null}, enchant: {stones: {}, weapons: Object.create(null)}, wuhun: {owned: {}, active: null, ringSlots:Array(6).fill(null), ringV:2, rings: {}}});
+  const blank = () => ({petActives:[],pets:{},dolls: {owned: {}, active: null}, enchant: {stones: {}, weapons: Object.create(null), shared: 1}, wuhun: {owned: {}, active: null, ringSlots:Array(6).fill(null), ringV:2, rings: {}}});
   // 魂槽升階（2026-11-15 使用者設計）：品級順序；第 i 槽只能獻祭第 i 階武魂（放入即消耗、不能拿回、不給能力）；裝備第 N 階武魂要前 N 槽都已獻祭
   const WUHUN_TIERS = ['下品', '上品', '極品', '千年', '萬年', '上古', '四神獸'];
   function ringMissing(w) { const t = WUHUN_TIERS.indexOf(w?.tier); const out = []; for (let i = 0; i < Math.min(Math.max(t, 0), 6); i++) if (state.wuhun.ringSlots[i] == null) out.push(WUHUN_TIERS[i]); return out; }
@@ -943,7 +943,7 @@ window.TdjSystems = (() => {
   function summon(id) {
     if (!playing()) return false;
     const d = dollById.get(+id); if (!d || !dollOwned(id)) { toast('還沒有這隻魔法娃娃。'); return false; }
-    if (window.AccountCollections.reserved('dolls',id)) { toast('此娃娃正被同帳號的其他角色使用。'); return false; }
+    if (window.AccountCollections.reserved('dolls',id,dollOwned(id))) { toast('持有的 ' + dollOwned(id) + ' 隻都由同帳號的其他角色使用中，再取得 1 隻就能同時召喚。'); return false; }
     if (d.materials?.length && !payDoll(d)) { toast('召喚需要 ' + matText(d) + '，材料不足（魔法結晶體可向雜貨商購買）。'); return false; }
     state.dolls.active = String(id); state.dolls.magicBarrierSpent=false; state.dolls.until = Date.now() + (d.time || 1800) * 1000; save(); refreshSoulStats(); render();
     toast('召喚 ' + d.name.replace(/^.*：/, '') + '（' + (d.effects.slice(0, 3).join('、') || '無能力') + '）'); return true;
@@ -981,7 +981,9 @@ window.TdjSystems = (() => {
     return (SPLIT_POTIONS[tier] || 1) + Math.floor(EVOLVE_COST.slice(0, k).reduce((a, b) => a + b, 0) / 2);
   }
   const potionCount = () => (window.OwnedInventory?.items || []).filter(e => e.key === POTION_KEY && !e.slot).reduce((n, e) => n + e.count, 0);
-  const freeDolls = id => (state.dolls.owned[id] || 0) - (String(state.dolls.active) === String(id) || window.AccountCollections.reserved('dolls',id) ? 1 : 0);
+  // 可消耗數量：每個使用中的角色（含自己）各保留 1 隻。
+  const dollsInUse = id => Number(String(state.dolls.active) === String(id)) + window.AccountCollections.users('dolls',id);
+  const freeDolls = id => (state.dolls.owned[id] || 0) - dollsInUse(id);
   const DOLL_FUSION_RATES = [60, 40, 25, 12, 5, 1];
   const DOLL_FUSION_COST = 4;
   function fusionMaterials(candidates,selection,cost){
@@ -1007,7 +1009,7 @@ window.TdjSystems = (() => {
     if (!Number.isInteger(tier) || !rate || !tiers?.[tier+1] || !ensure()) return null;
     const candidates=dollFusionPool(tier).filter(doll=>dollOwned(doll.id)>0).map(doll=>({
       id:doll.id,item:doll,owned:dollOwned(doll.id),count:Math.max(0,freeDolls(doll.id)),
-      inUse:String(state.dolls.active)===String(doll.id)||window.AccountCollections.reserved('dolls',doll.id)
+      inUse:dollsInUse(doll.id)>0
     })).sort((a,b)=>b.count-a.count);
     return {from:tiers[tier].tier,to:tiers[tier+1].tier,rate,candidates,available:candidates.reduce((n,row)=>n+row.count,0)};
   }
@@ -1045,7 +1047,7 @@ window.TdjSystems = (() => {
     if (!playing()) return false;
     const d = dollById.get(+id), info = evolveInfo(id);
     if (!d || !info) { toast('這隻娃娃已達最高階。'); return false; }
-    if (freeDolls(d.id) < 1) { toast(state.dolls.owned[d.id] ? '召喚中的娃娃不能進化，請先解除召喚。' : '還沒有這隻魔法娃娃。'); return false; }
+    if (freeDolls(d.id) < 1) { toast(state.dolls.owned[d.id] ? '召喚中的娃娃不能進化，同帳號其他角色使用中的也會保留。' : '還沒有這隻魔法娃娃。'); return false; }
     if (potionCount() < info.potions) { toast('進化需要魔法娃娃成長藥劑 ' + info.potions + ' 瓶（目前 ' + potionCount() + ' 瓶）。'); return false; }
     if (!takePotions(info.potions)) { toast('儲存失敗，進化未進行。'); return false; }
     const ok = Math.random() * 100 < info.rate;
@@ -1061,7 +1063,7 @@ window.TdjSystems = (() => {
   function splitDoll(id) {
     if (!playing()) return false;
     const d = dollById.get(+id); if (!d) return false;
-    if (freeDolls(d.id) < 1 || (state.dolls.owned[d.id] || 0) < 2) { toast('每種娃娃至少要保留 1 隻才能分解。'); return false; }
+    if (freeDolls(d.id) < 1 || (state.dolls.owned[d.id] || 0) < 2) { toast('每種娃娃至少要保留 1 隻，各角色使用中的也不能分解。'); return false; }
     const n = splitPotions(d.id);
     state.dolls.owned[d.id]--;
     if (!OwnedInventory.receive('etcitem', DOLL_POTION, n)) { state.dolls.owned[d.id]++; toast('背包空間不足或儲存失敗，娃娃未分解。'); return false; }
@@ -1144,7 +1146,7 @@ window.TdjSystems = (() => {
     if (cur >= e.levels.length) { toast('已經是最高階 ' + e.levels[cur - 1].name + '。'); return false; }
     const next = e.levels[cur];
     const previous = state.enchant;
-    state.enchant = {stones:{...previous.stones}, weapons:{...previous.weapons}};
+    state.enchant = {...previous, stones:{...previous.stones}, weapons:{...previous.weapons}};
     state.enchant.stones[id]--; if (!state.enchant.stones[id]) delete state.enchant.stones[id];
     const ok = Math.random() * 100 < next.rate;
     const saved = ok ? setWeaponSoul(weapon.uid, {id: e.id, lv: cur + 1}) : window.GameEntry.saveActive();
@@ -1236,7 +1238,8 @@ window.TdjSystems = (() => {
   //  下品3→白、上品3→綠、極品5→藍、千年5→紅、萬年8→紫、上古10→金。裝備中的那隻不會被拿去提煉。原本直接獻祭武魂的方式取消。
   const RING_COST=[3,3,5,5,8,10],RING_COLOR=['白色','綠色','藍色','紅色','紫色','金色'];
   const RING_CRYSTALS=[0,5000,10000,10000,10000,10000],RING_PREVIOUS=[0,0,1,2,3,5],SOUL_CRYSTAL='etcitem:39287';
-  function spareOf(t){const tier=WUHUN_TIERS[t];return wuhunData.filter(w=>w.tier===tier).map(w=>({w,n:(state.wuhun.owned[w.id]||0)-(String(state.wuhun.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id)?1:0)})).filter(x=>x.n>0);}
+  const soulsInUse = id => Number(String(state.wuhun.active) === String(id)) + window.AccountCollections.users('wuhun',id);
+  function spareOf(t){const tier=WUHUN_TIERS[t];return wuhunData.filter(w=>w.tier===tier).map(w=>({w,n:(state.wuhun.owned[w.id]||0)-soulsInUse(w.id)})).filter(x=>x.n>0);}
   function ringRecipe(t){
     if(!ensure()||!Number.isInteger(t)||t<0||t>=RING_COST.length)return null;
     return {
@@ -1277,8 +1280,8 @@ window.TdjSystems = (() => {
   function soulFusionRecipe(t){
     if(!ensure()||!Number.isInteger(t)||t<0||t>=SOUL_FUSION_RATES.length)return null;
     const candidates=wuhunData.filter(w=>w.tier===WUHUN_TIERS[t]&&soulOwned(w.id)>0).map(w=>{
-      const inUse=String(state.wuhun.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id);
-      return {id:w.id,item:w,owned:soulOwned(w.id),count:Math.max(0,(state.wuhun.owned[w.id]||0)-Number(inUse)),inUse};
+      const inUse=soulsInUse(w.id);
+      return {id:w.id,item:w,owned:soulOwned(w.id),count:Math.max(0,(state.wuhun.owned[w.id]||0)-inUse),inUse:inUse>0};
     }).sort((a,b)=>b.count-a.count);
     return {from:WUHUN_TIERS[t],to:WUHUN_TIERS[t+1],rate:SOUL_FUSION_RATES[t],candidates,available:candidates.reduce((n,row)=>n+row.count,0)};
   }
@@ -1311,7 +1314,7 @@ window.TdjSystems = (() => {
     const w=wuhunById.get(+id),s=state.wuhun,slot=WUHUN_TIERS.indexOf(w?.tier);
     if(!w||slot<0||slot>=6){toast('四神獸武魂不能當祭品。');return false;}
     for(let i=0;i<slot;i++)if(s.ringSlots[i]==null){toast('要先在第 '+(i+1)+' 槽獻祭'+WUHUN_TIERS[i]+'武魂。');return false;}
-    const spare=(s.owned[w.id]||0)-(String(s.active)===String(w.id)||window.AccountCollections.reserved('wuhun',w.id)?1:0);
+    const spare=(s.owned[w.id]||0)-soulsInUse(w.id);
     if(spare<1){toast(String(s.active)===String(w.id)?'裝備中的這隻不能獻祭，請先卸下或再取得一隻。':'沒有可獻祭的'+w.name+'。');return false;}
     const old=JSON.parse(JSON.stringify(state));
     s.owned[w.id]--;if(!s.owned[w.id])delete s.owned[w.id];s.ringSlots[slot]=w.id;
@@ -1327,7 +1330,7 @@ window.TdjSystems = (() => {
   function equipWuhun(id) {
     if (!playing()) return false;
     const w = wuhunById.get(+id); if (!w || !soulOwned(id)) { toast('還沒有這個武魂。'); return false; }
-    if (window.AccountCollections.reserved('wuhun',id)) { toast('此武魂正被同帳號的其他角色使用。'); return false; }
+    if (window.AccountCollections.reserved('wuhun',id,soulOwned(id))) { toast('持有的 ' + soulOwned(id) + ' 個都由同帳號的其他角色使用中，再取得 1 個就能同時裝備。'); return false; }
     const missing = ringMissing(w); if (missing.length) { toast('裝備' + w.tier + '武魂前，要先在魂槽放入：' + missing.map(t => RING_COLOR[WUHUN_TIERS.indexOf(t)]).join('、') + '魂環（武魂提煉取得）。'); return false; }
     state.wuhun.active = String(id); save(); refreshSoulStats();render(); flash(wuhunImage(w),{skipOnMobile:true});
     window.dispatchEvent?.(new Event('wuhun-equipment-change'));
@@ -1365,12 +1368,13 @@ window.TdjSystems = (() => {
     get petIds(){return ensure()?Object.keys(state.pets).map(Number).filter(id=>!state.pets[id].absorbed):[];},
     get petActives(){return ensure()?state.petActives.slice():[];},
     useItem,
-    invalidateSavedState(id){if(owner===id)owner='';},
+    // 重新讀檔時沿用目前的附魔石，不退回進入遊戲當下的數量。
+    invalidateSavedState(id){if(owner!==id)return;if(state&&restoredEnchant?.owner===id)restoredEnchant.value=state.enchant;owner='';},
     isEnchantLoot, creditEnchantLoot,
     restoreEnchant(id,value){restoredEnchant={owner:id,value};owner='';},
     get enchantSnapshot(){return ensure() ? state.enchant : undefined;},
     dolls: {draw: drawDoll, summon, dismiss, image: dollImage, owned: id => (ensure(),dollOwned(id)), get active() { return get().dolls.active; }, get activeImage() { return dollImage(dollById.get(+get().dolls.active)); }, consumeMagicBarrier:consumeDollBarrier, get magicBarrierReady(){return !get().dolls.magicBarrierSpent&&!!window.DollEffects?.hasBuff('魔法屏障');},
-      evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, potionDrop, potions: () => (ensure(), potionCount()),
+      evolve: evolveDoll, split: splitDoll, evolveInfo, splitPotions, free: id => (ensure(), freeDolls(id)), potionDrop, potions: () => (ensure(), potionCount()),
       fusionMaterials, fuse: fuseDolls, fusionRecipe: dollFusionRecipe, fusionCost:DOLL_FUSION_COST, fusionRates:DOLL_FUSION_RATES},
     enchant: {enchant, current: currentEnchant, image: enchantImage, effectText: id => ENCHANT_FX[+id]?.text || '', soulOf: soulInfo, soulLabel: entry => { const s = soulInfo(entry); return s ? s.level.name + '（攻擊發動 ' + s.level.proc + '%）' : ''; }, stones: id => get().enchant.stones[id] || 0},
     wuhun: {fuseSoul,fusionRecipe:soulFusionRecipe,fusionCost:5,fusionRates:SOUL_FUSION_RATES,changeRings,ringRecipe,ringCost:RING_COST,ringColor:RING_COLOR,rings:()=>(ensure(),{...state.wuhun.rings}),spare:t=>(ensure(),spareOf(+t).reduce((n,x)=>n+x.n,0)),tiers:WUHUN_TIERS,ringMissing:id=>(ensure(),ringMissing(wuhunById.get(+id))),get ringState(){ensure();return JSON.parse(JSON.stringify({slots:state.wuhun.ringSlots}));},get: getWuhun, equip: equipWuhun, unequip: unequipWuhun, image: wuhunImage, baseGfx: wuhunBaseGfx, owned: id => (ensure(),soulOwned(id)), get active() { return get().wuhun.active; }},

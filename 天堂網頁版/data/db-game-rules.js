@@ -327,6 +327,7 @@ const DBGameRules = (() => {
     for(const reward of selected)if(!add(next,keyFor(reward.id),reward.count,reward.enchant,reward.bless))return false;
     if(!OwnedInventory.applyChange(next))return false;
     boxRolls.delete(cacheKey);
+    if(boxBatch){for(const reward of selected)collectBoxReward(reward.id,reward.count,reward.enchant);return true;}
     document.querySelector('#log').textContent='開啟 '+entry.item.name+'，獲得 '+selected.map(r=>byId.get(r.id)?.name+' × '+r.count).join('、');
     return true;
   }
@@ -337,7 +338,28 @@ const DBGameRules = (() => {
     if(typeof REMOVED_ITEM_IDS==='undefined'||!REMOVED_ITEM_IDS.has(row.get_item_id))usableBoxIds.add(row.box_item_id);
   }
   const canUseAllBoxes=entry=>entry?.item?.kind==='etcitem'&&!entry.slot&&usableBoxIds.has(entry.item.id);
-  let usingAllBoxes=false;
+  let usingAllBoxes=false,boxBatch=null;
+  // 批量開啟：先彙總，結束後一次列出。逐筆寫 #log 時，同一段執行中只有最後一筆會進對話框。
+  function collectBoxReward(id,count,enchant=0){
+    const key=id+'/'+(enchant||0),old=boxBatch.get(key);
+    if(old)old.count+=count;else boxBatch.set(key,{id,count,enchant:enchant||0});
+  }
+  const boxRewardName=reward=>(reward.enchant?(reward.enchant>0?'+':'')+reward.enchant+' ':'')+(byId.get(reward.id)?.name||'道具 '+reward.id);
+  function showBoxRewards(name,used,total,rewards){
+    document.getElementById('box-rewards')?.remove();
+    const dialog=document.createElement('dialog'),list=uiElement('ul',''),close=uiElement('button','','確定');
+    dialog.id='box-rewards';dialog.setAttribute('aria-label','批量開啟結果');
+    for(const reward of rewards){
+      const row=uiElement('li',''),item=byId.get(reward.id),icon=document.createElement('img');
+      icon.alt='';if(item?.icon)icon.src=item.icon;else icon.hidden=true;
+      icon.onerror=()=>{icon.style.visibility='hidden';};
+      row.append(icon,uiElement('span','',boxRewardName(reward)),uiElement('strong','','×'+reward.count.toLocaleString()));list.append(row);
+    }
+    close.type='button';close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+    dialog.append(uiElement('h2','','批量開啟結果'),
+      uiElement('p','',name+' 已開啟 '+used+'／'+total+(used<total?'，其餘 '+(total-used)+' 個留在背包。':'。')+'共獲得 '+rewards.length+' 種道具：'),list,close);
+    document.body.append(dialog);dialog.showModal();
+  }
   async function useAllBoxes(uid){
     const entry=OwnedInventory.items.find(row=>row.uid===uid);
     const owner=OwnedInventory.owner;
@@ -345,19 +367,29 @@ const DBGameRules = (() => {
     if(usingAllBoxes||!canUseAllBoxes(entry)||!canContinue())return;
     const batch=OwnedInventory.snapshot.filter(row=>row.key===entry.key&&!row.slot);
     const total=batch.reduce((sum,row)=>sum+row.count,0);
+    const rewards=new Map();
     let used=0;
     usingAllBoxes=true;
     try{
       batchLoop:
       for(const row of batch){
         for(let remaining=row.count;remaining>0;remaining--){
-          if(!canContinue()||!OwnedInventory.use(row.uid))break batchLoop;
+          if(!canContinue())break batchLoop;
+          // 只在這次同步開箱期間彙總，等待畫面更新時手動開的箱子不混入。
+          let opened=false;boxBatch=rewards;
+          try{opened=OwnedInventory.use(row.uid);}finally{boxBatch=null;}
+          if(!opened)break batchLoop;
           used++;
           if(used<total&&used%10===0)await new Promise(resolve=>setTimeout(resolve,0));
         }
       }
       if(window.activeCharacterId===owner&&window.gameFlowState==='playing'){
-        toast(entry.item.name+' 已使用 '+used+'／'+total+(used<total?'，其餘留在背包。':'。'));
+        const list=[...rewards.values()];
+        if(!list.length)toast(entry.item.name+' 已使用 '+used+'／'+total+(used<total?'，其餘留在背包。':'。'));
+        else{
+          logMessage('開啟 '+entry.item.name+' × '+used+'，獲得 '+list.map(r=>boxRewardName(r)+' × '+r.count).join('、')+(used<total?'。其餘 '+(total-used)+' 個留在背包。':''));
+          showBoxRewards(entry.item.name,used,total,list);
+        }
       }
     }finally{
       usingAllBoxes=false;
@@ -371,6 +403,7 @@ const DBGameRules = (() => {
     if(--next[slot].count===0)next.splice(slot,1);
     if(!add(next,keyFor(unlockedId),1)){toast('背包空間不足，寶箱與龜裂之核未消耗。');return false;}
     if(!OwnedInventory.applyChange(next))return false;
+    if(boxBatch){collectBoxReward(unlockedId,1);return true;}
     toast('已解鎖 '+byId.get(unlockedId).name+'，再次使用寶箱可領取獎勵。');
     return true;
   }

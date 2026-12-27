@@ -25,6 +25,15 @@
    if(Number.isSafeInteger(count)&&count>0)owned[id]=Math.min(2147483647,(owned[id]||0)+count);
   return owned;
  }
+ // 帳號持有數＝存檔數量＋雲端轉蛋數量；雲端數量未知時回傳 null。至少算 1，持有與否由各系統自己判斷。
+ function copies(kind,id,owned){
+  const cloud=window.TmCloud?.accountPrizes;
+  let total=cloud?cloud({cards:'style',dolls:'doll',wuhun:'wuhun'}[kind],id):0;
+  if(total===null)return null;
+  for(const [key,count] of Object.entries(owned||{}))
+   if(String(kind==='dolls'?dollId(key):key)===id)total+=count;
+  return Math.max(1,total);
+ }
  function sharedPets(sources){
   const pets={};
   for(const source of sources)for(const [id,pet] of Object.entries(window.MonsterPetCollars?.profiles(source?.pets)||{})){
@@ -37,6 +46,24 @@
     ...(cooldownUntil?{cooldownUntil}:{})};
   }
   return pets;
+ }
+ // BOSS 附魔石：正本在角色清單的 bossEnchant（和背包同一次存檔）。shared:1＝數量已是全帳號共用的一份。
+ // 第一次合併把各角色原有數量相加；已有共用數量後改取最大值，避免重複加總。weapons 是各角色的舊附魔紀錄，不共用。
+ function sharedStones(characters,archived){
+  const sources=characters.filter(Boolean).map(row=>row.bossEnchant??read('tdj',row.id)?.enchant);
+  if(archived?.tdj?.enchant?.shared===1)sources.push(archived.tdj.enchant);
+  if(!sources.some(Boolean))return null;
+  if(sources.some(value=>value?.shared===1))return maxCounts(sources.map(value=>value?.stones));
+  const total={};
+  for(const source of sources)for(const [id,count] of Object.entries(source?.stones||{}))
+   if(Number.isSafeInteger(count)&&count>0)total[id]=Math.min(2147483647,(total[id]||0)+count);
+  return total;
+ }
+ const withStones=(row,stones)=>({...row,bossEnchant:{weapons:{},...(row.bossEnchant??read('tdj',row.id)?.enchant),stones:{...stones},shared:1}});
+ // 存檔時把目前角色的附魔石數量寫給同帳號其他角色。
+ function shareStones(characters,index){
+  const enchant=characters[index]?.bossEnchant;
+  return enchant?.shared===1?characters.map((row,i)=>row&&i!==index?withStones(row,enchant.stones):row):characters;
  }
  function reconcile(characters,account){
   const participants=characters.filter(Boolean);
@@ -53,7 +80,7 @@
      rings:maxCounts(sources.map(value=>value?.wuhun?.rings)),
      ringSlots:Array.from({length:6},(_,i)=>sources.find(value=>value?.wuhun?.ringV===2&&value.wuhun.ringSlots?.[i]!=null)?.wuhun.ringSlots[i]??null)}
    };
-   const occupied={cards:new Set(),dolls:new Set(),wuhun:new Set(),pets:new Set()};
+   const occupied={cards:new Map(),dolls:new Map(),wuhun:new Map(),pets:new Set()};
    participants.forEach((row,i)=>{
     const next=withShared(kind,values[i],shared);
     if(kind==='tdj'){
@@ -66,13 +93,16 @@
     for(const [slot,record] of kind==='cards'?[['cards',next]]:[['dolls',next.dolls],['wuhun',next.wuhun]]){
      if(record.active==null)continue;
      const id=String(slot==='dolls'?dollId(record.active):record.active);
-     if(occupied[slot].has(id))record.active=null;
-     else occupied[slot].add(id);
+     // 同一種有幾隻就能給幾個角色同時使用；雲端轉蛋數量還沒載入時先不清除，進入角色前會再整理一次。
+     const used=occupied[slot].get(id)||0,limit=copies(slot,id,kind==='cards'?shared.owned:shared[slot].owned);
+     if(limit!==null&&used>=limit)record.active=null;
+     else occupied[slot].set(id,used+1);
     }
     if(JSON.stringify(next)!==JSON.stringify(values[i]))write(kind,row.id,next);
    });
   }
-  return characters.map(row=>row?{...row,collection}:row);
+  const stones=sharedStones(characters,archived);
+  return characters.map(row=>row?{...(stones?withStones(row,stones):row),collection}:row);
  }
  function save(kind,id,value){
   write(kind,id,value);
@@ -94,19 +124,23 @@
   }
   return false;
  }
- function reserved(kind,id){
+ // 同帳號其他角色中，有幾個正在使用這一種。
+ function users(kind,id){
   const isDoll=kind==='dolls';
   const canonical=value=>isDoll?dollId(value):value;
-  return !!id&&rows().some(row=>{
+  return !id?0:rows().filter(row=>{
    if(row.id===window.activeCharacterId)return false;
    const saved=read(kind==='cards'?'cards':'tdj',row.id);
    if(kind==='pets')return (saved?.petActives??[saved?.petActive]).includes(id);
-   const active=kind==='cards'?saved?.active:kind==='pets'?saved?.petActive:saved?.[kind]?.active;
+   const active=kind==='cards'?saved?.active:saved?.[kind]?.active;
    return active!=null&&String(canonical(active))===String(canonical(id));
-  });
+  }).length;
  }
+ // owned＝帳號持有數量；其他角色用掉的份數達到持有數才算被佔用。寵物每種只有一隻，不傳數量。
+ const reserved=(kind,id,owned=1)=>users(kind,id)>=Math.max(1,owned);
  function archive(row){
-  localStorage.setItem(archiveKey(),JSON.stringify({collection:row.collection,cards:read('cards',row.id),tdj:read('tdj',row.id)}));
+  const tdj=read('tdj',row.id);
+  localStorage.setItem(archiveKey(),JSON.stringify({collection:row.collection,cards:read('cards',row.id),tdj:row.bossEnchant?{...tdj,enchant:row.bossEnchant}:tdj}));
  }
  function finishRestore(account){localStorage.removeItem(archiveKey(account));}
  window.addEventListener('storage',event=>{
@@ -115,5 +149,5 @@
   if(event.key===prefixes.cards+id)window.TransformCards?.invalidateSavedState(id);
   if(event.key===prefixes.tdj+id)window.TdjSystems?.invalidateSavedState(id);
  });
- window.AccountCollections={reconcile,save,commit,reserved,archive,finishRestore,collection:characters=>[...new Set(characters.filter(Boolean).flatMap(row=>row.collection||[]))]};
+ window.AccountCollections={reconcile,shareStones,save,commit,users,reserved,archive,finishRestore,collection:characters=>[...new Set(characters.filter(Boolean).flatMap(row=>row.collection||[]))]};
 })();

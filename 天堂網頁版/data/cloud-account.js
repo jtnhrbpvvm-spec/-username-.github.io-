@@ -993,6 +993,11 @@ const TmCloud=(()=>{
   if(!user||prizeOwner?.account!==user.id||prizeOwner.characterId!==window.activeCharacterId)return 0;
   return prizeCounts.get(kind+':'+id)||0;
  }
+ // 整個帳號的轉蛋數量（各角色共用），進入角色前也能查；還沒載入時回傳 null。
+ function accountPrizes(kind,id){
+  if(config.economyEnabled!==true)return 0;
+  return user&&prizeOwner?.account===user.id?prizeCounts.get(kind+':'+id)||0:null;
+ }
  const pendingKey=(uid,characterId)=>'lineage-cloud-gacha:'+uid+':'+characterId;
  function pendingGacha(){
   if(!economyEnabled())return null;
@@ -1441,7 +1446,7 @@ const TmCloud=(()=>{
   },
   get gmMailClaiming(){return gmMailClaimOwner!==null&&gmMailClaimOwner===window.activeCharacterId;},
   get mercenaryEnabled(){return mercenaryEnabled();},get signedIn(){return !!user;},get offlineOnly(){return offlineOnly;},
-  absorbShopPet,promoteCloudPet,useShopPetXpCard,renameShopPet,shopPetState,pendingShopPetDraw,drawShopPet,offlineHuntEnabled,offlineHunt,exchange,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,getGMInbox,getGMInboxSummary,deleteGMInboxMessage,claimGMInboxMessage,getAccountCheckIn,claimAccountCheckIn,
+  absorbShopPet,promoteCloudPet,useShopPetXpCard,renameShopPet,shopPetState,pendingShopPetDraw,drawShopPet,offlineHuntEnabled,offlineHunt,exchange,myTradeAccess,tradeRestrictionMessage,getGachaEconomy,pendingGacha,drawGacha,prizeOwned,accountPrizes,getGMInbox,getGMInboxSummary,deleteGMInboxMessage,claimGMInboxMessage,getAccountCheckIn,claimAccountCheckIn,
   getMercShopPoints,pendingMercTicket,redeemMercTicket,deliverMercTicketsToBag,getDailyWalletStatus,openDailyWalletChest,
    monsterCards,get cardPackEnabled(){return cardPackEnabled();},buyCardPack,openCardPack,cardPackStatus,cardPackSaleStatus,pendingCardPackBuy,pendingCardPackOpen,collectEquipment,getMercBoard,getMyMercRegistration,registerMerc,hireMerc,dismissMerc,pendingMercHire,getMercMission,actMercMission,pendingMercMission,buyDiamondShopItem,pendingDiamondShopItem};
 })();window.TmCloud=TmCloud;

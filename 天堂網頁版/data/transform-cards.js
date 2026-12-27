@@ -64,8 +64,8 @@ window.TransformCards = (() => {
     const rate = fusionRates[tier], grade = tier + 1;
     if (!Number.isInteger(tier) || !rate || !ensure() || !fusionPool(grade + 1).length) return null;
     const candidates=fusionPool(grade).filter(card=>ownedCount(card.n)>0).map(card=>{
-      const inUse=card.n===state.active||window.AccountCollections.reserved('cards',card.n);
-      return {id:card.n,item:card,owned:ownedCount(card.n),count:Math.max(0,(state.owned[card.n]||0)-Number(inUse)),inUse};
+      const inUse=Number(card.n===state.active)+window.AccountCollections.users('cards',card.n); // 每個使用中的角色各保留 1 張
+      return {id:card.n,item:card,owned:ownedCount(card.n),count:Math.max(0,(state.owned[card.n]||0)-inUse),inUse:inUse>0};
     }).sort((a,b)=>b.count-a.count);
     return {rate,available:candidates.reduce((n,row)=>n+row.count,0),candidates};
   }
@@ -158,7 +158,7 @@ window.TransformCards = (() => {
     if (!ensure()) { toast('請先進入遊戲角色。'); return false; }
     const card = byName.get(name);
     if (!card || !ownedCount(name)) { toast('還沒收集到這張變身卡。'); return false; }
-    if(window.AccountCollections.reserved('cards',name)){toast('此變身正被同帳號的其他角色使用。');return false;}
+    if(window.AccountCollections.reserved('cards',name,ownedCount(name))){toast('持有的 '+ownedCount(name)+' 張都由同帳號的其他角色使用中，再取得 1 張就能同時變身。');return false;}
     if(card.unavailable){toast('這個原始造型尚缺客戶端素材，暫時不能變身。');return false;}
     const level = Number(window.activeCharacterLevel) || 1;
     if (card.p && level < card.p.lv) { toast('等級 ' + card.p.lv + ' 以上才能變身為 ' + label(name) + '。'); return false; }

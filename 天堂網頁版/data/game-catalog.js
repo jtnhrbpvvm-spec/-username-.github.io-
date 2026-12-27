@@ -104,6 +104,11 @@ closePanel = function () {
   catalogClosePanel();
 };
 
+// 同帳號其他角色正在使用的份數（圖鑑持有數量後面的說明）
+function othersUsing(kind, id, unit) {
+  const count = window.AccountCollections.users(kind, id);
+  return count ? ' · 其他角色使用中 ' + count + ' ' + unit : '';
+}
 function catalogButton(label, action, className = '') {
   const button = uiElement('button', className, label);
   button.type = 'button';
@@ -1848,26 +1853,26 @@ function openGameCatalog(type) {
       }else abilities.append(uiElement('small','doll-no-evolution','目前沒有進階型態'));
       detail.append(info);
       const owned = TdjSystems.dolls.owned(row.id), active = String(TdjSystems.dolls.active) === String(row.id);
-      detail.append(uiElement('p', '', owned ? '擁有 ' + owned + ' 隻' + (active ? ' · 召喚中' : '') : '尚未擁有'));
-      const used=window.AccountCollections.reserved('dolls',row.id);
+      detail.append(uiElement('p', '', owned ? '擁有 ' + owned + ' 隻' + (active ? ' · 召喚中' : '') + othersUsing('dolls',row.id,'隻') : '尚未擁有'));
+      const used=window.AccountCollections.reserved('dolls',row.id,owned);
       const action = active ? catalogButton('解除召喚', () => { TdjSystems.dolls.dismiss(); refreshCards(); }, 'game-catalog-action')
         : catalogButton(used ? '使用中' : owned ? '召喚' : '擁有才能召喚', () => { if (TdjSystems.dolls.summon(row.id)) refreshCards(); }, 'game-catalog-action');
       action.disabled = !owned || (!active && used);
       detail.append(action);
       // 2026-11-22 娃娃進化／分解（使用者定案規則見 tdj-systems.js）
-      const evo = TdjSystems.dolls.evolveInfo(row.id), potions = TdjSystems.dolls.potions(), free = owned - (active ? 1 : 0);
+      const evo = TdjSystems.dolls.evolveInfo(row.id), potions = TdjSystems.dolls.potions(), free = TdjSystems.dolls.free(row.id);
       detail.append(uiElement('p', '', '魔法娃娃成長藥劑：' + potions + ' 瓶'));
       const evolveBtn = catalogButton(evo ? '進化（藥劑 ' + evo.potions + ' 瓶 · 成功 ' + evo.rate + '%）' : '已達最高階', () => { TdjSystems.dolls.evolve(row.id); updateCounts(); refreshCards(); }, 'game-catalog-action');
       evolveBtn.disabled = !evo || free < 1 || potions < evo.potions;
       if (evo) detail.append(uiElement('small', '', '進化成功變成「' + evo.next.name + '」；失敗只扣藥劑，娃娃保留。' + (active && free < 1 ? '召喚中的娃娃要先解除召喚。' : '')));
       const splitBtn = catalogButton('分解（得藥劑 ' + TdjSystems.dolls.splitPotions(row.id) + ' 瓶）', () => { TdjSystems.dolls.split(row.id); updateCounts(); refreshCards(); }, 'game-catalog-action');
-      splitBtn.disabled = owned < 2;
+      splitBtn.disabled = owned < 2 || free < 1;
       detail.append(evolveBtn, splitBtn, uiElement('small', '', '分解：每種娃娃至少保留 1 隻。藥劑也可打 BOSS（必掉 1～3 瓶）或一般怪物（0.3%）取得。'));
     } else if (type === 'enchant') {
       const e = row.e, stones = TdjSystems.enchant.stones(e.id), cur = TdjSystems.enchant.current();
       const mine = cur && cur.data.id === e.id ? cur.lv : 0;
       detail.append(uiElement('strong', '', e.boss + '的靈魂 · 技能「' + e.skill + '」'),
-        uiElement('p', '', '擁有附魔石 ' + stones + ' 個'),
+        uiElement('p', '', '擁有附魔石 ' + stones + ' 個（同帳號共用）'),
         uiElement('p', '', cur ? '目前武器：' + cur.weapon.item.name + ' · ' + cur.level.name : '目前武器沒有 BOSS 附魔'),
         uiElement('p', '', '發動效果：' + (TdjSystems.enchant.effectText(e.id) || '—')),
         uiElement('h4', '', '各階設定'));
@@ -1878,13 +1883,13 @@ function openGameCatalog(type) {
       detail.append(action);
     } else if (type === 'wuhun') {
       const w = row.w, owned = TdjSystems.wuhun.owned(w.id), active = String(TdjSystems.wuhun.active) === String(w.id);
-      const used=window.AccountCollections.reserved('wuhun',w.id);
+      const used=window.AccountCollections.reserved('wuhun',w.id,owned);
       soulStage.querySelector('.wuhun-stage-summary')?.remove();
       const summary=uiElement('div','wuhun-stage-summary'),badge=uiElement('span','wuhun-stage-badge',active?'目前已裝備':owned?'選取 · 已擁有 ×'+owned:'選取 · 尚未擁有');
       const stageAction=catalogButton(active?'卸下武魂':used?'使用中':owned?'裝備武魂':'尚未取得武魂',()=>{if(active)TdjSystems.wuhun.unequip();else TdjSystems.wuhun.equip(w.id);refreshCards();},'wuhun-stage-equip');stageAction.disabled=!active&&(used||!owned||SoulRings.need(w.id).length>0);
       summary.append(badge,uiElement('h3','',w.name),stageAction);soulStage.append(summary);
 
-      detail.append(uiElement('strong', '', w.tier + (w.desc ? ' · ' + w.desc : '')), uiElement('p', '', owned ? '擁有' + (active ? ' · 裝備中' : '') : '尚未擁有'), uiElement('h4', '', '武魂能力'));
+      detail.append(uiElement('strong', '', w.tier + (w.desc ? ' · ' + w.desc : '')), uiElement('p', '', owned ? '擁有 ' + owned + ' 個' + (active ? ' · 裝備中' : '') + othersUsing('wuhun',w.id,'個') : '尚未擁有'), uiElement('h4', '', '武魂能力'));
       for (const effect of w.fx) detail.append(uiElement('p', '', effect));
       // 魂槽升階（2026-11-15 使用者設計）：第 1～6 槽依序只能獻祭 下品／上品／極品／千年／萬年／上古 武魂（消耗、不能拿回、不給能力）；裝備第 N 階要前 N 槽都點亮
       const collection=uiElement('section','wuhun-ring-section');collection.append(uiElement('h4','','魂槽（放入魂環）'));
@@ -1909,10 +1914,10 @@ function openGameCatalog(type) {
       detail.append(action);
     } else {
       const card = row.card, owned = TransformCards.owned(row.name), active = TransformCards.active === row.name;
-      const used=window.AccountCollections.reserved('cards',row.name);
+      const used=window.AccountCollections.reserved('cards',row.name,owned);
       const rule = TransformCards.rules(card);
       detail.append(uiElement('strong', '', lineageWGrades[row.grade][0] + (rule ? ' · 等級 ' + rule.level + ' 以上' : ' · 建議等級 ' + card.lv)),
-        uiElement('p', '', owned ? '已收集 ' + owned + ' 張' + (active ? ' · 變身中' : '') : '尚未收集'),
+        uiElement('p', '', owned ? '已收集 ' + owned + ' 張' + (active ? ' · 變身中' : '') + othersUsing('cards',row.name,'張') : '尚未收集'),
         uiElement('h4', '', '變身能力'));
       for (const effect of card.fx) detail.append(uiElement('p', '', effect));
       detail.append(uiElement('small', '', card.bonusSource ? '能力：' + card.bonusSource : card.nativeComplete ? '能力：本機原始變身加成表' : card.src === '天堂W' ? '能力：天堂W 官方圖鑑（' + card.w + '）' : '能力：參考天堂W 同階平均'));

@@ -134,3 +134,11 @@ img[src*="awakening-stone.webp"]{object-fit:cover!important;image-rendering:auto
 #gear-drill .gear-drill-count input{box-sizing:border-box;width:6em;min-height:44px;padding:6px;font:inherit;color:inherit;background:#181614;border:1px solid #bc9954;border-radius:5px}
 #gear-drill .gear-drill-count select{width:auto;flex:1;min-height:44px}#gear-drill .gear-drill-count button{min-height:44px;background:#181614}
 #gear-drill .gear-drill-info{margin:8px 0 0}#gear-drill .gear-drill-report{max-height:20dvh;margin:6px 0 0;overflow-y:auto;color:#a9e6b5}#gear-drill .gear-drill-report:empty{display:none}
+/* 批量開箱結果 */
+#box-rewards{box-sizing:border-box;width:min(440px,94vw);max-height:88dvh;margin:auto;padding:18px;flex-direction:column;background:linear-gradient(#29221c,#14100e);color:#f5e2be;border:2px solid #c79b54;border-radius:12px;font:16px/1.5 system-ui}
+#box-rewards[open]{display:flex}#box-rewards::backdrop{background:#0009}
+#box-rewards h2{margin:0;font-size:20px;color:#ffda83}#box-rewards p{margin:6px 0 10px}
+#box-rewards ul{flex:1 1 auto;min-height:0;margin:0;padding:0;overflow-y:auto;list-style:none;border:1px solid #6b5230;border-radius:6px}
+#box-rewards li{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 10px;border-bottom:1px solid #4a3a24}#box-rewards li:last-child{border-bottom:0}
+#box-rewards img{width:32px;height:32px;flex:none;object-fit:contain}#box-rewards span{flex:1;min-width:0;overflow-wrap:anywhere}#box-rewards strong{color:#ffda83;white-space:nowrap}
+#box-rewards button{align-self:flex-end;flex:none;min-width:96px;min-height:44px;margin-top:12px;font:inherit;color:inherit;background:#69451f;border:1px solid #bc9954;border-radius:5px}
