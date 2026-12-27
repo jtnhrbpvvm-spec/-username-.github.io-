@@ -1,8 +1,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const {chromium}=require('playwright-core');
+// 需要 playwright-core 與 Chrome／Edge；可用 CHROME_BIN 指定瀏覽器。沒有時標示略過。
+let chromium;try{({chromium}=require('playwright-core'));}catch(error){if(error.code!=='MODULE_NOT_FOUND')throw error;}
+const browserPath=process.env.CHROME_BIN||['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
-test('素材：請求合併、跨頁快取、獨立版本、影片分段、回退與統計',async()=>{
+test('素材：請求合併、跨頁快取、獨立版本、影片分段、回退與統計',{skip:!chromium?'未安裝 playwright-core':!browserPath?'找不到 Chrome／Edge，請設定 CHROME_BIN':false},async()=>{
  const calls=[];
  let version='a',origin,browser;
  const server=http.createServer((req,res)=>{
@@ -36,7 +38,7 @@ test('素材：請求合併、跨頁快取、獨立版本、影片分段、回�
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  origin='http://127.0.0.1:'+server.address().port;
  try{
-  browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  browser=await chromium.launch({executablePath:browserPath});
   const page=await browser.newPage();
   page.setDefaultTimeout(8000);
   await page.goto(origin);

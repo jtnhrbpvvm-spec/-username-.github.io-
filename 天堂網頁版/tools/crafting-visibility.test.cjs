@@ -15,8 +15,9 @@ test('批次製作依材料與背包計算最大值，每次判定成功率且�
  assert(recipe);
  Object.assign(recipe,{materials:'40308',materials_count:'2',materials_enchants:'',checkLevel:1,checkClass:0,
   hpConsume:2,mpConsume:1,rnd:50,new_item_counts:1,bonus_item:0,residue_item:0});
- let bag=[{key:'etcitem:40308',count:7}],saves=0,storedVitals=null,blocked=false;
+ let bag=[{key:'etcitem:40308',count:7}],saves=0,rolled=[],storedVitals=null,blocked=false;
  c.OwnedInventory={
+  rollNewSockets(rows,start){rolled.push(rows.slice(start).map(row=>row.key));},
   get snapshot(){return bag.map(row=>({...row}));},
   applyChange(next,vitals){if(blocked)return false;bag=next;saves++;storedVitals=vitals;return true;}
  };
@@ -38,6 +39,7 @@ test('批次製作依材料與背包計算最大值，每次判定成功率且�
  assert.equal(saves,1);
  assert.equal(bag.find(row=>row.key==='etcitem:40308').count,1);
  assert.equal(bag.filter(row=>row.key==='armor:301135').reduce((total,row)=>total+row.count,0),2);
+ assert.deepEqual(JSON.parse(JSON.stringify(rolled)),[['armor:301135','armor:301135']],'每件新成品各抽一次孔數，計算數量與失敗時不抽');
  assert.equal(storedVitals.hp,4);
  assert.equal(storedVitals.mp,17);
  qty.refresh();
@@ -74,7 +76,7 @@ test('最新九張截圖的39項成品全部停止製作，物品資料仍保留
 test('水風黑色米索莉箭與四種覺醒龍魂石的同名版本全部停止製作',()=>{
  const c={panel(){}};c.window=c;c.document??={addEventListener(){}};vm.createContext(c);for(const name of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','db-active-settings.js','removed-items.js','db-game-rules.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../data',name),'utf8'),c,{filename:name});
  const ids=[84078,84079,350057,350058,350059,350060,67024,67025],raw=c.DBGameRules.rows('system_item_blend'),shown=c.DBGameRules.craftRecipes();
- for(const id of ids){const recipes=raw.filter(r=>Number(r.new_item)===id);if(id>=84078&&id<=350060)assert(recipes.length);assert(!shown.some(r=>Number(r.new_item)===id));for(const r of recipes)assert.equal(c.DBGameRules.craft(r.npcid,r.id,true),'請靠近對應的製作 NPC。');assert(c.INTERFACE_CATALOG.items.some(i=>i.id===id));}
+ for(const id of ids){const recipes=raw.filter(r=>Number(r.new_item)===id);if(id>=84078&&id<=350060)assert(recipes.length);assert(!shown.some(r=>Number(r.new_item)===id));for(const r of recipes)assert.equal(c.DBGameRules.craft(r.npcid,r.id,true),'請靠近對應的製作 NPC。');assert.equal(c.INTERFACE_CATALOG.items.some(i=>i.id===id),![67024,67025].includes(id),'重複的舊屬性箭已併入保留的四種');}
 });
 
 test('娃娃不再掉落、娃娃、進階武魂與提煉石不可製作，結晶仍掉落',()=>{
@@ -117,7 +119,7 @@ test('奇岩原版配方可實際製作，成品與材料皆在目錄',()=>{
  for(const r of recipes){
   const quantities=r.materials_count.split(',').map(Number);
   let bag=r.materials.split(',').map((id,i)=>({uid:'material-'+i,key:key(+id),count:quantities[i]}));
-  c.OwnedInventory={get snapshot(){return structuredClone(bag)},applyChange(next){bag=next;return true;}};
+  c.OwnedInventory={rollNewSockets(rows,start){for(const row of rows.slice(start))row.rolled=true;},get snapshot(){return structuredClone(bag)},applyChange(next){bag=next;return true;}};
   assert.equal(c.DBGameRules.craft(r.npcid,r.id,true),'製作成功。',r.note);
   assert.equal(bag.length,1);assert.equal(bag[0].key,key(r.new_item));
  }
@@ -157,7 +159,7 @@ test('原版武器、龜裂之核及四種上鎖寶箱可合成，精煉材料�
   const levels=recipe.materials_enchants.split(',').map(Number);
   const materials=recipe.materials.split(',').map((id,i)=>({key:key(+id),count:counts[i],enchant:levels[i]}));
   let bag=structuredClone(materials);
-  c.OwnedInventory={get snapshot(){return structuredClone(bag)},applyChange(next){bag=next;return true;}};
+  c.OwnedInventory={rollNewSockets(rows,start){for(const row of rows.slice(start))row.rolled=true;},get snapshot(){return structuredClone(bag)},applyChange(next){bag=next;return true;}};
   if([259,260,262,263,264].includes(id)){
    assert.deepEqual(levels,[7,7,0]);
    bag[0].enchant=6;
@@ -181,7 +183,7 @@ test('鋼鐵金屬盔甲：同名新版與舊版可混用，穿戴、強化、�
  const armor=(id,extra={})=>({key:'armor:'+id,count:1,...extra});
  const excluded=[armor(20154,{slot:'armor'}),armor(120154,{enchant:1}),armor(120154,{weaponBlessing:'damaged'}),armor(220154)];
  let bag=[...excluded,armor(120154),armor(20154),{key:'etcitem:40408',count:900},{key:'etcitem:40308',count:60000}];
- c.OwnedInventory={get snapshot(){return structuredClone(bag)},applyChange(next){bag=next;return true}};
+ c.OwnedInventory={rollNewSockets(rows,start){for(const row of rows.slice(start))row.rolled=true;},get snapshot(){return structuredClone(bag)},applyChange(next){bag=next;return true}};
  const mat=rules.craftMaterials(r)[0];
  assert.equal(rules.craftMaterialCount(bag,mat),2);
  const action={};rules.craftQuantity(r,action,true);assert.equal(action.disabled,false);
@@ -189,6 +191,7 @@ test('鋼鐵金屬盔甲：同名新版與舊版可混用，穿戴、強化、�
  assert.equal(rules.craftMaterialCount(bag,mat),0);
  assert.deepEqual(bag.slice(0,4),excluded);
  assert.equal(bag.filter(x=>x.key==='armor:20091').length,2);
+ assert(bag.every(x=>!!x.rolled===(x.key==='armor:20091')),'只替新成品產生孔數，原有裝備不重抽');
  assert.equal(bag.length,6);
 });
 

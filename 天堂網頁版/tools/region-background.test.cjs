@@ -1,12 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
-const {collect,blend,createPainter,renderPage,writeImage}=require('./region-background/build.cjs');
-const {createCanvas,loadImage}=require('@napi-rs/canvas'),sharp=require('sharp');
+// 需要 @napi-rs/canvas、sharp（見 region-background/README.md）；沒安裝時只略過繪圖項目，執行期項目照跑。
+const has=name=>{try{require.resolve(name);return true;}catch{return false;}},drawing=has('@napi-rs/canvas')&&has('sharp');
+const {collect,blend,createPainter,renderPage,writeImage}=drawing?require('./region-background/build.cjs'):{};
+const {createCanvas,loadImage}=drawing?require('@napi-rs/canvas'):{},sharp=drawing?require('sharp'):null;
+const drawTest=(name,fn)=>test(name,{skip:drawing?false:'未安裝 @napi-rs/canvas、sharp'},fn);
 const ROOT=path.resolve(__dirname,'..'),read=name=>fs.readFileSync(path.join(ROOT,'data',name),'utf8');
-test('分區底圖保留室內隱藏組合、怪物遮擋格及原始物件排序',()=>{
+drawTest('分區底圖保留室內隱藏組合、怪物遮擋格及原始物件排序',()=>{
  const map={startX:0,startY:0,width:64,height:64,chunks:[[0,0,'a']]},chunk={x:0,y:0,floor:[0],extra:[],groups:[[10,[0,0,3,1]],[11,[1,0,4,2]]],events:[0,0,10,1,2,0,11,2]},data=collect(4,map,()=>chunk),page=data.pages.get('0,0');
  assert.deepEqual(data.cells.get('0,0').hidden,['4:0,0:10']);assert.deepEqual(data.cells.get('0,1').cover,['4:0,0:11']);assert.ok(page.variants.has(''));assert.ok(page.variants.has('4:0,0:10'));assert.deepEqual(page.objects.map(r=>r.depth),[3,4]);
 });
-test('分區合成與現有原始地圖 worker 的像素結果一致（含原生混色圖塊）',async()=>{
+drawTest('分區合成與現有原始地圖 worker 的像素結果一致（含原生混色圖塊）',async()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/native-world/manifest-atlas64.json'),'utf8')),painter=createPainter(manifest),normal=0,special=manifest.blendTiles[0],rows=[{x:16,y:16,t:normal},{x:32,y:32,t:special}];await painter.preload(rows);
  const a=createCanvas(128,128),b=createCanvas(128,128),pa=a.getContext('2d'),pb=b.getContext('2d');for(const p of [pa,pb]){p.fillStyle='#314253';p.fillRect(0,0,128,128);}
  for(const row of rows)painter.paint(pa,row,0,0);
@@ -14,22 +17,22 @@ test('分區合成與現有原始地圖 worker 的像素結果一致（含原生
  const c={window:{}};vm.createContext(c);vm.runInContext(read('native-world-worker.js'),c);const code=c.window.NATIVE_WORLD_WORKER_SOURCE,pc={self:{pen:pb,surface:b,tiles,blends:new Set(manifest.blendTiles),sources:new Map(),sp:createCanvas(64,64).getContext('2d')}};vm.createContext(pc);vm.runInContext(code.slice(code.indexOf('function paint(')),pc);for(const r of rows)pc.paint([r.x,r.y,r.t],{zoom:1,ox:0,oy:0});
  assert.deepEqual(Buffer.from(pa.getImageData(0,0,128,128).data),Buffer.from(pb.getImageData(0,0,128,128).data));
 });
-test('無損 WebP 分區圖保留原始像素與透明度',async()=>{
+drawTest('無損 WebP 分區圖保留原始像素與透明度',async()=>{
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'lineage-region-')),file=path.join(directory,'page.webp'),canvas=createCanvas(32,32),pen=canvas.getContext('2d');pen.fillStyle='#ab4f27';pen.fillRect(0,0,16,32);
  try{await writeImage(file,canvas);const decoded=await sharp(fs.readFileSync(file)).ensureAlpha().raw().toBuffer();assert.deepEqual(decoded,Buffer.from(pen.getImageData(0,0,32,32).data));}finally{if(fs.existsSync(file))fs.unlinkSync(file);fs.rmdirSync(directory);}
 });
-test('室內版本僅重算建築範圍，像素與整頁重畫相同',async()=>{
+drawTest('室內版本僅重算建築範圍，像素與整頁重畫相同',async()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/native-world/manifest-atlas64.json'),'utf8')),painter=createPainter(manifest);
  const page={x:0,y:0,floors:[{x:0,y:0,t:0}],objects:[{x:24,y:24,t:12,group:'roof'},{x:40,y:40,t:manifest.blendTiles[0],group:'other'}]};await painter.preload([...page.floors,...page.objects]);
  const outside=renderPage(page,painter),full=renderPage(page,painter,['roof']),patched=renderPage(page,painter,['roof'],outside);
  assert.deepEqual(Buffer.from(full.getContext('2d').getImageData(0,0,1024,1024).data),Buffer.from(patched.getContext('2d').getImageData(0,0,1024,1024).data));
 });
-test('跨越分區邊界的普通與混色圖塊無接縫、無像素遺失',async()=>{
+drawTest('跨越分區邊界的普通與混色圖塊無接縫、無像素遺失',async()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'assets/native-world/manifest-atlas64.json'),'utf8')),painter=createPainter(manifest),rows=[{x:1008,y:24,t:12},{x:1016,y:48,t:manifest.blendTiles[0]}];await painter.preload(rows);
  const left=renderPage({x:0,y:0,floors:rows,objects:[]},painter),right=renderPage({x:1024,y:0,floors:rows,objects:[]},painter),expected=createCanvas(2048,1024),pen=expected.getContext('2d'),joined=createCanvas(128,128),j=joined.getContext('2d');pen.fillStyle='#101b17';pen.fillRect(0,0,2048,1024);for(const row of rows)painter.paint(pen,row,0,0);
  j.drawImage(left,960,0,64,128,0,0,64,128);j.drawImage(right,0,0,64,128,64,0,64,128);assert.deepEqual(Buffer.from(j.getImageData(0,0,128,128).data),Buffer.from(pen.getImageData(960,0,128,128).data));
 });
-test('遮擋小圖打包時，混色不得污染相鄰圖格',()=>{
+drawTest('遮擋小圖打包時，混色不得污染相鄰圖格',()=>{
  const canvas=createCanvas(32,16),pen=canvas.getContext('2d');pen.fillStyle='#abcdef';pen.fillRect(0,0,32,16);const source=new Uint8ClampedArray(64*64*4).fill(255),before=pen.getImageData(16,0,16,16).data;blend(pen,source,0,0,{x:0,y:0,w:16,h:16});assert.deepEqual(pen.getImageData(16,0,16,16).data,before);
 });
 function runtimeFixture(split=false){
@@ -57,6 +60,7 @@ test('主遊戲 NativeWorld 入口已轉交分區圖片，原始圖集與繪圖 
  vm.runInContext(read('native-world.js'),f.c);const world=f.c.window.NativeWorld;await world.prepare(4,10,10);world.render(f.view,1,1000);assert.equal(world.active,true);assert.match(world.stats.source,/region background/);assert.ok(f.requests.every(url=>url.startsWith('assets/region-background/')));
 });
 test('相鄰分區尚未讀完時保留行走路線，讀完後接續前進',()=>{
- let steps=0;const c={window:{NativeWorld:{loading:true}},movementTime:()=>1000,movementReady:()=>true,characterMovementBlocked:()=>false,lastMovementAt:0,lastMovementDuration:640,navigationPath:[[1,0]],worldX:0,worldY:0,stepWorld:()=>{steps++;return true;},cancelNavigation(){},toast(){}};vm.createContext(c);const source=read('navigation.js');vm.runInContext(source.slice(source.indexOf('function advanceNavigation('),source.indexOf('// Reverse an in-flight edge')),c);
+ let steps=0;const c={window:{NativeWorld:{loading:true}},navigationStepAllowed:null,movementTime:()=>1000,movementReady:()=>true,characterMovementBlocked:()=>false,lastMovementAt:0,lastMovementDuration:640,navigationPath:[[1,0]],worldX:0,worldY:0,stepWorld:()=>{steps++;return true;},cancelNavigation(){},toast(){}};vm.createContext(c);const source=read('navigation.js');vm.runInContext(source.slice(source.indexOf('function advanceNavigation('),source.indexOf('// Reverse an in-flight edge')),c);
  c.advanceNavigation(1000,true);assert.equal(steps,0);assert.equal(c.navigationPath.length,1);c.window.NativeWorld.loading=false;c.advanceNavigation(1000,true);assert.equal(steps,1);assert.equal(c.navigationPath.length,0);
+ c.navigationPath=[[1,0]];let cancelled=0;c.cancelNavigation=()=>cancelled++;c.navigationStepAllowed=()=>false;c.advanceNavigation(1000,true);assert.equal(steps,1,'不允許的下一步不會走');assert.equal(cancelled,1);
 });

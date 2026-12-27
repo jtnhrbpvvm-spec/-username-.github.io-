@@ -7,7 +7,7 @@ test('屬性箭只保留四筆，背包及倉庫舊存檔保留屬性、數量�
  assert.equal(arrows.length,13);
  assert.equal(new Set(arrows.map(i=>i.name)).size,13);
  const src=read('owned-inventory');
- vm.runInContext('const rules=ITEM_USE_RULES;'+src.slice(src.indexOf(' const isEquipmentKey='),src.indexOf(' const money=')),c);
+ vm.runInContext("const rules=ITEM_USE_RULES,catalog=new Map(INTERFACE_CATALOG.items.map(i=>[i.kind+':'+i.id,i]));"+src.slice(src.indexOf(' const isEquipmentKey='),src.indexOf(' const money=')),c);
  for(const [old,id,element] of [[67022,84080,'火'],[67023,84077,'地'],[67024,84079,'風'],[67025,84078,'水']]){
   const key='etcitem:'+id;
   assert.equal(arrows.find(i=>i.id===id).name,element+'靈的黑色米索莉箭');

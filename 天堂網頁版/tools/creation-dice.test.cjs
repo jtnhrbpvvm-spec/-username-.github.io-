@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=n=>fs.readFileSync(path.join(__dirname,'../data',n),'utf8');
-test('每個職業及屬性使用相同骰池，總和 75 且單項 7～20',()=>{
+test('油傘女敏捷固定 16～20，其他職業及屬性使用相同骰池，總和 75 且單項 7～20',()=>{
  const c={};c.window=c;vm.createContext(c);vm.runInContext(read('class-creation-data.js'),c);
  const rules=c.CreationRules;
  const count=120000,byStat=Object.fromEntries(rules.keys.map(k=>[k,0]));
@@ -9,9 +9,17 @@ test('每個職業及屬性使用相同骰池，總和 75 且單項 7～20',()=>
  for(let i=0;i<count;i++){
   const sample=random(),stats=rules.rollStats('黑妖',()=>sample);
   assert(rules.validStats('黑妖',stats));
-  if(i<300)for(const role of rules.jobs)assert.deepEqual(rules.rollStats(role,()=>sample),stats);
+  if(i<300)for(const role of rules.jobs.filter(role=>role!=='油傘女'))assert.deepEqual(rules.rollStats(role,()=>sample),stats);
   for(const key of rules.keys)if(stats[key]===20)byStat[key]++;
  }
+ const dex=new Set();
+ for(let i=0;i<3000;i++){
+  const stats=rules.rollStats('油傘女',random);
+  assert(rules.validStats('油傘女',stats));
+  assert.equal(rules.keys.reduce((sum,key)=>sum+stats[key],0),75);
+  dex.add(stats.dex);
+ }
+ assert.deepEqual([...dex].sort((a,b)=>a-b),[16,17,18,19,20]);
  assert(byStat.con>0);
  assert(Math.max(...Object.values(byStat))-Math.min(...Object.values(byStat))<500);
  assert.equal(rules.rollStats('不存在'),null);

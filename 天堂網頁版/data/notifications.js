@@ -1,5 +1,7 @@
 // 畫面提示與系統訊息。
-function toast(s, kind = "system"){$('#toast').textContent=s;$('#toast').style.opacity=1;clearTimeout(timer);timer=setTimeout(()=>$('#toast').style.opacity=0,2000);$('#log').textContent=kind==='journal'?'[日誌] '+s:s}
+function toast(s, kind = "system"){$('#toast').textContent=s;$('#toast').style.opacity=1;clearTimeout(timer);timer=setTimeout(()=>$('#toast').style.opacity=0,2000);logMessage(s,kind)}
+// 只寫進系統對話框，不在畫面中央跳提示（戰鬥中頻繁發動的訊息用這個）
+function logMessage(s, kind = "system"){$('#log').textContent=kind==='journal'?'[日誌] '+s:s}
 
 const BossNotices=(()=>{
  const nearRadius=8,rearmRadius=12,duration=6000;

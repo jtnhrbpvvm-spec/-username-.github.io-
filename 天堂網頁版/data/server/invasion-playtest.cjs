@@ -4,11 +4,13 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {DatabaseSync}=require('node:sqlite');
 const {makeEngine,validateSettings}=require('./invasion-engine.cjs');
 const {map,objectives}=require('../invasion-map-layout.js');
+const regionLayout=require('../invasion-region-layout.js');
 const {pngAlphaInfo,webpInfo}=require('../../tools/invasion-assets-check.cjs');
 const {createConceptBuilder}=require('./invasion-concept-pages.cjs');
 const ROOT=path.resolve(__dirname,'../..');
-const assets=new Map([['/',['tools/invasion-playtest.html','text/html; charset=utf-8']],['/data/invasion-map-layout.js',['data/invasion-map-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-playtest.js',['tools/invasion-playtest.js','text/javascript; charset=utf-8']]]);
+const assets=new Map([['/',['tools/invasion-playtest.html','text/html; charset=utf-8']],['/data/invasion-map-layout.js',['data/invasion-map-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-playtest.js',['tools/invasion-playtest.js','text/javascript; charset=utf-8']],['/tools/invasion-region-assembler.html',['tools/invasion-region-assembler.html','text/html; charset=utf-8']],['/data/invasion-region-layout.js',['data/invasion-region-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-region-assembler.js',['tools/invasion-region-assembler.js','text/javascript; charset=utf-8']]]);
 const artNames=['永恆水晶戰場正式底圖.webp','永恆水晶戰場概念圖.webp',...objectives.map(o=>o.asset)];
+const regionNames=regionLayout.regions.map(r=>r.file);
 const taipei=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function timeSlot(date){const p=Object.fromEntries(taipei.formatToParts(date).map(x=>[x.type,x.value]));return {day:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday),time:p.hour+':'+p.minute,key:p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute};}
 function createPlaytestServer(options={}){
@@ -47,7 +49,8 @@ function createPlaytestServer(options={}){
    const url=new URL(req.url,`http://${host}`),route=url.pathname;
    if(req.method==='GET'&&assets.has(route)){const [file,type]=assets.get(route);res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(fs.readFileSync(path.join(ROOT,file)));}
    if(req.method==='GET'&&route==='/api/art')return json(res,200,listArt());
-   if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name))throw error(404,'不存在');return serveImage(res,path.join(source,name),'image/webp');}
+   if(req.method==='GET'&&route==='/api/region-art')return json(res,200,regionLayout.regions.map(r=>{const info=validFile(path.join(source,r.file),webpInfo);return {id:r.id,name:r.file,available:!!info,...(info?{width:info.width,height:info.height,url:'/source/'+encodeURIComponent(r.file)}:{})};}));
+   if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name)&&!regionNames.includes(name))throw error(404,'不存在');return serveImage(res,path.join(source,name),'image/webp');}
    if(req.method==='GET'&&route.startsWith('/crystals/')){const name=decodeURIComponent(route.slice('/crystals/'.length));if(!objectives.some(o=>name===o.id+'.png'))throw error(404,'不存在');return serveImage(res,path.join(crystalDir,name),'image/png');}
    if(req.method==='GET'&&(route==='/api/concept-pages'||route==='/api/formal-pages'))return json(res,200,(route.includes('formal-')?formal:concept).manifest());
    if(req.method==='GET'&&(route.startsWith('/concept-pages/')||route.startsWith('/formal-pages/'))){const parts=route.split('/'),builder=parts[1]==='formal-pages'?formal:concept;const file=parts.length===4&&builder.locate(parts[2],parts[3]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/png');}

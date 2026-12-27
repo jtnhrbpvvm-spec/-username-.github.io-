@@ -1228,7 +1228,7 @@ window.TdjSystems = (() => {
     const mana = fx.mp ? Math.min(fx.mp, Math.max(0, maxMp - mp)) : 0;
     if (mana > 0) { mp += mana; changed = true; notes.push('回魔 ' + mana); }
     if (changed) { window.stats?.(); window.GameEntry?.saveActive(); }
-    toast(cur.level.name + ' 發動「' + cur.data.skill + '」' + (notes.length ? '，' + notes.join('、') : ''), 'journal');
+    logMessage(cur.level.name + ' 發動「' + cur.data.skill + '」' + (notes.length ? '，' + notes.join('、') : ''), 'journal');
   }
 
   function refreshSoulStats(){window.DBGameRules?.syncVitals();window.stats?.();}

@@ -97,7 +97,7 @@ test('修復捲以 300 鑽或 500 傭兵點購買，額度不足與背包滿時�
   const legacy={...full,name:'容量測試',role:'騎士',gender:0,level:1,stats:{str:20,dex:12,con:14,wis:9,cha:12,int:8},
    inventory:[...full.inventory,{uid:'legacy',key:'weapon:1',count:1,slot:null}]};
   save(legacy);
-  const store=Array.from({length:250},(_,i)=>({uid:'stored-'+i,key:'weapon:1',count:1,slot:null}));
+  const store=Array.from({length:300},(_,i)=>({uid:'stored-'+i,key:'weapon:1',count:1,slot:null}));
   const revision=()=>db.prepare('SELECT revision FROM states WHERE user_id=?').get(user.id).revision;
   const put=(c,warehouse)=>fetch(base+'/api/state',{method:'PUT',headers:{'Content-Type':'application/json',Cookie:cookie},
    body:JSON.stringify({revision:revision(),characters:[c,null,null,null],warehouse})});

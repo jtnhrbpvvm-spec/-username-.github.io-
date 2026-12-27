@@ -123,9 +123,10 @@ test('忙於戰鬥時不主動邀組，也不因交易密語立刻丟下戰鬥',
 test('實際地圖人口管理轉移同一人物，首次進圖仍生成原有怪物，不留下分身',()=>{
  const source=fs.readFileSync(require('node:path').join(__dirname,'../data/island-monsters.js'),'utf8');
  const b={spawn:{bot:true,mapId:0},fp:{},x:1,y:1},monster={spawn:{mapId:0}},c={window:{activeMapId:0},populationMap:0,activeMinions:new Set(),mobs:[b,monster],populations:new Map(),incomingBots:new Map(),taken:new Set(),selected:b,occupancyTick:0};
+ c.discardFrame=mob=>{mob.lastDrawn=null;};b.lastDrawn='舊影格';
  c.seedPopulation=()=>c.mobs.push({spawn:{mapId:c.window.activeMapId},seeded:true});vm.createContext(c);
  vm.runInContext(source.slice(source.indexOf('  function ensurePopulation('),source.indexOf('  function startStep(')),c);
- c.transferBot(b,4,33080,33395);assert.equal(c.mobs.includes(b),false);assert.equal(c.incomingBots.get(4)[0],b);
+ c.transferBot(b,4,33080,33395);assert.equal(c.mobs.includes(b),false);assert.equal(c.incomingBots.get(4)[0],b);assert.equal(b.lastDrawn,null,'換地圖後不沿用舊影格');
  c.window.activeMapId=4;c.ensurePopulation();assert.ok(c.mobs.some(m=>m.seeded));assert.equal(c.mobs.filter(m=>m===b).length,1);
  c.window.activeMapId=0;c.ensurePopulation();assert.equal(c.mobs.includes(monster),true);assert.equal(c.mobs.includes(b),false);
  c.transferBot(b,0,32583,32924);assert.equal(c.mobs.filter(m=>m===b).length,1);assert.equal(c.populations.get(4).includes(b),false);
