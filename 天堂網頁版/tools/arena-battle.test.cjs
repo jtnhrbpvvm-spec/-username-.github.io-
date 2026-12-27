@@ -202,5 +202,6 @@ test('連續 BOSS：死亡後倒數、換下一隻，漏收死亡通知也會換
  mobs=[row(8,1000)];alive=[1];wave={...wave,no:2,next:null};await s.run();assert.equal(A.mobs.length,1);assert.equal(A.mobs[0].spawn.npc.name,'[BOSS] 第二隻');assert.equal(intro.at(-1),'-dragon');assert.ok(said.includes('第 2 隻 BOSS「第二隻」出現！'));
  // 斷線一陣子，直接看到第 3 隻：舊的移除，打在上一隻的傷害不送出
  A.hit(A.mobs[0],70);g.fail=false;mobs=[row(9,1000)];wave={...wave,no:3};await s.run();const sent=s.sentLog.length;A.hit(A.mobs[0],5);await s.run();assert.equal(A.mobs[0].spawn.npc.name,'[BOSS] 第三隻');assert.ok(removed.includes('[BOSS] 第二隻'));assert.deepEqual(s.sentLog[sent].h,[[1,5]]);assert.equal(s.killed.length,1);
+ wave={...wave,no:1};g.islandMonsterTemplates[7].introLoop=true;g.islandMonsterTemplates[7].intro='-mage';mobs=[row(7,1000)];await s.run();assert.equal(intro.at(-1),'-mage');mobs=[row(7,0)];alive=[];await s.run();assert.equal(intro.at(-1),null,'死亡時停止循環音樂');mobs=[row(9,1000)];alive=[1];await s.run(400,20);mobs=[row(9,1000)];wave={...wave,no:3};await s.run();
  wave=undefined;await s.run();assert.equal(A.mobs.length,1);
 });

@@ -113,6 +113,7 @@ function showItemDetails(item,detail,entry,bringToFront=true,origin){
  const equipment=item.kind==='weapon'||item.kind==='armor';
  if(item.drillRate){
   detail.append(uiElement('p','','成功率 '+item.drillRate+'% · 武器、防具、飾品增加 1 洞，最多 3 洞。失敗只消耗打洞器。'));
+  const many=uiElement('button','classic-use','批量使用');many.type='button';many.onclick=()=>OwnedInventory.openBatchDrill(entry.uid);detail.append(many);
  }else if(equipment){
   const rows=ItemProperties.read(item,{enchant:entry.enchant,armorData:window.PLAYER_ABILITY_DATA?.armor[item.id]});
   if(item.kind==='weapon'){

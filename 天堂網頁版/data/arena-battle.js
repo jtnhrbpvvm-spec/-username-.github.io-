@@ -28,7 +28,7 @@ window.ArenaBattle=(()=>{
   const [no,npcId,hp,max,x,y,dir]=row,base=islandMonsterTemplates[npcId];if(!base||!islandMonsterFrames[base.gfx])return null;
   const power=state.world?Number(state.power)||1:1+.15*Math.max(0,state.stage-1)/4,boss=!!state.world&&no===1;
   const spawn={spawnId:960000000+no,npcId,mapId:4,zone:state.world?'世界 BOSS':'無限大賽',...(boss?{boss:true}:{}),count:1,group:0,point:[x,y],random:[0,0],bounds:[33491,32721,33519,32748],heading:dir,respawn:[0,0],movement:60,arena:{no,power,sure:!state.world&&state.stage>SURE_AFTER},npc:{...base,hp:max,regeneration:base.regeneration&&{...base.regeneration,hp:0},aggressive:true}};
-  const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);if(boss)window.IslandMusic?.intro(base.intro||null);return mob;
+  const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);if(boss)window.IslandMusic?.intro(base.intro||null,base.introLoop);return mob;
  }
  // 連續 BOSS（使用者 2026-12-27）：前一隻死亡後 r.wave.next 倒數（毫秒），換下一隻時編號仍是 1，所以先清掉上一隻
  const bossName=id=>(islandMonsterTemplates[id]?.name||'世界 BOSS').replace(/^[\[【]BOSS[\]】]\s*/i,'');
@@ -108,6 +108,7 @@ window.ArenaBattle=(()=>{
   if(rewarded&&!CharacterActions.dead){ // 每位站著的玩家都得到經驗與無限大戰掉落；不掉落怪物原本的道具
    mob.reward??={...PlayerProgression.roll(mob),loot:arenaLoot(mob)};award(mob);
   }
+  if(state?.world&&mob.spawn.arena.no===1&&mob.spawn.npc.introLoop)window.IslandMusic?.intro(null); // 循環的 BOSS 音樂在死亡時停止
   window.Summons?.killed(mob);IslandMonsters.killArena(mob);
  }
  // ---- 真人互補與互打（2026-12-25，後台 mail）。舊版 SQL 沒有 mail 時全部停用，不扣魔力 ----

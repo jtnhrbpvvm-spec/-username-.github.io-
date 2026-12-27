@@ -387,10 +387,11 @@ window.OwnedInventory=(()=>{
   }
   return result;
  }
+ const canDrill=row=>row.count===1&&slotFor(definition(row))&&!isTalisman(definition(row))&&(row.socketCount??0)<3;
  function openDrill(tool){
   if(tool.slot||document.getElementById('gear-drill'))return false;
   const actor=owner,{name,drillRate}=definition(tool);
-  const eligible=row=>row.count===1&&slotFor(definition(row))&&!isTalisman(definition(row))&&(row.socketCount??0)<3;
+  const eligible=canDrill;
   const options=entries.filter(eligible);
   if(!options.length){toast('沒有可打洞的裝備，已滿 3 洞的裝備無法再打洞。');return false;}
   cancelPointerGesture({preserveNavigation:true});
@@ -425,10 +426,67 @@ window.OwnedInventory=(()=>{
     toast(success?'打洞成功！'+displayName(target)+' 目前 '+target.socketCount+'/3 洞。':'打洞失敗，已消耗 1 個'+name+'，裝備與孔數保留。');
    }else toast('打洞未完成，未消耗打洞器。');
   };
-  const actions=uiElement('div','');actions.append(cancel,submit);
+  const actions=uiElement('div',''),many=uiElement('button','','批量使用');many.type='button';many.onclick=()=>{dialog.onclose=null;dialog.close();dialog.remove();openBatchDrill(tool.uid);};actions.append(cancel,many,submit);
   dialog.append(uiElement('h2','',name+' · 成功率 '+drillRate+'%'),
    uiElement('p','','消耗 1 個打洞器。成功增加 1 洞，最多 3 洞。失敗保留裝備及原有孔數。'),select,actions);
   document.body.append(dialog);dialog.showModal();return true;
+ }
+ // 批量打洞（使用者 2026-12-27）：依勾選順序逐件打，達到目標洞數就換下一件，全部完成或用完數量就停。每次機率與單次相同，整批只存檔一次
+ function batchDrill(uid,uids,limit,goal=3){
+  const next=clone(entries),tool=next.find(e=>e.uid===uid),rate=tool&&definition(tool)?.drillRate,ids=[...new Set(uids)];
+  if(window.gameFlowState!=='playing'||owner!==window.activeCharacterId||CharacterActions.dead||!rate||tool.slot||!Number.isSafeInteger(limit)||limit<1||limit>tool.count||![1,2,3].includes(goal))return null;
+  const targets=ids.map(id=>next.find(e=>e.uid===id));if(!targets.length||targets.some(e=>!e||!canDrill(e)))return null;
+  let used=0;const rows=[];
+  for(const target of targets){
+   const row={uid:target.uid,name:displayName(target),from:target.socketCount||0,used:0};
+   while(used<limit&&(target.socketCount||0)<goal){used++;row.used++;if(Math.random()*100<rate)target.socketCount=(target.socketCount||0)+1;}
+   row.to=target.socketCount||0;if(row.used)rows.push(row);
+  }
+  if(!used||!deduct(next,uid,used)||!transact(next,{skipAutoSell:true}))return null;
+  window.BagDetails?.hide();return {used,holes:rows.reduce((n,r)=>n+r.to-r.from,0),rows};
+ }
+ function openBatchDrill(uid){
+  const tool=entries.find(e=>e.uid===uid),actor=owner;if(!tool||tool.slot||!definition(tool)?.drillRate||document.getElementById('gear-drill'))return false;
+  if(CharacterActions.dead){toast('倒地時無法使用物品。');return false;}
+  if(!entries.some(canDrill)){toast('沒有可打洞的裝備，已滿 3 洞的裝備無法再打洞。');return false;}
+  cancelPointerGesture({preserveNavigation:true});
+  const {name,drillRate}=definition(tool),dialog=document.createElement('dialog'),chosen=new Set();
+  dialog.id='gear-drill';dialog.className='gear-drill-batch';dialog.setAttribute('aria-label','批量使用'+name);
+  const list=uiElement('section','gear-drill-list'),amount=document.createElement('input'),all=uiElement('button','','全部'),goal=document.createElement('select'),info=uiElement('p','gear-drill-info'),report=uiElement('p','gear-drill-report'),submit=uiElement('button','','開始打洞'),cancel=uiElement('button','','關閉');
+  amount.type='number';amount.min='1';amount.step='1';amount.required=true;amount.setAttribute('aria-label','最多使用幾個');
+  for(const n of [3,2,1])goal.append(new Option('打到 '+n+' 洞',n));goal.setAttribute('aria-label','目標洞數');
+  report.setAttribute('role','status');all.type=submit.type=cancel.type='button';
+  const stock=()=>entries.find(e=>e.uid===uid)?.count||0;
+  function update(){
+   const have=stock(),n=amount.valueAsNumber;amount.max=String(have);
+   info.textContent='持有 '+have+' 個，已選 '+chosen.size+' 件';
+   submit.disabled=!have||!chosen.size||!Number.isSafeInteger(n)||n<1||n>have;
+  }
+  function draw(){
+   list.replaceChildren();const max=Number(goal.value);
+   for(const row of entries.filter(e=>canDrill(e)&&(e.socketCount||0)<max)){
+    const label=uiElement('label',''),box=document.createElement('input');box.type='checkbox';box.value=row.uid;box.checked=chosen.has(row.uid);
+    box.onchange=()=>{if(box.checked)chosen.add(row.uid);else chosen.delete(row.uid);update();};
+    label.append(box,uiElement('span','',displayName(row,{showZero:true})+(row.slot?'（已穿戴）':'')),uiElement('small','',(row.socketCount||0)+'/3 洞'));list.append(label);
+   }
+   const shown=new Set([...list.querySelectorAll('input')].map(b=>b.value));for(const id of chosen)if(!shown.has(id))chosen.delete(id);
+   if(!shown.size)list.append(uiElement('p','','沒有可打洞的裝備。'));update();
+  }
+  amount.value=String(stock());amount.oninput=update;all.onclick=()=>{amount.value=String(stock());update();};goal.onchange=draw;
+  cancel.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+  submit.onclick=()=>{
+   if(submit.disabled||!dialog.open)return;
+   if(actor!==owner){dialog.close();return;}
+   submit.disabled=true;const result=batchDrill(uid,[...chosen],amount.valueAsNumber,Number(goal.value));
+   if(!result){report.textContent='打洞未完成，未消耗打洞器。';draw();return;}
+   report.textContent='使用 '+result.used+' 個，增加 '+result.holes+' 洞。'+result.rows.map(r=>r.name+'：'+r.from+' → '+r.to+' 洞（用 '+r.used+' 個）').join('；');
+   toast('批量打洞完成：使用 '+result.used+' 個，增加 '+result.holes+' 洞。');
+   amount.value=String(Math.max(1,Math.min(amount.valueAsNumber,stock())));draw();
+  };
+  const count=uiElement('label','gear-drill-count','最多使用');count.append(amount,all,goal);
+  const actions=uiElement('div','');actions.append(cancel,submit);
+  dialog.append(uiElement('h2','','批量使用'+name+' · 成功率 '+drillRate+'%'),uiElement('p','','依勾選順序逐件打洞，打到目標洞數就換下一件。失敗只消耗打洞器，沒用到的會保留。'),list,count,info,report,actions);
+  draw();document.body.append(dialog);dialog.showModal();return true;
  }
  function useItem(uid){
   if(window.gameFlowState!=='playing'||owner!==window.activeCharacterId)return false;const e=entries.find(i=>i.uid===uid);if(!e){toast('背包中沒有這個物品。');return false}if(CharacterActions.dead){toast('倒地時無法使用物品。');return false}
@@ -569,5 +627,5 @@ window.OwnedInventory=(()=>{
  function sortInventory(){return transact(sortedItems(entries,true));}
  function usePotion(){const e=entries.find(i=>i.key==='etcitem:40010')||entries.find(i=>window.NativePotions?.isHealing(i.key)||rules.handlers[config(i).handler]?.kind==='hpGaussian');if(!e){toast('背包中沒有回復藥水。');return false}return use(e.uid)}
  document.querySelector('#heal').onclick=usePotion;potions=0;
- return {displayName,splitLegacyEquipment,collect,registerPetCollar,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,installCloudWarehouse(rows){warehouse=clone(normalizeEquipment(rows));},reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,warehouseCapacity,trade,buyBatch,receive,rollNewSockets,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};
+ return {openBatchDrill,batchDrill,displayName,splitLegacyEquipment,collect,registerPetCollar,hasCollection,collectionKey,get collection(){return collection.slice()},canDiscard,discard,sortInventory,activate,validate,validateWarehouse,get healingItems(){return entries.filter(e=>window.NativePotions?.isHealing(e.key)||rules.handlers[config(e).handler]?.kind==='hpGaussian').map(e=>({...e,item:definition(e)}))},applyChange:transact,installCloudWarehouse(rows){warehouse=clone(normalizeEquipment(rows));},reward,learnSkill,setElfElement,bringStone,grantSkills,resetElfElement,elfResetCost,hasMemoryCandle:()=>entries.some(e=>CANDLES.includes(e.key)&&!e.slot),castCost,get skills(){return clone(skillState)},prepareTransform,transfer,transferMoney,storeBatch,sortWarehouse,warehouseCapacity,trade,buyBatch,receive,rollNewSockets,get warehouse(){return clone(warehouse)},get storedItems(){return warehouse.map(e=>({...e,item:presented(e)}))},use,equip,unequip,usePotion,consumeArrow,slotFor,deactivate(){owner='';entries=[];warehouse=[];collection=[];skillState={ids:[],element:''};cooldowns.clear();potions=0},get owner(){return owner},get snapshot(){return clone(entries)},get equippedWeaponType(){const weapon=entries.find(e=>e.slot==='weapon');return weapon?definition(weapon).type:null},get items(){return entries.map(e=>({...e,item:presented(e)}))}};
 })();

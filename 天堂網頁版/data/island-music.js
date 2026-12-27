@@ -23,11 +23,12 @@ const IslandMusic = (() => {
   // 2026-12-25 使用者：奇岩競技場（範圍同 colosseum.js 的 bounds）輪流放兩首戰鬥音樂，倒下等復活時也不換曲
   const ARENA = [33491, 32721, 33519, 32748], ARENA_TRACKS = ['-arena1', '-arena2'];
   // 世界 BOSS 登場音樂（使用者 2026-12-27，蒼瞳白龍）：BOSS 出現時從頭放一次，放完接回競技場音樂。由 arena-battle.js 呼叫，範本的 intro 是曲名
-  const GAIN = { '-dragon': 2.5 }, base = () => VOLUME * (GAIN[list?.[index]] || 1); // 原檔音量只有競技場音樂的四分之一，放大播放
-  let introTrack = null, introDone = false;
+  // 範本的 introLoop（紫晶魔導士，使用者 2026-12-27）：登場後一直循環，BOSS 死亡才接回競技場音樂
+  const GAIN = { '-dragon': 2.5, '-mage': 1.7 }, base = () => VOLUME * (GAIN[list?.[index]] || 1); // 原檔音量只有競技場音樂的四分之一，放大播放
+  let introTrack = null, introDone = false, introLoop = false;
   const CLASS_KEY = { '王族': 'Prince', '騎士': 'Knight', '妖精': 'Elf', '法師': 'Magician', '黑暗妖精': 'Darkelf', '龍騎士': 'DragonKnight', '幻術師': 'illusionist', '戰士': 'Knight' };
   const players = [new Audio(), new Audio()];
-  for (const a of players) { a.preload = 'none'; a.volume = 0; a.addEventListener('ended', () => next(a)); }
+  for (const a of players) { a.preload = 'none'; a.volume = 0; a.addEventListener('ended', () => next(a)); a.addEventListener('error', () => { if (a === players[active] && introTrack && a.src.endsWith(src(introTrack))) { introTrack = null; sync(); } }); } // BOSS 音樂讀不到時改放競技場音樂
   let enabled = true, active = 0, list = null, listKey = '', index = 0, fadeTimer = 0, fadeUntil = 0;
   try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
   // 音量（使用者 2026-12-25）：0～100，50＝原本音量、100＝兩倍。iPhone 不能用程式改音量，adjustable 為 false 時設定頁停用滑桿
@@ -51,7 +52,7 @@ const IslandMusic = (() => {
     if (state === 'creation') { const role = typeof creationDraft !== 'undefined' && creationDraft?.role; const k = CLASS_KEY[role] || 'Prince'; return ['class:' + k, sys(k, 1)]; }
     if (state !== 'playing') return ['title', sys('Title', 0)];
     const map = window.activeMapId || 0, x = typeof worldX !== 'undefined' ? worldX : 0, y = typeof worldY !== 'undefined' ? worldY : 0;
-    if (map === 4 && x >= ARENA[0] && y >= ARENA[1] && x <= ARENA[2] && y <= ARENA[3]) return introTrack ? ['arena:' + introTrack, [introTrack, ...ARENA_TRACKS]] : ['arena', ARENA_TRACKS];
+    if (map === 4 && x >= ARENA[0] && y >= ARENA[1] && x <= ARENA[2] && y <= ARENA[3]) return introTrack ? ['arena:' + introTrack, introLoop ? [introTrack] : [introTrack, ...ARENA_TRACKS]] : ['arena', ARENA_TRACKS];
     if (window.CharacterActions?.dead) return ['death', sys('Death', 120)];
     const zones = data.zones[map] || [];
     for (let i = 0; i < zones.length; i++) {
@@ -88,7 +89,7 @@ const IslandMusic = (() => {
     fadeTo(true);
   }
   function next(a) { if (a !== players[active] || !list || list.length < 2) return; index = (index + 1) % list.length; if (listKey.startsWith('arena:')) { introDone = true; index ||= 1; } start(list[index]); }
-  function intro(track) { if (track === introTrack) return; introTrack = track; introDone = false; if (track) sync(); }
+  function intro(track, loop) { if (track === introTrack) return; introTrack = track; introLoop = !!loop; introDone = false; if (track) sync(); }
   function sync() {
     if (!enabled || document.hidden) { listKey = ''; list = null; fadeTo(false); return; }
     // 2026-11-17 使用者：登入畫面只放登入影片自己的配樂（data/login-video.js），不放 music0

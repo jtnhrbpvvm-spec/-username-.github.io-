@@ -125,3 +125,12 @@ img[src*="awakening-stone.webp"]{object-fit:cover!important;image-rendering:auto
  .stone-prism *,.stone-prism *::before,.stone-prism *::after,.stone-prism::before{animation:none!important}
  .stone-prism>.stone-bolt{display:none}
 }
+/* 批量打洞 */
+.gear-drill-batch .gear-drill-list{max-height:38dvh;margin:10px 0;overflow-y:auto;border:1px solid #6b5230;border-radius:6px}
+.gear-drill-batch .gear-drill-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-bottom:1px solid #4a3a24;cursor:pointer}
+.gear-drill-batch .gear-drill-list span{flex:1;min-width:0;overflow-wrap:anywhere}.gear-drill-batch .gear-drill-list small{white-space:nowrap;color:#ffda83}
+.gear-drill-batch .gear-drill-list p{padding:0 10px}.gear-drill-batch input[type=checkbox]{width:20px;height:20px;margin:0;flex:none}
+#gear-drill .gear-drill-count{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#gear-drill .gear-drill-count input{box-sizing:border-box;width:6em;min-height:44px;padding:6px;font:inherit;color:inherit;background:#181614;border:1px solid #bc9954;border-radius:5px}
+#gear-drill .gear-drill-count select{width:auto;flex:1;min-height:44px}#gear-drill .gear-drill-count button{min-height:44px;background:#181614}
+#gear-drill .gear-drill-info{margin:8px 0 0}#gear-drill .gear-drill-report{max-height:20dvh;margin:6px 0 0;overflow-y:auto;color:#a9e6b5}#gear-drill .gear-drill-report:empty{display:none}

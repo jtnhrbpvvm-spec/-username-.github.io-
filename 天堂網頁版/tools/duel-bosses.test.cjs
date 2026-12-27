@@ -57,7 +57,7 @@ test('白龍揮爪六格、登場音樂與技能吼聲',()=>{
  for(let d=0;d<8;d++){const list=f['d'+d+'/attack'];assert.equal(list.length,6);assert.equal(new Set(list.map(q=>[q[6],q[7]].join())).size,6,'六張不同的圖');
   let t=0;const hit=960*D.HIT.claw,at=list.findIndex(q=>(t+=q[5])>hit);assert.equal(at,2,'命中時正好是揮出那一格');}
  g.CombatSound={roar:id=>played.push(id)};for(const k of D.kinds)D.roar(k);assert.deepEqual(played.sort(),['duel-dragon-breath','duel-dragon-claw','duel-dragon-storm']);
- assert.equal(g.islandMonsterTemplates[990940].intro,'-dragon');assert.equal(g.islandMonsterTemplates[990941].intro,undefined);
+ assert.equal(g.islandMonsterTemplates[990940].intro,'-dragon');assert.equal(g.islandMonsterTemplates[990940].introLoop,undefined);assert.deepEqual([g.islandMonsterTemplates[990941].intro,g.islandMonsterTemplates[990941].introLoop],['-mage',true]);
  assert.equal(g.combatSoundData[990940][19].length,0);assert.notEqual(g.combatSoundData[990940],g.combatSoundData[10573]);
 });
 test('登場音樂只放一次，之後接回競技場音樂；離場後清除',()=>{
@@ -70,4 +70,6 @@ test('登場音樂只放一次，之後接回競技場音樂；離場後清除',
  m.sync();assert.equal(now(),'-arena1');m.intro('-dragon');assert.equal(now(),'-dragon');m.intro('-dragon');end();assert.equal(now(),'-arena1');end();assert.equal(now(),'-arena2');end();assert.equal(now(),'-arena1','不會再繞回登場音樂');
  s.document.hidden=true;m.sync();s.document.hidden=false;m.sync();assert.equal(now(),'-arena1','切回分頁不重放登場音樂');
  m.intro(null);m.sync();assert.equal(m.scene,'arena');
+ const cur=()=>made.find(q=>q.src===m.track);m.intro('-mage',true);assert.equal(now(),'-mage');assert.equal(cur().loop,true,'循環到死亡');end();m.sync();assert.equal(now(),'-mage');m.intro(null);m.sync();assert.equal(now(),'-arena1');assert.equal(cur().loop,false);
+ m.intro('-mage',true);cur().on.error();assert.equal(now(),'-arena1','讀不到時改放競技場音樂');
 });

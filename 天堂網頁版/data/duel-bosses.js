@@ -64,7 +64,7 @@
   // 裂空龍爪：近身重擊
   skill(2,{type:1,range:3,leverage:50,action:1,clip:'claw',ki:'claw',ms:960,hit:DuelSkills.HIT.claw})
  ]);
- template(MAGE,'[BOSS] 紫晶魔導士',{level:100,hp:500000,mp:6000,ac:-85,str:43,con:40,dex:35,wis:50,int:60,mr:120,exp:6401,ranged:2,walk:960,attack:1120,cast:1600,
+ template(MAGE,'[BOSS] 紫晶魔導士',{intro:'-mage',introLoop:true,level:100,hp:500000,mp:6000,ac:-85,str:43,con:40,dex:35,wis:50,int:60,mr:120,exp:6401,ranged:2,walk:960,attack:1120,cast:1600,
   regeneration:{hp:3000,hpMs:3000,mp:350,mpMs:5000}},[
   // 千星魔陣：血量 60% 以下，自身周圍 6 格
   skill(0,{id:MAGE*10,clip:'stars',ki:'stars',ms:2200,hit:DuelSkills.HIT.stars,hp:60,reuse:12000,triggerRange:-6,area:[6,6],leverage:25,spell:spell('紫晶魔導士-千星魔陣',0,{range:0,target:'none'})}),
