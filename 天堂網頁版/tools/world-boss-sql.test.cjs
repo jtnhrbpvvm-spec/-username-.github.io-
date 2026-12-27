@@ -39,6 +39,17 @@ test('GM 設定：權限、範圍、版本衝突、開放、排程與關閉',asy
  r=await gm('open',base);await db.exec("update tm_world_boss set ends_at=now()-interval '1 second'");assert.equal((await world(1,'status')).state,'ended');
  }finally{await db.close();}
 });
+test('開場提醒：有勾選且尚未開始才回傳，開始或關閉後收回',async()=>{
+ const s=await start(),{gm,db,as,one}=s,note=async n=>{await as(n);return one('select tm_world_notice() r');},at=ms=>new Date(Date.now()+ms).toISOString();try{
+ assert.equal(await note(1),null);await assert.rejects(gm('save',{...base,notify:'yes'}),/TM_FORMAT/);
+ let r=await gm('open',{...base,startsAt:at(36e5)});assert.equal(r.settings.notify,false,'舊頁面沒有這個欄位時視為不提醒');assert.equal(await note(1),null);await gm('close');
+ r=await gm('open',{...base,notify:true,startsAt:at(36e5)});assert.equal(r.settings.notify,true);
+ const n=await note(1);assert.equal(n.npc,base.npc);assert.ok(n.startsIn>35e5&&n.startsIn<=36e5);assert.equal(n.round,(await db.query('select round from tm_world_boss')).rows[0].round);assert.deepEqual(Object.keys(n).sort(),['npc','round','startsIn']);
+ await gm('save',{...base,notify:false});assert.ok(await note(2),'改設定不影響已排定的場次');
+ await db.exec("update tm_world_boss set starts_at=now()-interval '1 second'");assert.equal(await note(1),null);await gm('close');assert.equal(await note(1),null);
+ const p=(await db.query("select has_function_privilege('anon','tm_world_notice()','execute') a,has_function_privilege('authenticated','tm_world_notice()','execute') b")).rows[0];assert.deepEqual([p.a,p.b],[false,true]);
+ }finally{await db.close();}
+});
 test('單人進場、20 人一個空間、全服共用血量、只發一次獎品',async()=>{
  const s=await start(),{gm,world,sync,raw,flush,db,seq}=s;try{
  await gm('open',base);let r;const rooms=[];

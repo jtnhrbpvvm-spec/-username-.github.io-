@@ -137,9 +137,10 @@ begin
    s:=s||jsonb_build_object(k,v);
   end loop;
   if (s->>'minionCount')::integer>0 and (s->>'minionNpc')::integer=0 then raise exception 'TM_FORMAT'; end if;
+  if p_settings?'notify' and jsonb_typeof(p_settings->'notify')<>'boolean' then raise exception 'TM_FORMAT'; end if;
   t_start:=nullif(p_settings->>'startsAt','')::timestamptz; t_end:=nullif(p_settings->>'endsAt','')::timestamptz;
   if t_end<=coalesce(t_start,clock_timestamp()) or p_action='open' and t_end<=clock_timestamp() then raise exception 'TM_WORLD_TIME'; end if;
-  s:=s||jsonb_build_object('startsAt',t_start,'endsAt',t_end,'prize',public.tm_world_prize(p_settings->'prize'));
+  s:=s||jsonb_build_object('startsAt',t_start,'endsAt',t_end,'notify',coalesce((p_settings->>'notify')::boolean,false),'prize',public.tm_world_prize(p_settings->'prize'));
   update public.tm_world_boss set settings=s,revision=revision+1,changed_at=clock_timestamp(),changed_by=actor where singleton;
   if p_action='open' then
    update public.tm_world_boss set round=gen_random_uuid(),live=s,hp=(s->>'hp')::bigint,max_hp=(s->>'hp')::bigint,
@@ -216,6 +217,16 @@ begin
   'room',case when me.user_id is not null then jsonb_build_object('id',me.room,'seat',me.seat) end,
   'mine',jsonb_build_object('damage',coalesce(own.damage,0),'paid',coalesce(own.paid,0),'place',own.place,'gifts',coalesce(own.gifts,'[]'::jsonb)),'rank',public.tm_world_rank(b.round,10));
 end $world$;
+
+-- 開場提醒（2026-12-27）：GM 勾選「提醒玩家」且這一場還沒開始時，回傳場次、BOSS 與倒數毫秒，否則回傳 null。遊戲端在開始前 30 分鐘跳出通知
+create or replace function public.tm_world_notice() returns jsonb language plpgsql stable security definer set search_path='' as $notice$
+declare b public.tm_world_boss%rowtype;
+begin
+ if auth.uid() is null then raise exception 'TM_AUTH'; end if;
+ select * into b from public.tm_world_boss where singleton;
+ if public.tm_world_state(b)<>'soon' or not coalesce((b.live->>'notify')::boolean,false) then return null; end if;
+ return jsonb_build_object('round',b.round,'npc',b.live->'npc','startsIn',ceil(extract(epoch from b.starts_at-clock_timestamp())*1000));
+end $notice$;
 
 -- 場內同步，每人約 0.3 秒一次。格式與 tm_arena_sync 相同。
 -- 傷害先累積在自己的空間，每秒一次合併到全服血量，避免所有人同時搶同一列。
@@ -351,8 +362,8 @@ begin
   ||case when reason is null then '{}'::jsonb else jsonb_build_object('rank',public.tm_world_rank(b.round,10),'fighters',(select count(*) from public.tm_world_damage where round=b.round and damage>0),
    'paid',0,'gifts','[]'::jsonb)||coalesce((select jsonb_build_object('paid',paid,'place',place,'gifts',gifts) from public.tm_world_damage where round=b.round and user_id=actor),'{}'::jsonb) end;
 end $sync$;
-revoke all on function public.tm_world_items(jsonb),public.tm_world_prize(jsonb),public.tm_world_award(uuid,jsonb,uuid),public.tm_world_state(public.tm_world_boss),public.tm_world_rank(uuid,integer),public.tm_world_spots(uuid),public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_sync(text,jsonb) from public,anon,authenticated;
-grant execute on function public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_sync(text,jsonb) to authenticated;
+revoke all on function public.tm_world_items(jsonb),public.tm_world_prize(jsonb),public.tm_world_award(uuid,jsonb,uuid),public.tm_world_state(public.tm_world_boss),public.tm_world_rank(uuid,integer),public.tm_world_spots(uuid),public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_notice(),public.tm_world_sync(text,jsonb) from public,anon,authenticated;
+grant execute on function public.tm_gm_world_boss(text,integer,jsonb),public.tm_world_boss(text,text),public.tm_world_notice(),public.tm_world_sync(text,jsonb) to authenticated;
 notify pgrst,'reload schema';
 commit;
-select 'TM_WORLD_BOSS_V3' as feature,has_function_privilege('authenticated','public.tm_world_sync(text,jsonb)','execute') signed_in,has_function_privilege('anon','public.tm_world_sync(text,jsonb)','execute') anonymous;
+select 'TM_WORLD_BOSS_V4' as feature,has_function_privilege('authenticated','public.tm_world_sync(text,jsonb)','execute') signed_in,has_function_privilege('anon','public.tm_world_sync(text,jsonb)','execute') anonymous;

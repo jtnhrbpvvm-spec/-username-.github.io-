@@ -913,3 +913,15 @@ NPC 穿衣服（2026-11-13）：
 - 所有動作以腳底為支點，不再上下漂浮；白龍 walk 改為獨立 4 格（每格 120 毫秒）。招式傷害、命中時點、冷卻沒有改。
 - 使用者：有提供攻擊動畫怎麼沒裝上。原本普通攻擊與部分方向（吐息正上正下、爪／封印／重擊正上）沿用站姿圖；改為八個方向一律用使用者的攻擊圖，普通攻擊 attack＝白龍 claw、魔導士 slam 的影格。
 - 圖片改用新檔名（不進 git，需上傳 Storage 的 tianmo-assets，推送前先上傳）：assets/native-monsters/ 的 duel-dragon-v2、duel-mage-v2、duel-dragon-breath-v2、duel-dragon-skills-v2、duel-mage-skills-v2.webp。待上傳副本 assets/_upload-duel-bosses-v2/。舊檔名給線上舊版用，不要覆蓋。
+
+【2026-12-27 白龍揮爪六格動作、登場音樂與技能吼聲（v20261227h）】
+- 揮爪：使用者再提供五張姿勢圖（tools/duel-bosses/claw-step1～5.webp），和原本的裂空龍爪大圖組成六格：預備、蓄力、揮出、命中、收勢、回復（150／190／140／170／160／150 毫秒，共 960，命中時點 45% 不變）。普通攻擊與裂空龍爪共用，傷害與冷卻不變。圖集改名 assets/native-monsters/duel-dragon-skills-v3.webp（線上舊版仍用 -v2，不可覆蓋）。
+- 登場音樂：assets/music/music-dragon.mp3。怪物範本的 intro 是曲名，arena-battle.js 建立世界 BOSS 時呼叫 IslandMusic.intro()，從頭放一次，放完接回兩首競技場音樂；離場或戰場重設時清除。原檔音量小，island-music.js 的 GAIN 放大 2.5 倍。
+- 技能吼聲：assets/combat-sound/duel-dragon-storm／breath／claw.wav，由 tools/duel-bosses/roar.py 從使用者的吼叫影片剪出。duel-skill-effects.js 的 SOUND 對應招式，island-monsters.js 的 playKi 出招時播放，preload 進場先下載。普通攻擊不吼；吐息與風暴不再播巨大飛龍的施法聲（combatSoundData[990940][19] 為空）。
+- 以上 5 個新檔都不進 git，要先上傳到 Storage 才推送。
+
+【2026-12-27 世界 BOSS 開場提醒（v20261227h）】
+- GM：gm.html「競技場世界 BOSS」多一個「提醒玩家」勾選（settings.notify）。要填開始時間並按「儲存並開放」才會提醒；進行中改勾選只影響下一場。
+- 後台：tianmo-world-boss.sql（TM_WORLD_BOSS_V4，可重複執行）。新增 tm_world_notice()：有勾選且尚未開始時回傳 {round,npc,startsIn}，否則 null；不查玩家資料，很輕。
+- 玩家：data/world-boss-notice.js（載在 colosseum.js 之後，TmCloud.worldNotice 查詢）。約每 3 分鐘查一次，開始前 30 分鐘由本機跳出卡片並在聊天欄留一行；不足 30 分鐘才排定的場次，查到就跳。按「查看活動」（Colosseum.openWorld）或「知道了」後同一場不再顯示（localStorage lineage-web-world-boss-notice 記場次）；競技場戰鬥中先不跳；GM 關閉後最多約 3 分鐘內收回；開始時自動消失。後台是舊版時不提醒，其他功能照常。
+- 測試：tools/world-boss-notice.test.cjs、world-boss-sql.test.cjs（需要 @electric-sql/pglite）。

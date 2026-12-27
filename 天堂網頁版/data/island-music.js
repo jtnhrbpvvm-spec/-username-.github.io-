@@ -22,6 +22,9 @@ const IslandMusic = (() => {
   for (const [map, tracks] of Object.entries(EXTRA)) if (!data.zones[map]) data.zones[map] = [[tracks]];
   // 2026-12-25 使用者：奇岩競技場（範圍同 colosseum.js 的 bounds）輪流放兩首戰鬥音樂，倒下等復活時也不換曲
   const ARENA = [33491, 32721, 33519, 32748], ARENA_TRACKS = ['-arena1', '-arena2'];
+  // 世界 BOSS 登場音樂（使用者 2026-12-27，蒼瞳白龍）：BOSS 出現時從頭放一次，放完接回競技場音樂。由 arena-battle.js 呼叫，範本的 intro 是曲名
+  const GAIN = { '-dragon': 2.5 }, base = () => VOLUME * (GAIN[list?.[index]] || 1); // 原檔音量只有競技場音樂的四分之一，放大播放
+  let introTrack = null, introDone = false;
   const CLASS_KEY = { '王族': 'Prince', '騎士': 'Knight', '妖精': 'Elf', '法師': 'Magician', '黑暗妖精': 'Darkelf', '龍騎士': 'DragonKnight', '幻術師': 'illusionist', '戰士': 'Knight' };
   const players = [new Audio(), new Audio()];
   for (const a of players) { a.preload = 'none'; a.volume = 0; a.addEventListener('ended', () => next(a)); }
@@ -36,7 +39,7 @@ const IslandMusic = (() => {
   function setVolume(n) {
     level = Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
     try { localStorage.setItem(volumeKey, String(level)); } catch {}
-    if (list && Date.now() > fadeUntil) players[active].volume = loud(VOLUME); // 換曲淡入中由 fadeTo 套用
+    if (list && Date.now() > fadeUntil) players[active].volume = loud(base()); // 換曲淡入中由 fadeTo 套用
     if (window.LoginBgm) window.LoginBgm.volume = loud(.7);
   }
   if (window.LoginBgm) window.LoginBgm.volume = loud(.7);
@@ -48,7 +51,7 @@ const IslandMusic = (() => {
     if (state === 'creation') { const role = typeof creationDraft !== 'undefined' && creationDraft?.role; const k = CLASS_KEY[role] || 'Prince'; return ['class:' + k, sys(k, 1)]; }
     if (state !== 'playing') return ['title', sys('Title', 0)];
     const map = window.activeMapId || 0, x = typeof worldX !== 'undefined' ? worldX : 0, y = typeof worldY !== 'undefined' ? worldY : 0;
-    if (map === 4 && x >= ARENA[0] && y >= ARENA[1] && x <= ARENA[2] && y <= ARENA[3]) return ['arena', ARENA_TRACKS];
+    if (map === 4 && x >= ARENA[0] && y >= ARENA[1] && x <= ARENA[2] && y <= ARENA[3]) return introTrack ? ['arena:' + introTrack, [introTrack, ...ARENA_TRACKS]] : ['arena', ARENA_TRACKS];
     if (window.CharacterActions?.dead) return ['death', sys('Death', 120)];
     const zones = data.zones[map] || [];
     for (let i = 0; i < zones.length; i++) {
@@ -71,7 +74,7 @@ const IslandMusic = (() => {
     fadeTimer = setInterval(() => {
       const k = Math.min(1, (Date.now() - t0) / FADE_MS);
       from.forEach((a, i) => { try { a.volume = Math.max(0, startVol[i] * (1 - k)); } catch {} if (k >= 1 && !a.paused) a.pause(); });
-      if (to) try { to.volume = loud(VOLUME) * k; } catch {}
+      if (to) try { to.volume = loud(base()) * k; } catch {}
       if (k >= 1) clearInterval(fadeTimer);
     }, 50);
   }
@@ -84,14 +87,15 @@ const IslandMusic = (() => {
     a.play().catch(() => {});
     fadeTo(true);
   }
-  function next(a) { if (a !== players[active] || !list || list.length < 2) return; index = (index + 1) % list.length; start(list[index]); }
+  function next(a) { if (a !== players[active] || !list || list.length < 2) return; index = (index + 1) % list.length; if (listKey.startsWith('arena:')) { introDone = true; index ||= 1; } start(list[index]); }
+  function intro(track) { if (track === introTrack) return; introTrack = track; introDone = false; if (track) sync(); }
   function sync() {
     if (!enabled || document.hidden) { listKey = ''; list = null; fadeTo(false); return; }
     // 2026-11-17 使用者：登入畫面只放登入影片自己的配樂（data/login-video.js），不放 music0
     if (window.gameFlowState === 'login') { if (listKey !== 'login') { listKey = 'login'; list = null; fadeTo(false); } return; }
     const [k, tracks] = wanted();
     if (k === listKey) { const a = players[active]; if (a.paused && a.src) a.play().catch(() => {}); return; }
-    listKey = k; list = tracks; index = (window.activeMapId || 0) % tracks.length;
+    listKey = k; list = tracks; index = k.startsWith('arena:') ? +introDone : (window.activeMapId || 0) % tracks.length;
     start(list[index]);
   }
 
@@ -148,6 +152,6 @@ const IslandMusic = (() => {
     refresh();
     document.querySelector('#panelContent').append(button);
   };
-  return { sync, setEnabled, setVolume, adjustable, get volume() { return level; }, guard, get playing() { return players.filter(a => !a.paused).map(a => a.src.split('/').pop()); }, get enabled() { return enabled; }, get scene() { return listKey; }, get track() { return players[active].src; } };
+  return { sync, intro, setEnabled, setVolume, adjustable, get volume() { return level; }, guard, get playing() { return players.filter(a => !a.paused).map(a => a.src.split('/').pop()); }, get enabled() { return enabled; }, get scene() { return listKey; }, get track() { return players[active].src; } };
 })();
 window.IslandMusic = IslandMusic;

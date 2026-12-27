@@ -71,3 +71,8 @@
 @keyframes boss-cutin-art{0%{transform:translateX(70%) scale(1.15)}16%{transform:none}100%{transform:translateX(-2%) scale(1.04)}}
 @keyframes boss-cutin-text{0%{transform:translateX(-60%)}18%,100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.boss-cutin img,.boss-cutin p{animation:none}}
+/* 世界 BOSS 開場提醒（world-boss-notice.js） */
+.world-notice{position:absolute;z-index:70;top:calc(var(--ui-top,12px) + 92px);left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(320px,calc(100% - 24px));padding:12px 16px 14px;border:1px solid #b58b47;border-radius:8px;color:#f3e6c2;background:#17130df2;box-shadow:0 6px 24px #000b;text-align:center;font-size:15px;line-height:1.5}
+.world-notice strong{display:block;color:#d9b96a;font-size:13px}.world-notice b{display:block;color:#ffe6ac;font-size:20px}.world-notice p{margin:2px 0 0}.world-notice-left{color:#ff9d6b;font-weight:700}
+.world-notice-actions{display:flex;gap:8px;margin-top:10px}.world-notice-actions button{flex:1;min-height:44px}
+@media(max-height:520px){.world-notice{top:8px;padding:8px 12px}.world-notice b{font-size:17px}.world-notice-actions{margin-top:6px}}

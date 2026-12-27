@@ -16,6 +16,7 @@ function createPlaytestServer(options={}){
  const source=options.source||path.join(ROOT,'assets/invasion-map/source');
  const crystalDir=options.crystalDir||path.join(ROOT,'assets/invasion-map/crystals'),checked=new Map();
  const concept=createConceptBuilder(source,options.conceptRoot||path.join(ROOT,'assets/invasion-map/concept-pages'));
+ const formal=createConceptBuilder(source,options.formalRoot||path.join(ROOT,'assets/invasion-map/formal-pages'),{formal:true});
  db.exec(`create table if not exists config(id integer primary key check(id=1),data text not null);
  create table if not exists rounds(id text primary key,finished_at integer not null,result text not null,rank text not null);
  create table if not exists scheduled_slots(slot text primary key);`);
@@ -48,12 +49,12 @@ function createPlaytestServer(options={}){
    if(req.method==='GET'&&route==='/api/art')return json(res,200,listArt());
    if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name))throw error(404,'不存在');return serveImage(res,path.join(source,name),'image/webp');}
    if(req.method==='GET'&&route.startsWith('/crystals/')){const name=decodeURIComponent(route.slice('/crystals/'.length));if(!objectives.some(o=>name===o.id+'.png'))throw error(404,'不存在');return serveImage(res,path.join(crystalDir,name),'image/png');}
-   if(req.method==='GET'&&route==='/api/concept-pages')return json(res,200,concept.manifest());
-   if(req.method==='GET'&&route.startsWith('/concept-pages/')){const parts=route.split('/');const file=parts.length===4&&concept.locate(parts[2],parts[3]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/png');}
+   if(req.method==='GET'&&(route==='/api/concept-pages'||route==='/api/formal-pages'))return json(res,200,(route.includes('formal-')?formal:concept).manifest());
+   if(req.method==='GET'&&(route.startsWith('/concept-pages/')||route.startsWith('/formal-pages/'))){const parts=route.split('/'),builder=parts[1]==='formal-pages'?formal:concept;const file=parts.length===4&&builder.locate(parts[2],parts[3]);if(!file)throw error(404,'不存在');return serveImage(res,file,'image/png');}
    if(req.method==='GET'&&route==='/api/state')return json(res,200,engine.snapshot(session(req)?.id));
    if(req.method==='GET'&&route==='/api/gm'){if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');return json(res,200,gmState());}
    if(req.method!=='POST')throw error(404,'不存在');
-   if(route.startsWith('/api/concept-pages/')){if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');if(route==='/api/concept-pages/begin')return json(res,200,concept.begin());if(route==='/api/concept-pages/page'){const row=Number(url.searchParams.get('row')),col=Number(url.searchParams.get('col'));return json(res,200,concept.stage(url.searchParams.get('build'),row,col,await binary(req)));}if(route==='/api/concept-pages/commit'){const data=await body(req);return json(res,200,concept.commit(data.id));}throw error(404,'不存在');}
+   if(route.startsWith('/api/concept-pages/')||route.startsWith('/api/formal-pages/')){if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');const builder=route.startsWith('/api/formal-pages/')?formal:concept,op=route.split('/').at(-1);if(op==='begin')return json(res,200,builder.begin());if(op==='page'){const row=Number(url.searchParams.get('row')),col=Number(url.searchParams.get('col'));return json(res,200,builder.stage(url.searchParams.get('build'),row,col,await binary(req)));}if(op==='commit'){const data=await body(req);return json(res,200,builder.commit(data.id));}throw error(404,'不存在');}
    const data=await body(req);
    if(route==='/api/join'){
     const current=session(req);if(current)return json(res,200,{state:engine.snapshot(current.id)});

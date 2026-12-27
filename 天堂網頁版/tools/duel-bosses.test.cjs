@@ -52,3 +52,22 @@ test('其餘五招：動作、姿勢方向、命中時點與播放；傷害與�
  const s=(id,n)=>g.islandMonsterTemplates[id].skills.find(k=>k.order===n);
  assert.deepEqual([s(990940,0).reuse,s(990940,0).leverage,s(990940,2).leverage,s(990940,2).range,s(990941,0).reuse,s(990941,2).reuse,s(990941,3).leverage,s(990941,3).range].join(),'12000,25,50,3,12000,15000,25,2');
 });
+test('白龍揮爪六格、登場音樂與技能吼聲',()=>{
+ const D=g.DuelSkills,f=g.islandMonsterFrames[990940],played=[];
+ for(let d=0;d<8;d++){const list=f['d'+d+'/attack'];assert.equal(list.length,6);assert.equal(new Set(list.map(q=>[q[6],q[7]].join())).size,6,'六張不同的圖');
+  let t=0;const hit=960*D.HIT.claw,at=list.findIndex(q=>(t+=q[5])>hit);assert.equal(at,2,'命中時正好是揮出那一格');}
+ g.CombatSound={roar:id=>played.push(id)};for(const k of D.kinds)D.roar(k);assert.deepEqual(played.sort(),['duel-dragon-breath','duel-dragon-claw','duel-dragon-storm']);
+ assert.equal(g.islandMonsterTemplates[990940].intro,'-dragon');assert.equal(g.islandMonsterTemplates[990941].intro,undefined);
+ assert.equal(g.combatSoundData[990940][19].length,0);assert.notEqual(g.combatSoundData[990940],g.combatSoundData[10573]);
+});
+test('登場音樂只放一次，之後接回競技場音樂；離場後清除',()=>{
+ const made=[],w={gameFlowState:'playing',activeMapId:4,addEventListener(){},MUSIC_ZONES:{sys:{Hunting:6},zones:{},tracks:[0]}};
+ const el=()=>({style:{},classList:{add(){},remove(){}},setAttribute(){},append(){}});
+ const s={window:w,worldX:33504,worldY:32738,panel(){},setInterval:()=>1,clearInterval(){},localStorage:{getItem:()=>null,setItem(){}},Date,Math,Number,Object,String,console,
+  document:{hidden:false,addEventListener(){},createElement:el,head:el(),body:el(),querySelector:()=>null},
+  Audio:class{constructor(){this.paused=true;this.src='';this.on={};made.push(this);}addEventListener(k,fn){this.on[k]=fn;}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}}};
+ vm.createContext(s);vm.runInContext(read('data/island-music.js'),s);const m=w.IslandMusic,now=()=>m.track.match(/\/music(-?\w+)\.mp3/)[1],end=()=>{const a=made.find(q=>q.src===m.track);a.on.ended();};
+ m.sync();assert.equal(now(),'-arena1');m.intro('-dragon');assert.equal(now(),'-dragon');m.intro('-dragon');end();assert.equal(now(),'-arena1');end();assert.equal(now(),'-arena2');end();assert.equal(now(),'-arena1','不會再繞回登場音樂');
+ s.document.hidden=true;m.sync();s.document.hidden=false;m.sync();assert.equal(now(),'-arena1','切回分頁不重放登場音樂');
+ m.intro(null);m.sync();assert.equal(m.scene,'arena');
+});

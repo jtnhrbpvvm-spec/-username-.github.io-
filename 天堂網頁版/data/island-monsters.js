@@ -655,6 +655,7 @@ const IslandMonsters = (() => {
   const kiArt=kind=>[window.SantaKi,window.DuelSkills].find(art=>art?.kinds.includes(kind)); // 白龍吐息、暗晶魔爆在 duel-skill-effects.js
   function playKi(kind,mob,tx,ty,now,cast){
     const art=kiArt(kind);if(!art||!window.activeCharacterId)return;
+    art.roar?.(kind);
     effects.push({ki:kind,mob,x:mob.x,y:mob.y,to:[tx,ty],heading:mob.heading,cast,start:now,duration:art.duration(cast),owner:window.activeCharacterId,map:window.activeMapId||0});
   }
   function drawKi(view,now,scale){

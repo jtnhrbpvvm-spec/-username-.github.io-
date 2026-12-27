@@ -1431,6 +1431,10 @@ const TmCloud=(()=>{
    if(!user||offlineOnly||!signedInCharacter()||character!==window.activeCharacterId)return Promise.reject(Error('請登入雲端帳號。'));
    return rpc('tm_world_boss',{p_character_id:character,p_action:action});
   },
+  worldNotice(){ // 開場前 30 分鐘提醒（world-boss-notice.js）
+   if(!user||offlineOnly||!signedInCharacter())return Promise.reject(Error('請登入雲端帳號。'));
+   return rpc('tm_world_notice',{});
+  },
   worldSync(data,character){
    if(!user||offlineOnly||character!==window.activeCharacterId)return Promise.reject(Error('請登入雲端帳號。'));
    return rpc('tm_world_sync',{p_character_id:character,p_data:data});

@@ -3,13 +3,15 @@
 // 命中時點 HIT 要和 duel-bosses.js 兩招的 hit 一致。圖集與座標由 tools/duel-bosses/skills.py 產生（data/duel-skill-art.js）。
 window.DuelSkills=(()=>{
  const A=window.DUEL_SKILL_ART,TAIL=750,FIRE=.42,HIT={breath:.52,burst:.5,storm:.45,claw:.45,stars:.55,seal:.5,slam:.45},POSE='duel-dragon-breath-v2.webp',
-  POSES={breath:POSE,claw:'duel-dragon-skills-v2.webp',storm:'duel-dragon-skills-v2.webp',stars:'duel-mage-skills-v2.webp',seal:'duel-mage-skills-v2.webp',slam:'duel-mage-skills-v2.webp'},images={};
+  POSES={breath:POSE,claw:'duel-dragon-skills-v3.webp',storm:'duel-dragon-skills-v3.webp',stars:'duel-mage-skills-v2.webp',seal:'duel-mage-skills-v2.webp',slam:'duel-mage-skills-v2.webp'},images={},
+  SOUND={storm:'duel-dragon-storm',breath:'duel-dragon-breath',claw:'duel-dragon-claw'}; // 白龍放技能的吼聲（使用者 2026-12-27）：assets/combat-sound/，音量與開關跟著戰鬥音效
  const clamp=v=>Math.max(0,Math.min(1,v)),part=(e,a,b)=>clamp((e-a)/(b-a)),smooth=t=>t*t*(3-2*t);
  function sheet(name){let i=images[name];if(!i){i=images[name]=new Image();i.decoding='async';i.src='assets/skill-effects/duel-'+name+'.webp?v=1';}return i.complete&&i.naturalWidth?i:null;}
  // 進場先下載好，第一次出招才看得到
  function preload(npc){
-  for(const k of npc?.skills||[])if(DRAW[k.ki]){sheet(k.ki);if(POSES[k.ki])window.IslandMonsters?.warm(POSES[k.ki],true,npc.gfx);}
+  for(const k of npc?.skills||[])if(DRAW[k.ki]){sheet(k.ki);if(SOUND[k.ki])CombatSound.preload(SOUND[k.ki]);if(POSES[k.ki])window.IslandMonsters?.warm(POSES[k.ki],true,npc.gfx);}
  }
+ function roar(ki){if(SOUND[ki])CombatSound.roar(SOUND[ki]);}
  // 八個方向一律用使用者提供的攻擊圖（使用者 2026-12-27：有提供攻擊動畫怎麼沒裝上）：圖面右，朝左時鏡射；正上、正下用面右的圖
  const side=h=>h>0&&h<6?1:-1;
  const flip=(ki,h)=>side(h)*(ki==='slam'?-1:1); // 魔杖重擊的原圖朝左砸
@@ -78,5 +80,5 @@ window.DuelSkills=(()=>{
  }
  const DRAW={breath,burst,storm,claw,stars,seal,slam};
  function draw(pen,effect,elapsed,x,y,tx,ty,scale){pen.save();pen.imageSmoothingEnabled=true;DRAW[effect.ki](pen,elapsed/effect.cast,elapsed,x,y,tx,ty,scale,effect.heading,effect);pen.restore();}
- return {draw,preload,side,duration:cast=>cast+TAIL,kinds:Object.keys(DRAW),HIT,POSE,POSES,flip};
+ return {draw,preload,roar,SOUND,side,duration:cast=>cast+TAIL,kinds:Object.keys(DRAW),HIT,POSE,POSES,flip};
 })();

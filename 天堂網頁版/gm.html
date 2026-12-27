@@ -27,6 +27,7 @@
 .gm-gear{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px;margin:10px 0}
 .gm-gear pre{margin:0;padding:10px;border:1px solid #536071;border-radius:6px;line-height:1.65;background:#13191f;font-family:inherit}
 .gm-gear pre::first-line{color:#ffd580;font-weight:bold}
+#world-boss .world-boss-notify{display:flex;align-items:center;gap:.6rem;min-height:44px;cursor:pointer}#world-boss .world-boss-notify input{width:20px;height:20px;min-height:0;margin:0;flex:none}
 .world-boss-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.7rem}
 .world-boss-actions{display:flex;flex-wrap:wrap;gap:.6rem}
 #world-boss fieldset,#invasion-settings fieldset{display:grid;gap:.7rem;min-width:0;border:none;padding:0}
@@ -155,6 +156,8 @@
      <label>開始時間（空白＝按下開放就開始）<input name="startsAt" type="datetime-local"></label>
      <label>結束時間（空白＝打死或手動關閉才結束）<input name="endsAt" type="datetime-local"></label>
     </div>
+    <label class="world-boss-notify"><input name="notify" type="checkbox"> 提醒玩家：開始前 30 分鐘，在玩家的遊戲畫面跳出通知</label>
+    <small>要先填開始時間，並按「儲存並開放」排入場次才會提醒。</small>
     <div class="world-boss-actions"><button type="submit" value="save">只儲存設定</button><button type="submit" value="open">儲存並開放</button><button type="button" id="world-boss-close">立即關閉</button><button type="button" id="world-boss-reload">重新讀取</button></div>
    </fieldset>
    <p id="world-boss-status" role="status"></p>
@@ -208,5 +211,5 @@
 <script src="data/tdj-systems-data.js?v=gm-gear1"></script>
 <script src="data/world-boss-list.js?v=2"></script>
 <script src="data/gm-invasion-settings.js?v=1"></script>
-<script src="data/gm-admin.js?v=gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1" defer></script>
+<script src="data/gm-admin.js?v=world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1" defer></script>
 </html>

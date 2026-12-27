@@ -226,7 +226,7 @@ window.Colosseum=(()=>{
   document.querySelector('.game').append(box);if(room)tab='world';else if(active())tab='endless';box.showModal();pollAt=0;worldAt=0;render();drawPill();
  }
  setInterval(tick,300);
- return {open,isInside,quit,blockTravel,get locked(){return locked();},worldLost,wonText,refresh:()=>{pollAt=0;},
+ return {open,openWorld(){tab='world';notice='';open();},isInside,quit,blockTravel,get locked(){return locked();},worldLost,wonText,refresh:()=>{pollAt=0;},
   // 進場後的場次；arena-battle.js 依此開始同步
   get battle(){const m=state?.match;if(room)return inside()&&online()?{id:room.id,seat:room.seat,character:playing(),world:true}:null;return m?.entered&&entered&&inside()&&online()?{id:m.id,seat:m.seat,character:playing()}:null;},
   get inside(){return inside();},get state(){return state;},

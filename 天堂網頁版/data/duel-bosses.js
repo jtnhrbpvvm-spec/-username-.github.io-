@@ -28,11 +28,11 @@
  look(DRAGON,'duel-dragon-v2.webp',art.dragon,art.dragonDirs,dragonPlan,10573,art.dragonDensity);
  look(MAGE,'duel-mage-v2.webp',art.mage,art.mageDirs,magePlan,2495,art.mageDensity);
  // 攻擊與招式一律用使用者提供的姿勢圖，八個方向都是（面右的圖，朝左時鏡射；魔杖重擊原圖面左）
- // [姿勢, 第幾張, 毫秒]，毫秒合計＝動作時間。普通攻擊：白龍揮爪、魔導士舉杖重擊
+ // [姿勢, 第幾張, 毫秒]，毫秒合計＝動作時間。普通攻擊：白龍揮爪六格（預備、蓄力、揮出、命中、收勢、回復）、魔導士舉杖重擊
  const PLAN={
   breath:[DRAGON,[240,250,250,270,240,230,240,250,430].map((ms,n)=>['breath',n,ms])],
   storm:[DRAGON,[0,1,2,3,0,1,2,3,4,5].map(n=>['storm',n,190])],
-  claw:[DRAGON,[['claw',0,330],['claw',1,90],['claw',2,270],['claw',3,270]]],
+  claw:[DRAGON,[150,190,140,170,160,150].map((ms,n)=>['claw',n,ms])],
   stars:[MAGE,[0,1,2,3,4,3,2,3,4,5].map(n=>['stars',n,220])],
   seal:[MAGE,[['seal',0,600],['seal',1,200],['seal',2,260],['seal',1,280],['seal',2,280],['seal',3,280]]],
   slam:[MAGE,[['seal',0,400],['slam',0,90],['slam',1,200],['slam',2,200],['slam',3,230]]] // 先舉杖，再砸下
@@ -45,13 +45,16 @@
   }
  }
 
+ // 白龍的吐息與風暴改放使用者提供的吼聲（duel-skill-effects.js 的 SOUND），不再疊巨大飛龍的施法聲
+ combatSoundData[DRAGON]={...combatSoundData[DRAGON],19:[]};
+
  const skill=(order,extra)=>({order,type:2,chance:25,hp:0,companionHp:0,triggerRange:-14,limit:0,changeTarget:0,range:0,area:[0,0],leverage:10,id:0,gfx:0,action:0,summon:[0,0,0],poly:0,reuse:0,...extra});
  const spell=(name,gfx,extra)=>({name,mp:5,reuse:0,duration:0,damage:[200,10,10],range:8,target:'attack',action:19,gfx,gfx2:0,...extra});
  function template(id,name,stats,skills){
   islandMonsterTemplates[id]={name,kind:'L1Monster',gfx:id,poison:0,paralysis:0,aggressive:true,agroSosc:true,agroCoi:true,family:'',familyAggro:0,damageReduction:0,...stats,skills,
    raw:{npcid:id,name,impl:'L1Monster',gfxid:id,lvl:stats.level,lawful:0,size:'large',undead:0,tamable:0,damage_reduction:0,hard:1,cant_resurrect:1}};
  }
- template(DRAGON,'[BOSS] 蒼瞳白龍',{level:138,hp:800000,mp:6000,ac:-103,str:78,con:43,dex:35,wis:45,int:54,mr:112,exp:7745,ranged:3,walk:480,attack:960,cast:960,
+ template(DRAGON,'[BOSS] 蒼瞳白龍',{intro:'-dragon',level:138,hp:800000,mp:6000,ac:-103,str:78,con:43,dex:35,wis:45,int:54,mr:112,exp:7745,ranged:3,walk:480,attack:960,cast:960,
   regeneration:{hp:3000,hpMs:3000,mp:350,mpMs:5000}},[
   // 當世界 BOSS 時，傷害招式範圍一律至少 8 格、必定命中（boss-combat.js），下面的 area 只用在其他場合
   // 雷翼風暴：血量 50% 以下，自身周圍 6 格

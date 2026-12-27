@@ -39,13 +39,22 @@ def edge(o,name):
         n=cv2.remap(o,f32(tx+(x-tx)*k),f32(ty+(y-ty)*k),cv2.INTER_LINEAR);o=np.where(((x>ex)&(x<tx)&(y<PAD+520))[...,None],n,o)
         o=over(straight(wing(size,{b:BONE[b] for b in('wrist','elbow','finger','shoulder')},np.array([.9,.91,.94],np.float32),(PAD,PAD))),o)
     return o
+# 揮爪六格：預備、蓄力、揮出（原本的裂空龍爪大圖）、命中、收勢、回復。(檔名, 縮放, 腳底地面點)；縮放讓頭與身體和大圖一樣大
+SWIPE=[('claw-step1',1.06,(715,1472)),('claw-step2',.95,(730,1555)),None,('claw-step3',.95,(670,1552)),('claw-step4',1,(705,1497)),('claw-step5',.93,(790,1578))]
+def swipe(name):
+    c,a=cutout.black(name);im=f32(np.dstack([c,a]))
+    if name=='claw-step4':g=light(c,.10);g[...,3]*=c[...,2]>c[...,0]*1.25;im=over(g,im) # 電光保留成半透明
+    im=cv2.copyMakeBorder(im,PAD,PAD,PAD,PAD,cv2.BORDER_CONSTANT)
+    if name=='claw-step3': # 右翅外緣超出圖邊一點點：往外補成圓弧
+        y,x=f32(np.mgrid[0:im.shape[0],0:im.shape[1]])-PAD;q=cv2.remap(im,f32(np.minimum(x,1404)+PAD),f32(y+PAD),cv2.INTER_LINEAR);r=1404+15*np.clip(1-((y-684)/98)**2,0,1);q[...,3]*=np.clip(r-x,0,1);im=np.where((x>1404)[...,None],q,im)
+    return im
 def frames(name):
     c,a=(cutout.dragon if name=='claw' else cutout.mage)(name+'-key');im=f32(np.dstack([c,a]))
     if name in('claw','storm'): # 身上的雷光與爪風保留成半透明
         g=light(im[...,:3],.10);g[...,3]*=(c[...,2]>c[...,0]*1.25);y,x=f32(np.mgrid[0:1760,0:1408]);g[...,3]*=sm(0,60,x)*sm(1407,1347,x)*sm(1759,1690,y)*sm(0,30,y);im=over(g,im)
     im=edge(im,name);gx,gy=G[name];d=DD if name in('claw','storm') else PD;k=K[name]
     if name=='claw':
-        plan=[(-5,-46,.97),(3,34,1.03),(6,48,1.04),(2,20,1)];fn=[(lambda x,y,q=q:(lambda X,Y:(X-q[1]*np.clip((gy-y)/1300,0,1.1)**1.2,Y))(*turn(x,y,520,560,q[0],sm(30,-260,x-520)*sm(760,500,y)))) for q in plan]
+        plan=[(3,34,1.03)];fn=[(lambda x,y,q=q:(lambda X,Y:(X-q[1]*np.clip((gy-y)/1300,0,1.1)**1.2,Y))(*turn(x,y,520,560,q[0],sm(30,-260,x-520)*sm(760,500,y)))) for q in plan]
     elif name=='storm':
         fn=[]
         for l in(9,2,-6,3,10,1):
@@ -55,9 +64,11 @@ def frames(name):
     else:
         n={'stars':6,'seal':4,'slam':4}[name];top={'stars':700,'seal':800,'slam':620}[name];lean={'stars':[-10,0,8,10,6,0],'seal':[-26,14,20,8],'slam':[-30,26,20,8]}[name]
         fn=[sway(gy,top,i*2*math.pi/n,26,lean[i]) for i in range(n)]
+    jobs=[(im,f,gx,gy,k) for f in fn]
+    if name=='claw':jobs=[jobs[0] if s is None else (swipe(s[0]),None,*s[2],k*s[1]) for s in SWIPE]
     out=[]
-    for f in fn:
-        q=warp(im,f);y,x=f32(np.mgrid[0:q.shape[0],0:q.shape[1]]);rx,ry=(440,110) if name in('claw','storm') else (420,95)
+    for im,f,gx,gy,k in jobs:
+        q=warp(im,f) if f else im;y,x=f32(np.mgrid[0:q.shape[0],0:q.shape[1]]);rx,ry=(440,110) if name in('claw','storm') else (420,95)
         s=np.zeros_like(q);s[...,3]=.5*(1-sm(.3,1,((x-gx-PAD)/rx)**2+((y-gy-PAD)/ry)**2));q=resize(over(s,q),k*d);v=q[...,3]>.02;ys,xs=np.flatnonzero(v.any(1)),np.flatnonzero(v.any(0));x0,x1,y0,y1=xs[0],xs[-1]+1,ys[0],ys[-1]+1
         out.append((q[y0:y1,x0:x1],x0/d-(gx+PAD)*k,y0/d-(gy+PAD)*k))
     return out
@@ -88,8 +99,8 @@ if __name__=='__main__':
     with ThreadPoolExecutor(5) as ex:
         fr=dict(zip(names,ex.map(frames,names)));jobs=[ex.submit(star_steps),ex.submit(ground,'stars-ring',805,945,.36,1.1,.7),ex.submit(ground,'seal-ring',805,1035,.235,1.4,1,1.1,16,True),ex.submit(ground,'slam-ground',905,745,.27,1.2,.95,1,16,True),ex.submit(ground,'claw-marks',1010,560,.165,1.6),ex.submit(ground,'storm-tornado',720,1530,.185,1.3)];fx=[j.result() for j in jobs]
     r=lambda v:round(float(v),2);js={};prev=[]
-    for sheet_name,use,d in(('duel-mage-skills',names[:3],PD),('duel-dragon-skills',names[3:],DD)):
-        items=[(n,i,*f) for n in use for i,f in enumerate(fr[n])];s,pos=pack([q[2] for q in items],2048);save(s,f'{ROOT}/assets/native-monsters/{sheet_name}-v2.webp');prev.append(s)
+    for sheet_name,use,d in(('duel-mage-skills-v2',names[:3],PD),('duel-dragon-skills-v3',names[3:],DD)):
+        items=[(n,i,*f) for n in use for i,f in enumerate(fr[n])];s,pos=pack([q[2] for q in items],2048);save(s,f'{ROOT}/assets/native-monsters/{sheet_name}.webp');prev.append(s)
         for (n,i,im,ox,oy),(x,y) in zip(items,pos):js.setdefault('pose',{}).setdefault(n,[]).append([r(ox),r(oy),r(im.shape[1]/d),r(im.shape[0]/d),r(x/d),r(y/d)])
     js['poseDensity']={'mage':PD,'dragon':DD}
     for file,items in(('duel-stars',[*zip([f'step{i}' for i in range(6)],fx[0]),('ring',fx[1])]),('duel-seal',[('seal',fx[2])]),('duel-slam',[('slam',fx[3])]),('duel-claw',[('claw',fx[4])]),('duel-storm',[('storm',fx[5])])):

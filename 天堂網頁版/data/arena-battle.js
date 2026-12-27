@@ -13,7 +13,7 @@ window.ArenaBattle=(()=>{
  const current=()=>window.Colosseum?.battle||null;
  function clearMobs(){for(const m of mobs.values())IslandMonsters.removeAlly(m);mobs.clear();}
  function reset(){
-  clearMobs();for(const m of peers.values())IslandMonsters.removeAlly(m);peers.clear();letters=[];mailNo=0;state=null;sent=null;hits=new Map();marks=[];moved=new Map();chat.length=0;lastOk=0;downAt=0;next=0;lostNote=false;leaving=false;dropAsk();
+  window.IslandMusic?.intro(null);clearMobs();for(const m of peers.values())IslandMonsters.removeAlly(m);peers.clear();letters=[];mailNo=0;state=null;sent=null;hits=new Map();marks=[];moved=new Map();chat.length=0;lastOk=0;downAt=0;next=0;lostNote=false;leaving=false;dropAsk();
   window.NearbyPlayers?.arena([]);if(hud)hud.hidden=true;hudKey='';
  }
  const pendingHp=no=>(hits.get(no)||0)+(sent?.h?.find(h=>h[0]===no)?.[1]||0);
@@ -28,7 +28,7 @@ window.ArenaBattle=(()=>{
   const [no,npcId,hp,max,x,y,dir]=row,base=islandMonsterTemplates[npcId];if(!base||!islandMonsterFrames[base.gfx])return null;
   const power=state.world?Number(state.power)||1:1+.15*Math.max(0,state.stage-1)/4,boss=!!state.world&&no===1;
   const spawn={spawnId:960000000+no,npcId,mapId:4,zone:state.world?'世界 BOSS':'無限大賽',...(boss?{boss:true}:{}),count:1,group:0,point:[x,y],random:[0,0],bounds:[33491,32721,33519,32748],heading:dir,respawn:[0,0],movement:60,arena:{no,power,sure:!state.world&&state.stage>SURE_AFTER},npc:{...base,hp:max,regeneration:base.regeneration&&{...base.regeneration,hp:0},aggressive:true}};
-  const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);return mob;
+  const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);if(boss&&base.intro)window.IslandMusic?.intro(base.intro);return mob;
  }
  // 變身型態（範本的 battle，可多階段、依 hp 由高到低排，例如功夫聖誕老人）：血量剩 hp% 以下換外觀。每個人都看後台血量判斷，不需另外同步；變身後不會變回來
  function battleForm(mob,fresh){

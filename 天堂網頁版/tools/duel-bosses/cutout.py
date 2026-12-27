@@ -29,6 +29,15 @@ def dragon(name):
         if st[k,4]<9000 and (st[k,4]<1200 or m[lab==k].mean()>.22):keep[lab==k]=1
     cv2.fillPoly(keep,[np.array([(540,1085),(700,1085),(700,1165),(620,1180),(545,1172)],np.int32)],1)
     a=cv2.GaussianBlur(keep.astype(np.float32),(0,0),1.6);return c,np.clip((a-.3)/.5,0,1)
+# 揮爪連續動作的五張圖（使用者 2026-12-27 提供，純黑底）：黑色外圍與身體縫隙去掉；step4 有電光，嘴巴補回、頸後與腳邊的黑底挖掉
+def black(name):
+    c=load(name).astype(np.float32)/255;m=c.max(2);g=((m>.07)&(c[...,0]>c[...,2]*.5)).astype(np.uint8);k=lambda n:cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(n,n))
+    g=cv2.morphologyEx(cv2.medianBlur(g,3),cv2.MORPH_CLOSE,k(7));n,lab,st,_=cv2.connectedComponentsWithStats(g);keep=(lab==1+int(np.argmax(st[1:,4]))).astype(np.uint8)
+    n,lab,st,_=cv2.connectedComponentsWithStats(1-keep,connectivity=4);glow=name=='claw-step4'
+    for i in range(1,n):
+        x,y,w,h,s=st[i];mouth=glow and s>9000 and x>900 and y<700
+        if mouth or s<9000 and(s<500 or not glow and np.median(m[lab==i])>.03):keep[lab==i]=1
+    a=cv2.GaussianBlur(keep.astype(np.float32),(0,0),1.4);return c,np.clip((a-.35)/.5,0,1)
 if __name__=='__main__':
     import sys
     ims=[]

@@ -29,6 +29,8 @@
 
 正式圖片放置後操作（須使用原始完整尺寸，接受完整底圖後再執行）：
 
+將真正 7680×3840 WebP 存為 `assets/invasion-map/source/永恆水晶戰場正式底圖.webp`。在本機實戰測試 GM 區點「產生 32 區正式尺寸分區」即可透過瀏覽器原尺寸裁切並逐像素核對，不需要 sharp；輸出到 `assets/invasion-map/formal-pages/<source-sha>/`，與概念分區分開。若缺圖、尺寸不合規或切圖未完成，不能取得完整 manifest。正式尺寸草案仍須經過碰撞與遮擋 QA、Storage 上傳及遠端讀取驗證。若使用原本 WebP 無損工具，指令如下：
+
 ```powershell
 node tools/invasion-map-pages.cjs "D:\原始素材\永恆水晶戰場正式底圖.webp"
 node --test tools/invasion-map-layout.test.cjs
@@ -54,4 +56,21 @@ GM 設定、臺灣時間排程、完成場次紀錄保存在本機 `assets/invas
 
 ```powershell
 node --test tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs tools/invasion-gm.test.cjs tools/invasion-assets.test.cjs
+```
+
+## 正式全服後端部署準備（尚未啟用）
+
+`tools/supabase/tianmo-invasion-live.sql` 增加正式場次、每帳號唯一參戰記錄、分數結算、臺灣週排行及公告查詢；沿用 `tm_gm_warehouse_deliveries` 的可領取信件，只在勝利且有貢獻時發放 GM 設定的道具。結算鎖定場次、固定信件 ID、交易內寫入全部信件與結果，重試回傳同一結果；取消、失敗、超時不發放。所有寫入 RPC 只授權 service_role，普通帳號只有公告與排行的查詢權限。GM 設定快照在開場時存入當場資料，新設定不改動進行中的場次。
+
+`data/server/invasion-live.cjs` 提供可信服務端協調器、登入 token 驗證、HTTPS player route handler、Supabase RPC 介接、SQLite 結算 outbox、臺灣排程、批准裂縫隨機抽選、五秒連續停留驗證、斷線停止操作與結算重試。引擎本身仍為初版的固定戰鬥數值（HP 1000、攻擊基礎 85）；須改由可信的正式角色屬性與技能計算。遊戲目前附近玩家座標來自客戶端上報，不可直接拿來當正式裂縫憑證，因此 `worldPresence` 須接上真正伺服器掌握的移動與戰鬥狀態。`createPlayerHandler` 只是待掛載於 HTTPS 主機的路由，不是已上線的服務；瀏覽器不包含 service role 金鑰。`tm_invasion_status()` 可供正式登入後的入侵公告使用，`tm_invasion_week_rank()` 提供當週或歷史周排行榜。玩家實際公告、野外裂縫物件、正式畫面與角色技能接入尚未發布。
+
+正式啟用的必要順序：
+
+1. 取得真正 7680×3840 素材，切圖，人工驗收座標、碰撞和遮擋；依 AGENTS.md 上傳 Storage 並核對實際遠端檔案及 SHA。不要把 `readyForRelease` 手動改成 true 代替驗收。
+2. 在隔離測試 Supabase 依序部署既有名冊、GM 設定、信箱及新增 `tianmo-invasion-live.sql`，驗證非 GM 權限、兩個測試帳號、獎勵僅發一次、週排行。此機器尚未具備授權雲端寫入憑證及 PostgreSQL/PGlite 測試環境。
+3. 部署單一持續執行的可信工作服務，將正式登入、角色屬性、伺服器位置與移動狀態接入，完成玩家公告和戰場畫面連接，測試斷線、復原、同步及多人負載。`recover()` 可重送已保存的結算；若主機在戰鬥中崩潰且沒有完整結算快照，只能由可信管理者取消該殘留場次，不發放物品。
+4. 完成上述驗收後才核准安全的野外裂縫列表、Storage SHA、正式地圖 geometry 及啟用 `tm_invasion_live_gate`。預設關閉；GM 目前仍只能儲存活動設定。不得直接部署後開啟真實玩家發獎。
+
+```powershell
+node --test tools/invasion-map-layout.test.cjs tools/invasion-engine.test.cjs tools/invasion-gm.test.cjs tools/invasion-assets.test.cjs tools/invasion-live.test.cjs
 ```

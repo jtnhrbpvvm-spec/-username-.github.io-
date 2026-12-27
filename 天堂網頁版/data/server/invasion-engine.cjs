@@ -46,9 +46,10 @@ function makeEngine(settings={},options={}){
  }
  function stop(){requireRound();if(['prep','battle'].includes(round.phase))finish('cancelled','GM 關閉活動');return snapshot();}
  function join(id,name){requireRound();if(!['prep','battle'].includes(round.phase))throw Error('活動已結束');if(typeof id!=='string'||id.length<1||id.length>100||typeof name!=='string'||!name.trim()||name.length>24)throw Error('玩家資料錯誤');
-  if(!players.has(id)){if(players.size>=200)throw Error('測試戰場已滿');players.set(id,{id,name:name.trim(),...approach.entry,hp:1000,maxHP:1000,score:0,kills:0,damage:0,captures:0,respawn:0,target:null,route:[],attackAt:0});log(`${name.trim()} 進入戰場`);}return snapshot(id);
+  if(!players.has(id)){if(players.size>=200)throw Error('測試戰場已滿');players.set(id,{id,name:name.trim(),...approach.entry,hp:1000,maxHP:1000,score:0,kills:0,damage:0,captures:0,respawn:0,target:null,route:[],attackAt:0,online:true});log(`${name.trim()} 進入戰場`);}else players.get(id).online=true;return snapshot(id);
  }
- function issue(id,command){const p=players.get(id);requireRound();if(!p||!['prep','battle'].includes(round.phase)||p.hp<=0)throw Error('玩家目前無法操作');
+ function setOnline(id,online){const p=players.get(id);if(!p)return;if(online===false){p.online=false;p.target=null;p.route=[];}else p.online=true;}
+ function issue(id,command){const p=players.get(id);requireRound();if(!p||p.online===false||!['prep','battle'].includes(round.phase)||p.hp<=0)throw Error('玩家目前無法操作');
   if(!command||typeof command!=='object')throw Error('指令錯誤');
   if(command.type==='move'){const {x,y}=command;if(!L.canStand(x,y))throw Error('無法通行');const route=L.findPath(p,{x,y});if(!route)throw Error('無法抵達');p.route=route.slice(1);p.target=null;}
   else if(command.type==='objective'){if(!Object.hasOwn(approach,command.id)||!approach[command.id])throw Error('不存在的據點');const route=L.findPath(p,approach[command.id]);if(!route)throw Error('無法抵達');p.route=route.slice(1);p.target=null;}
@@ -65,7 +66,7 @@ function makeEngine(settings={},options={}){
   const count=Math.min(config.maxMonsters-monsters.size,config.baseWave+Math.ceil(alive/4)*2+Math.min(8,Math.floor(round.wave/3)));
   if(count<=0)return;round.wave++;for(let i=0;i<count;i++)makeMonster(ROLES[i%ROLES.length]);log(`異界軍團第 ${round.wave} 波增援（${count} 隻）`);
  }
- function activePlayers(){return [...players.values()].filter(p=>p.hp>0);}
+ function activePlayers(){return [...players.values()].filter(p=>p.hp>0&&p.online!==false);}
  function contestedPoint(id,side){const p=crystalPosition(id);return side==='players'?activePlayers().filter(u=>near(u,p,5)): [...monsters.values()].filter(u=>u.hp>0&&['capture','assault','commander','guard'].includes(u.role)&&near(u,p,5));}
  // Attack the least defended unowned point; commanders and capture squads distribute by current assignments.
  function captureTarget(unit){const candidates=REGIONS.filter(id=>round.crystals[id].owner!=='enemy');if(!candidates.length)return 'core';return candidates.sort((a,b)=>{
@@ -84,6 +85,7 @@ function makeEngine(settings={},options={}){
  function finish(result,message){round.phase='ended';round.result=result;log(message);}
  function damageMonster(p,m,damage){const dealt=Math.min(m.hp,damage);m.hp-=dealt;p.damage+=dealt;p.score+=dealt;if(m.hp<=0){monsters.delete(m.id);p.kills++;p.score+=50+(m.boss?1000:0);round.kills++;if(m.boss){round.boss=null;finish('victory','異界領主已被擊退，守衛成功！');}}}
  function runPlayers(pb){for(const p of players.values()){
+  if(p.online===false)continue;
   if(!p.hp){if(round.elapsed>=p.respawn){Object.assign(p,approach.entry,{hp:p.maxHP,respawn:0});}continue;}
   if(pb.regen)p.hp=Math.min(p.maxHP,p.hp+5);const m=monsters.get(p.target);if(m){if(near(p,m,4)&&round.elapsed>=p.attackAt){damageMonster(p,m,Math.round(85*pb.attack));p.attackAt=round.elapsed+pb.cooldown;p.route=[];}else if(!near(p,m,4)&&(!p.destination||!near(p.destination,m,2)||!p.route.length))routeTo(p,m);}else p.target=null;
   move(p,2);if(round.phase!=='battle')break;
@@ -94,7 +96,7 @@ function makeEngine(settings={},options={}){
   if(round.elapsed<m.nextAttack)continue;m.nextAttack=round.elapsed+mb.cooldown;
   if(m.role==='healer'){const ally=monsters.get(m.target);if(ally&&near(m,ally,5)){ally.hp=Math.min(ally.maxHP,ally.hp+18);continue;}}
   const targetPlayer=players.get(m.target),local=closest(m,activePlayers());
-  if(targetPlayer?.hp&&near(m,targetPlayer,3)){hurtPlayer(targetPlayer,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}
+  if(targetPlayer?.hp&&targetPlayer.online!==false&&near(m,targetPlayer,3)){hurtPlayer(targetPlayer,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}
   if(m.role==='hunter'||m.role==='guard'){if(local&&near(m,local,3)){hurtPlayer(local,Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));continue;}}
   const c=round.crystals[m.target];if(c&&c.owner!=='enemy'&&near(m,crystalPosition(c.id),5)&&c.owner==='players'&&c.hp>0){c.hp=Math.max(0,c.hp-Math.max(1,Math.round(m.attack*mb.attack*pb.defense)));if(!c.hp){if(c.id==='core'){finish('defeat','玩家陣營核心被摧毀。');return;}c.owner='neutral';c.capture=0;c.disabled=true;log(`${L.nodes[c.id].name} 遭破壞，可重新占領。`);}}
  }}
@@ -117,6 +119,6 @@ function makeEngine(settings={},options={}){
   const publicPlayer=p=>({id:p.id,name:p.name,x:p.x,y:p.y,hp:p.hp,maxHP:p.maxHP,score:p.score,kills:p.kills,captures:p.captures,respawn:p.respawn});
   return {id:round.id,mapId:L.map.id,phase:round.phase,result:round.result,difficulty:round.difficulty,elapsed:round.elapsed,remaining:Math.max(0,config.minutes*60-round.elapsed),prepRemaining:Math.max(0,config.prepMinutes*60-round.elapsed),wave:round.wave,kills:round.kills,boss:round.boss,crystals:clone(round.crystals),buffs:{players:buffs(round.crystals,'players'),enemy:buffs(round.crystals,'enemy')},players:[...players.values()].map(publicPlayer),monsters:[...monsters.values()].map(({id,role,boss,x,y,hp,maxHP,target})=>({id,role,boss,x,y,hp,maxHP,target})),rank,logs:clone(round.logs),me:players.has(me)?publicPlayer(players.get(me)):null,settings:clone(config)};
  }
- return {begin,stop,join,issue,tick,snapshot};
+ return {begin,stop,join,issue,tick,snapshot,setOnline};
 }
 module.exports={DEFAULTS,ROLES,REGIONS,DIFFICULTIES,validateSettings,chooseDifficulty,makeEngine};
