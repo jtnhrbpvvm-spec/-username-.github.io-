@@ -311,10 +311,12 @@ async function loadPackSale(save=false){
 packSaleReload.onclick=()=>loadPackSale();
 packSaleDrawer.addEventListener('toggle',()=>{if(packSaleDrawer.open)loadPackSale();});
 packSaleForm.addEventListener('submit',e=>{e.preventDefault();loadPackSale(true);});
+const invasionGM=window.GMInvasionSettings?.attach({rpc,loggedIn:()=>!!token});
 function logout() {
  resetFunding();
  resetWorldBoss();
  resetPackSale();
+ invasionGM?.reset();
  token='';
  onlineRequest++;onlineRefresh.disabled=false;
  for(const drawer of panel.querySelectorAll('.gm-drawer[open]'))drawer.open=false;

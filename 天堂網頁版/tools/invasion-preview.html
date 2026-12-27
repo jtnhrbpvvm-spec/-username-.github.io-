@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>永恆水晶戰場｜地圖配置檢查</title>
+<style>
+:root{color-scheme:dark;font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif;background:#111319;color:#ebe9e6}
+*{box-sizing:border-box}body{margin:0;max-width:1600px;padding:24px;margin-inline:auto}h1{font-size:25px;margin:0 0 3px;color:#f3dca8}h2{font-size:16px;margin:0 0 8px}p{margin:0 0 12px;color:#bcbec6}header{margin-bottom:20px}button,input,select{font:inherit}button,select{background:#252933;border:1px solid #535966;color:#f0eee9;border-radius:5px;padding:7px 12px}button:hover{border-color:#d8b86b}label{display:inline-flex;align-items:center;gap:6px}input[type=checkbox]{accent-color:#c4a66a}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 12px}.frame{border:1px solid #625740;border-radius:8px;overflow:hidden;background:#1c1e28}.frame canvas{display:block;width:100%;height:auto;touch-action:manipulation}.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}.panel{border:1px solid #373b46;background:#1b1e26;border-radius:8px;padding:14px}.panel p{font-size:13px}.status{margin-top:8px;padding:9px 12px;background:#252524;border-left:3px solid #cbac63}.item{display:grid;grid-template-columns:9px 1fr;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid #373b46}.dot{width:9px;height:9px;border-radius:50%;margin-top:8px}small{color:#a5a9b2;display:block}.asset-info{margin:14px 0 0;padding:0;list-style:none}.asset-info li{overflow-wrap:anywhere;padding:4px 0;font-size:13px}.warning{color:#f1bb80}#files{max-width:100%}#pathInfo{display:block;color:#f6db95}footer{margin-top:12px;color:#a9adba;font-size:13px}@media(max-width:850px){body{padding:12px}.layout{grid-template-columns:1fr}.controls{gap:8px}.panel{padding:12px}}
+</style>
+</head>
+<body>
+<header><h1>永恆水晶戰場</h1><p>獨立地圖 9900・開發投影預覽（非正式活動入口）</p></header>
+<div class="controls">
+ <label>載入六張原始圖 <input type="file" id="files" accept="image/*" multiple></label>
+ <label><input type="checkbox" id="roads" checked> 通行路網</label>
+ <label><input type="checkbox" id="cells"> 通行格</label>
+ <label><input type="checkbox" id="pages"> 32 區切圖邊界</label>
+ <label><input type="checkbox" id="sprites" checked> 水晶疊圖</label>
+</div>
+<div class="layout">
+ <main>
+  <div class="frame"><canvas id="battlefield" width="2048" height="1024" aria-label="戰場鳥瞰定位預覽，可點選目的地測試尋路"></canvas></div>
+  <div class="controls status">
+   <label>出發位置 <select id="from"><option value="entry">玩家入場點</option><option value="enemyGate">異界軍團入口</option></select></label>
+   <label>目的地 <select id="to"></select></label>
+   <label>軍團路線演練 <select id="lane"><option value="">自由尋路</option><option value="direct">正面突擊</option><option value="west">爭奪紫水晶後側翼轉進</option><option value="east">爭奪藍水晶後側翼轉進</option></select></label>
+   <button id="clear">清除路線</button><span id="pathInfo" aria-live="polite"></span>
+  </div>
+  <p id="mapInfo">未載入鳥瞰圖：目前顯示定位示意。選取原始概念圖後即可檢查祭壇與道路對位。</p>
+ </main>
+ <aside class="panel"><h2>水晶座標與圖檔檢查</h2><div id="anchors"></div><ul id="assetInfo" class="asset-info"></ul>
+ <p>水晶定位採中心底座錨點。只有檢測到透明區域的水晶圖才會直接疊上戰場；不透明素材只顯示定位標記，避免黑底污染地圖。</p>
+ </aside>
+</div>
+<footer>參考圖 2048×1024；正式規格 7680×3840、160×160 格（48×24 等角投影）。目前路網與格位均為草案，必須以完整地圖驗證道路、牆體及遮擋後才可開放。</footer>
+<script src="../data/invasion-map-layout.js"></script>
+<script>
+'use strict';
+const L=InvasionMapLayout,C=document.querySelector('#battlefield'),ctx=C.getContext('2d'),$=id=>document.getElementById(id),images=new Map();
+const W=C.width,H=C.height;let route=null,mapImage=null,loadGeneration=0;
+const getRef=p=>L.worldToReference(p.x,p.y);
+const countLabel=n=>`${n.x}, ${n.y}`;
+for(const n of L.objectives){const item=document.createElement('div');item.className='item';const dot=document.createElement('span');dot.className='dot';dot.style.background=n.color;const name=document.createElement('div');name.textContent=n.name;const pos=document.createElement('small');pos.textContent=`底座 ${countLabel(n)}`;name.append(pos);item.append(dot,name);$('anchors').append(item);}
+for(const n of [...L.objectives,L.nodes.hub,L.nodes.enemyGate,L.nodes.entry]){const option=document.createElement('option');option.value=n.id;option.textContent=n.name;$('to').append(option);}
+function ellipse(n,rx,ry){ctx.beginPath();ctx.ellipse(n.refX,n.refY,rx,ry,0,0,Math.PI*2);}
+function pointLabel(n){ctx.save();ctx.font='bold 23px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const y=n.refY+Math.max(n.ry,18)+23;ctx.strokeStyle='#101016';ctx.lineWidth=6;ctx.strokeText(n.name,n.refX,y);ctx.fillStyle=n.color;ctx.fillText(n.name,n.refX,y);ctx.restore();}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#10131c';ctx.fillRect(0,0,W,H);
+ if(mapImage)ctx.drawImage(mapImage,0,0,W,H);else{ctx.strokeStyle='#292c39';ctx.lineWidth=1;for(let x=0;x<W;x+=64){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=64){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}}
+ if($('roads').checked||!mapImage){ctx.save();ctx.lineCap='round';for(const [a,b,r] of L.edges){const p=L.nodes[a],q=L.nodes[b];ctx.strokeStyle='#d9c8a344';ctx.lineWidth=r*2;ctx.beginPath();ctx.moveTo(p.refX,p.refY);ctx.lineTo(q.refX,q.refY);ctx.stroke();ctx.strokeStyle='#ffeeafbb';ctx.lineWidth=2;ctx.setLineDash([12,8]);ctx.stroke();ctx.setLineDash([]);}for(const n of Object.values(L.nodes)){ellipse(n,n.rx,n.ry);ctx.fillStyle=n.color+'27';ctx.fill();ctx.strokeStyle=n.color+'aa';ctx.lineWidth=2;ctx.stroke();}ctx.restore();}
+ if($('cells').checked){ctx.save();ctx.fillStyle='#48f0ba45';const {startX,startY,width,height}=L.map;for(let y=startY;y<startY+height;y++)for(let x=startX;x<startX+width;x++){if(!L.canStand(x,y))continue;const p=getRef({x,y});ctx.beginPath();ctx.moveTo(p.x,p.y-3.1);ctx.lineTo(p.x+6.2,p.y);ctx.lineTo(p.x,p.y+3.1);ctx.lineTo(p.x-6.2,p.y);ctx.fill();}ctx.restore();}
+ if($('pages').checked){ctx.save();ctx.strokeStyle='#ffe6a7a0';ctx.lineWidth=2;ctx.font='19px system-ui';ctx.fillStyle='#ffe6a7';for(const p of L.pages){const s=W/L.map.pixelWidth;ctx.strokeRect(p.x*s,p.y*s,p.w*s,p.h*s);ctx.fillText(`${p.col},${p.row}`,p.x*s+8,p.y*s+24);}ctx.restore();}
+ if(route){ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#111';ctx.lineWidth=9;ctx.beginPath();for(let i=0;i<route.length;i++){const p=getRef(route[i]);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);}ctx.stroke();ctx.strokeStyle='#fff1a3';ctx.lineWidth=4;ctx.stroke();ctx.restore();}
+ for(const n of L.objectives){const info=images.get(n.id);if($('sprites').checked&&info?.transparent){const w=n.kind==='core'?160:124,h=w*info.image.naturalHeight/info.image.naturalWidth;ctx.drawImage(info.image,n.refX-w/2,n.refY-h+13,w,h);}else{ellipse(n,n.footX,n.footY);ctx.fillStyle='#111c';ctx.fill();ctx.strokeStyle=n.color;ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(n.refX,n.refY-25);ctx.lineTo(n.refX+13,n.refY-5);ctx.lineTo(n.refX,n.refY+10);ctx.lineTo(n.refX-13,n.refY-5);ctx.closePath();ctx.fillStyle=n.color;ctx.fill();}pointLabel(n);}
+ for(const id of ['entry','enemyGate','hub']){const n=L.nodes[id];ctx.beginPath();ctx.arc(n.refX,n.refY,8,0,Math.PI*2);ctx.fillStyle=n.color;ctx.fill();pointLabel(n);}
+}
+function selectRoute(){const lane=$('lane').value;route=lane?L.pathVia(L.lanes[lane]):L.findPath(L.approach($('from').value),L.approach($('to').value));$('pathInfo').textContent=route?`路線可達 · ${route.length-1} 步（草案）`:'未找到可通行路線';draw();}
+function detectAlpha(image){const sample=document.createElement('canvas');sample.width=sample.height=128;const c=sample.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0,128,128);const pixels=c.getImageData(0,0,128,128).data;let count=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]<48)count++;return count>16;}
+function readImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),image=new Image();image.onload=()=>{URL.revokeObjectURL(url);resolve(image);};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('圖檔無法解碼'));};image.src=url;});}
+function logAsset(message,warning=false){const li=document.createElement('li');li.textContent=message;if(warning)li.className='warning';$('assetInfo').append(li);}
+$('files').addEventListener('change',async e=>{const generation=++loadGeneration;$('assetInfo').replaceChildren();for(const file of e.target.files){try{const image=await readImage(file);if(generation!==loadGeneration)return;const n=L.objectives.find(n=>file.name.includes(n.asset.split('.')[0]));if(n){const transparent=detectAlpha(image);images.set(n.id,{image,transparent});logAsset(`${n.name} · ${image.naturalWidth}×${image.naturalHeight} · ${transparent?'含透明區域':'不透明（需去背）'}`,!transparent);}else if(Math.abs(image.naturalWidth/image.naturalHeight-2)<.015){mapImage=image;$('mapInfo').textContent=`底圖：${file.name}・${image.naturalWidth}×${image.naturalHeight}${image.naturalWidth===L.map.pixelWidth&&image.naturalHeight===L.map.pixelHeight?'（符合正式尺寸，仍需通行及美術確認）':'（概念尺寸，不得當作正式分區素材）'}`;}else logAsset(`未識別：${file.name}`,true);}catch(error){if(generation!==loadGeneration)return;logAsset(`${file.name}：${error.message}`,true);}draw();}});
+for(const id of ['roads','cells','pages','sprites'])$(id).addEventListener('change',draw);
+for(const id of ['from','to'])$(id).addEventListener('change',()=>{$('lane').value='';selectRoute();});
+$('lane').addEventListener('change',()=>{if($('lane').value){$('from').value='enemyGate';$('to').value='core';}selectRoute();});$('clear').addEventListener('click',()=>{route=null;$('lane').value='';$('pathInfo').textContent='';draw();});
+C.addEventListener('click',e=>{const rect=C.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;const n=[...L.objectives,L.nodes.hub,L.nodes.enemyGate,L.nodes.entry].find(n=>Math.hypot(x-n.refX,y-n.refY)<Math.max(n.rx,35));if(n){$('lane').value='';$('to').value=n.id;selectRoute();}});
+draw();
+</script>
+</body>
+</html>

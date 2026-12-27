@@ -2,8 +2,8 @@
 // 和 santa-ki-effects.js 同一種用法：由 island-monsters.js 的 playKi 從出招開始播，e＝動作進度（0～1）。
 // 命中時點 HIT 要和 duel-bosses.js 兩招的 hit 一致。圖集與座標由 tools/duel-bosses/skills.py 產生（data/duel-skill-art.js）。
 window.DuelSkills=(()=>{
- const A=window.DUEL_SKILL_ART,TAIL=750,FIRE=.42,HIT={breath:.52,burst:.5,storm:.45,claw:.45,stars:.55,seal:.5,slam:.45},POSE='duel-dragon-breath.webp',
-  POSES={breath:POSE,claw:'duel-dragon-skills.webp',storm:'duel-dragon-skills.webp',stars:'duel-mage-skills.webp',seal:'duel-mage-skills.webp',slam:'duel-mage-skills.webp'},images={};
+ const A=window.DUEL_SKILL_ART,TAIL=750,FIRE=.42,HIT={breath:.52,burst:.5,storm:.45,claw:.45,stars:.55,seal:.5,slam:.45},POSE='duel-dragon-breath-v2.webp',
+  POSES={breath:POSE,claw:'duel-dragon-skills-v2.webp',storm:'duel-dragon-skills-v2.webp',stars:'duel-mage-skills-v2.webp',seal:'duel-mage-skills-v2.webp',slam:'duel-mage-skills-v2.webp'},images={};
  const clamp=v=>Math.max(0,Math.min(1,v)),part=(e,a,b)=>clamp((e-a)/(b-a)),smooth=t=>t*t*(3-2*t);
  function sheet(name){let i=images[name];if(!i){i=images[name]=new Image();i.decoding='async';i.src='assets/skill-effects/duel-'+name+'.webp?v=1';}return i.complete&&i.naturalWidth?i:null;}
  // 進場先下載好，第一次出招才看得到
@@ -14,7 +14,7 @@ window.DuelSkills=(()=>{
  const side=h=>h>1&&h<5?1:h===1||h===5?0:-1;
  // 其餘五招：1＝用原圖、-1＝鏡射、0＝沿用八方向圖（只有背對鏡頭的正上）。雷翼風暴與千星魔陣打自身周圍，八個方向都用新姿勢
  const flip=(ki,h)=>ki==='breath'?side(h):h===1&&ki!=='storm'&&ki!=='stars'?0:(side(h)||1)*(ki==='slam'?-1:1); // 魔杖重擊的原圖朝左砸
- const MOUTH={1:[0,-205],5:[4,-180]};
+ const MOUTH={1:[0,-195],5:[4,-172]};
  const mouth=h=>side(h)?[A.mouth[0]*side(h),A.mouth[1]]:MOUTH[h]||MOUTH[5];
  function put(pen,img,[sx,sy,w,h],dx,dy,dw,dh,alpha){if(alpha<=0||dw<=0||dh<=0)return;pen.globalAlpha=Math.min(1,alpha);pen.drawImage(img,sx,sy,w,h,dx,dy,dw,dh);}
  function breath(pen,e,ms,x,y,tx,ty,s,heading,effect){

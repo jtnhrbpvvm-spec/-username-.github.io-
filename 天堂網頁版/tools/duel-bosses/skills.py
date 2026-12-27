@@ -1,10 +1,12 @@
 """蒼光吐息與暗晶魔爆的素材（使用者 2026-12-27 提供的四張技能圖）。
 用法：python tools/duel-bosses/skills.py [預覽圖.png]（需要 pillow、numpy、opencv-python-headless）
-輸出 assets/native-monsters/duel-dragon-breath.webp（白龍吐息姿勢）、assets/skill-effects/duel-breath.webp、duel-burst.webp
+輸出 assets/native-monsters/duel-dragon-breath-v2.webp（白龍吐息姿勢）、assets/skill-effects/duel-breath.webp、duel-burst.webp
 與 data/duel-skill-art.js"""
 import sys,os,json,math
 import numpy as np,cv2
 from PIL import Image
+sys.dont_write_bytecode=True
+from wing import wing,straight
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(os.path.dirname(HERE))
 load=lambda n:np.asarray(Image.open(f'{HERE}/{n}.webp').convert('RGB')).astype(np.float32)/255
 KEY,STEPS=load('breath-key'),load('breath-steps');H,W=KEY.shape[:2];YY,XX=np.mgrid[0:H,0:W].astype(np.float32)
@@ -38,38 +40,47 @@ def cut(c,far):
     zone=np.maximum.reduce([solid,poly(WING)*sm(.05,.16,m),poly(BODY)*sm(.04,.13,m)])
     if far:zone=np.maximum(zone,poly(FAR)*sm(.05,.16,m))
     o=light(c);a=np.maximum(o[...,3],zone);rgb=np.where(a[...,None]>0,c/np.maximum(a,1/255)[...,None],0);o=np.dstack([np.clip(rgb,0,1),a])
-    # 翅膀在圖邊被切平的地方改成弧形
-    d=np.where(YY<250,26*np.sin(np.pi*np.clip((YY-50)/200,0,1)),np.where(YY>395,20*np.sin(np.pi*np.clip((YY-395)/125,0,1)),0));o[...,3]*=np.where(YY<530,sm(0,4,XX-d),1);return o
+    # 被圖邊切斷的翅膀整片拿掉，flap() 會墊上完整的翅膀
+    gone=poly(CUT_NEAR,1.2)
+    if far:gone=np.maximum(gone,poly(CUT_FAR,1.2))
+    if far:gone=np.maximum(gone,CONE)
+    o[...,3]*=(1-gone)*np.where(YY<1000,sm(0,60,XX),1);return o
+CUT_NEAR=[(-20,-20),(562,-20),(551,354),(500,346),(470,362),(440,420),(425,480),(402,530),(402,560),(430,600),(468,640),(468,662),(440,686),(420,720),(390,740),(330,742),(311,728),(290,742),(276,770),(240,782),(215,800),(110,832),(-20,832)]
+CUT_FAR=[(892,562),(927,552),(928,470),(940,440),(985,420),(1420,420),(1420,900),(850,900),(800,880),(760,840),(722,770),(700,720),(700,660),(760,640),(800,672),(836,682),(862,620)]
+NEAR=(dict(wrist=(428,283),elbow=(352,555),finger=(94,811),shoulder=(440,690)),np.array([.74,.79,1.02],np.float32))
+FAR_W=(dict(wrist=(935,480),tip=(1300,560),finger=(830,905),shoulder=(690,745)),np.array([.52,.60,.95],np.float32))
 MX,MY=800,570;AX=math.atan2(1080-MY,1290-MX)       # 嘴巴與光束方向
 def beam_pose():
-    """吐息姿勢：把光束與爆炸拿掉（光束由遊戲瞄準玩家另外畫），光束蓋住的後翅補回翼膜"""
+    """吐息姿勢：把光束與爆炸拿掉（光束由遊戲瞄準玩家另外畫）"""
     c=KEY.copy();dx,dy=XX-MX,YY-MY;u=dx*math.cos(AX)+dy*math.sin(AX);v=-dx*math.sin(AX)+dy*math.cos(AX)
     cone=((u>22)&(np.abs(v)<40+u*.17)).astype(np.uint8);small=cv2.resize((c*255).astype(np.uint8),(W//4,H//4),interpolation=cv2.INTER_AREA);ms=cv2.resize(cone,(W//4,H//4),interpolation=cv2.INTER_NEAREST)
     fill=cv2.resize(cv2.inpaint(small,ms,9,cv2.INPAINT_TELEA),(W,H),interpolation=cv2.INTER_CUBIC).astype(np.float32)/255
-    wing=poly(FAR,4);k=cv2.GaussianBlur(cone.astype(np.float32),(0,0),4)[...,None];tone=np.array([.17,.27,.56],np.float32)
-    c=c*(1-k)+(fill*.3+tone*.7)*wing[...,None]*k
+    k=cv2.GaussianBlur(cone.astype(np.float32),(0,0),4)[...,None]
+    c=c*(1-k)+fill*.12*k;global CONE;CONE=k[...,0]*sm(10,45,u)
     # 右下的爆炸不屬於龍
     body=poly([(-10,-10),(1300,-10),(1300,560),(1190,585),(1110,625),(1040,705),(960,745),(900,800),(870,880),(870,1060),(720,1200),(640,1500),(-10,1500)],10);c*=body[...,None];return c
 def poses():
     A,B,C=cut(step(0),False),cut(step(1),False),cut(beam_pose(),True);return A,B,C
 # ───── 姿勢圖集：以腳下地面為原點 ─────
-K,PD=.262,1.3;GX,GY=560,1440                       # 遊戲 1 倍大小、圖集解析度、地面位置（大圖座標）
+K,PD=.262,1.3;GX,GY=560,1268                       # 遊戲 1 倍大小、圖集解析度、地面位置（大圖座標）
 def resize(im,k):
     p=im.copy();p[...,:3]*=p[...,3:];n=(round(im.shape[1]*k),round(im.shape[0]*k));q=cv2.resize(p,n,interpolation=cv2.INTER_AREA if k<1 else cv2.INTER_CUBIC);a=np.clip(q[...,3:],0,1)
     return np.dstack([np.clip(q[...,:3]/np.maximum(a,1/255),0,1),a])
 def over(a,b):
     al=b[...,3:]+a[...,3:]*(1-b[...,3:]);return np.dstack([(b[...,:3]*b[...,3:]+a[...,:3]*a[...,3:]*(1-b[...,3:]))/np.maximum(al,1/255),al])
-def flap(im,deg,lean):
+def flap(im,deg,lean,far):
     """左翅繞肩膀轉一點、上半身往前後傾，讓每格不完全一樣"""
-    PADX,PADY=130,130;im=cv2.copyMakeBorder(im,PADY,PADY,PADX,PADX,cv2.BORDER_CONSTANT);yy,xx=np.mgrid[0:im.shape[0],0:im.shape[1]].astype(np.float32);px,py=400+PADX,600+PADY
+    PADX,PADY=340,240;im=cv2.copyMakeBorder(im,PADY,PADY,PADX,PADX,cv2.BORDER_CONSTANT);size=(im.shape[1],im.shape[0])
+    for pts,tone in ([FAR_W] if far else [])+[NEAR]:back=straight(wing(size,pts,tone,(PADX,PADY)));under=back if pts is (FAR_W if far else NEAR)[0] else over(under,back)
+    im=over(under,im);yy,xx=np.mgrid[0:im.shape[0],0:im.shape[1]].astype(np.float32);px,py=400+PADX,600+PADY
     w=sm(20,-260,xx-px)*sm(260,40,yy-py);t=np.radians(deg)*w;c,s=np.cos(t),np.sin(t);X=px+(xx-px)*c+(yy-py)*s;Y=py-(xx-px)*s+(yy-py)*c
     X=X-lean*np.clip((1150+PADY-Y)/900,0,1.2)**1.3
     p=im.copy();p[...,:3]*=p[...,3:];q=cv2.remap(p,X.astype(np.float32),Y.astype(np.float32),cv2.INTER_LINEAR);a=q[...,3:];return np.dstack([np.clip(q[...,:3]/np.maximum(a,1/255),0,1),a]),(PADX,PADY)
 def pose_frames():
     A,B,C=poses();plan=[(A,6,-24),(A,2,-34),(A,-3,-40),(B,-7,-30),(C,-2,16),(C,4,26),(C,1,20),(C,5,24),(B,3,0)];out=[]
     for im,deg,lean in plan:
-        f,(px,py)=flap(im,deg,lean);yy,xx=np.mgrid[0:f.shape[0],0:f.shape[1]].astype(np.float32)
-        sh=np.zeros_like(f);sh[...,3]=.40*(1-sm(.3,1,((xx-GX-px)/400)**2+((yy-GY-py)/85)**2));f=over(sh,f);f=resize(f,K*PD)
+        f,(px,py)=flap(im,deg,lean,im is C);yy,xx=np.mgrid[0:f.shape[0],0:f.shape[1]].astype(np.float32)
+        sh=np.zeros_like(f);sh[...,3]=.5*(1-sm(.25,1,((xx-GX-px)/430)**2+((yy-GY-py+20)/105)**2));f=over(sh,f);f=resize(f,K*PD)
         a=f[...,3]>.02;ys,xs=np.flatnonzero(a.any(1)),np.flatnonzero(a.any(0));x0,x1,y0,y1=xs[0],xs[-1]+1,ys[0],ys[-1]+1
         out.append((f[y0:y1,x0:x1],x0/PD-(GX+px)*K,y0/PD-(GY+py)*K))
     return out
@@ -113,7 +124,7 @@ def burst_parts():
     k=load('burst-key');yy,xx=np.mgrid[0:k.shape[0],0:k.shape[1]].astype(np.float32);o=shade(light(k,.03),1,30);o[...,3]*=sm(0,40,xx)*sm(1407,1367,xx)*sm(0,150,yy);o=cv2.resize(o[:1690],(1408,1420),interpolation=cv2.INTER_AREA);z=BK*220/665
     out.insert(2,(resize(o,z*BD),710,912,z));return [(im,-cx*q,-cy*q) for im,cx,cy,q in out]
 if __name__=='__main__':
-    pf=pose_frames();sheet,pos=pack([p[0] for p in pf],2048);save(sheet,f'{ROOT}/assets/native-monsters/duel-dragon-breath.webp')
+    pf=pose_frames();sheet,pos=pack([p[0] for p in pf],2048);save(sheet,f'{ROOT}/assets/native-monsters/duel-dragon-breath-v2.webp')
     r=lambda v:round(float(v),2);js={'density':PD,'pose':[[r(ox),r(oy),r(im.shape[1]/PD),r(im.shape[0]/PD),r(x/PD),r(y/PD)] for (im,ox,oy),(x,y) in zip(pf,pos)]}
     names=['beam','boom','ice','ghost'];parts=breath_parts();s2,p2=pack(parts,1024);save(s2,f'{ROOT}/assets/skill-effects/duel-breath.webp');js['breath']={n:[x,y,im.shape[1],im.shape[0]] for n,im,(x,y) in zip(names,parts,p2)};js['ghostAt']=[r(-GX*K),r(-GY*K)]
     js['mouth']=[r((MX+30-GX)*K),r((MY+10-GY)*K)]

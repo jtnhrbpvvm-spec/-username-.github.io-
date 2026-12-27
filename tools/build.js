@@ -136,7 +136,12 @@ async function build() {
     const lineageClientFiles = new Set([...(lineageHtml + lineageGmHtml).matchAll(/(?:src|href)="data\/([^"\/?]+\.(?:js|css))(?=[?" ])/g)]
         .map(match => match[1]));
     for (const file of ['background-clock.js', 'entry-updates.json']) lineageClientFiles.add(file);
-    copyStatic(lineageData, lineageDataOut, lineageClientFiles, ['database']);
+    copyStatic(lineageData, lineageDataOut, lineageClientFiles, ['database', 'npc-dialog-pages']);
+    // 程式執行中才讀的 data 檔不會出現在 HTML，漏發佈時線上才會 404，所以在這裡直接擋下
+    for (const file of lineageClientFiles) if (file.endsWith('.js')) {
+        for (const match of fs.readFileSync(path.join(lineageData, file), 'utf8').matchAll(/fetch\(\s*['"`]data\/([\w.-]+)/g))
+            if (!fs.existsSync(path.join(lineageDataOut, match[1]))) throw Error(`天堂網頁版 ${file} 會讀取 data/${match[1]}，但沒有發佈`);
+    }
 
     // 屠龍勇者由自己的建置器產生，無須先複製一次原始碼。
     await require(path.join(ROOT, '屠龍勇者', 'tools', 'build.js')).buildDragon(path.join(OUT, '屠龍勇者'));

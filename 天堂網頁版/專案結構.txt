@@ -901,3 +901,14 @@ NPC 穿衣服（2026-11-13）：
 【2026-12-27 GM 後台只用「競技場世界 BOSS」】
 - 使用者決定：BOSS 一律由 gm.html「競技場世界 BOSS」（data/world-boss-list.js、tm_gm_world_boss）開場。
 - 舊的「召喚 BOSS」表單（地圖 ID＋NPC ID）只寫入 tm_gm_actions，遊戲沒有讀取，已從 gm.html 移除；後台 SQL 仍接受 kind=boss，沒有改資料庫。
+
+【2026-12-27 修正 NPC 對話讀不到（v20261227f）】
+- 原因：上層 tools/build.js 的發佈清單沒有 data/npc-dialog-pages/，本機正常、線上 404。已加入清單，並在建置時檢查 fetch('data/…') 的檔案都有發佈。
+
+【2026-12-27 白龍頭部與翅膀補完整、兩隻 BOSS 踩在地上（v20261227g）】
+- 使用者回報：白龍頭部和翅膀被切割很明顯；怪物沒有踩在地板上。
+- 原因：八方向原圖每格的翅膀外側（左側圖連吻部）本來就被格線切掉，舊做法只把切口修成弧形；待機、走路、施法又刻意抬離地面。
+- 新增 tools/duel-bosses/wing.py：用裂空龍爪大圖的左翅做成一片完整翅膀，依 build.py 的 DR.wings 骨架位置貼到各方向；吐息、風暴、龍爪姿勢（skills.py、skills2.py）也用同一片。
+- 白龍只用 0～4 五張原圖，朝左三個方向鏡射；尾巴的彎由右後方向的完整尾巴接上。魔導士朝左（方向 7）改用右側圖鏡射。
+- 所有動作以腳底為支點，不再上下漂浮；白龍 walk 改為獨立 4 格（每格 120 毫秒）。招式傷害、命中時點、冷卻沒有改。
+- 圖片改用新檔名（不進 git，需上傳 Storage 的 tianmo-assets，推送前先上傳）：assets/native-monsters/ 的 duel-dragon-v2、duel-mage-v2、duel-dragon-breath-v2、duel-dragon-skills-v2、duel-mage-skills-v2.webp。待上傳副本 assets/_upload-duel-bosses-v2/。舊檔名給線上舊版用，不要覆蓋。

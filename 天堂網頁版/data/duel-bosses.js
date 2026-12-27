@@ -6,14 +6,14 @@
  const DRAGON=990940,MAGE=990941,skillArt=window.DUEL_SKILL_ART,art=window.DUEL_BOSS_ART;
  // 遊戲方向 0＝左上、順時針；mirror＝左右鏡射（原圖「右前」「左後」兩格朝向畫反，用正確的那一側鏡射）
  function clips(sheet,poses,mirror,plan,density){
-  return Object.fromEntries(Object.entries(plan).map(([clip,steps])=>[clip,steps.map(([from,n,ms,rise=0])=>{
+  return Object.fromEntries(Object.entries(plan).map(([clip,steps])=>[clip,steps.map(([from,n,ms])=>{
    const [x,y,w,h,sx,sy]=poses[from][n];
-   return [sheet,mirror?-x-w:x,y-rise,w,h,ms,sx,sy,4096,[density,mirror]];
+   return [sheet,mirror?-x-w:x,y,w,h,ms,sx,sy,4096,[density,mirror]];
   })]));
  }
  const run=(clip,count,ms)=>Array.from({length:count},(_,n)=>[clip,n,ms]);
- // 格數與節奏照巨大飛龍：待機 8、飛行 4、攻擊 6、特殊 14（特殊後段接回振翅）
- const dragonPlan={idle:run('idle',8,125),walk:[['idle',4,83.3,16],['idle',0,83.3,20],['idle',2,83.3,18],['idle',3,83.3,16]],attack:run('attack',6,166.7),
+ // 格數與節奏照巨大飛龍：待機 8、走路 4（腳踩地，不浮空）、攻擊 6、特殊 14（特殊後段接回振翅）
+ const dragonPlan={idle:run('idle',8,125),walk:run('walk',4,120),attack:run('attack',6,166.7),
   special:[...run('special',8,166.7),...[4,5,6,7,0,2].map(n=>['idle',n,166.7])],death:run('death',6,220)};
  // 格數與節奏照新版巫妖：待機 12、移動 8、攻擊 7、施法 13
  const magePlan={idle:run('idle',12,167),walk:run('walk',8,167),attack:run('attack',7,167),cast:run('cast',13,167),death:run('death',11,200)};
@@ -25,8 +25,8 @@
   }));
   combatSoundData[gfx]=combatSoundData[sound];
  }
- look(DRAGON,'duel-dragon.webp',art.dragon,art.dragonDirs,dragonPlan,10573,art.dragonDensity);
- look(MAGE,'duel-mage.webp',art.mage,art.mageDirs,magePlan,2495,art.mageDensity);
+ look(DRAGON,'duel-dragon-v2.webp',art.dragon,art.dragonDirs,dragonPlan,10573,art.dragonDensity);
+ look(MAGE,'duel-mage-v2.webp',art.mage,art.mageDirs,magePlan,2495,art.mageDensity);
  // 蒼光吐息的姿勢（使用者提供的技能圖）：蓄能 3 格、張口、吐息 4 格、收招。六個方向用新圖（朝左時鏡射）；正上與正下沒有對應的圖，沿用八方向的特殊動作
  const beat=[240,250,250,270,240,230,240,250,430],BREATH=DuelSkills.POSE;nativeMonsterFiles.add(BREATH);
  for(let d=0;d<8;d++){

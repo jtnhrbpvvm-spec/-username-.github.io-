@@ -1,6 +1,6 @@
 """紫晶魔導士（動作參考新版巫妖 16578）與蒼瞳白龍（動作參考巨大飛龍 10573）的動作圖集產生器。
 用法：python tools/duel-bosses/build.py <暫存資料夾>（先跑 cut.py 到 <暫存資料夾>/cut；需要 pillow、numpy、scipy、opencv-python-headless）
-輸出 assets/native-monsters/duel-dragon.webp、duel-mage.webp 與 data/duel-bosses-frames.js"""
+輸出 assets/native-monsters/duel-dragon-v2.webp、duel-mage-v2.webp 與 data/duel-bosses-frames.js"""
 import sys,os,json,math
 import numpy as np
 import cv2
@@ -8,6 +8,8 @@ cv2.setNumThreads(1)
 from concurrent.futures import ProcessPoolExecutor
 from PIL import Image,ImageDraw,ImageFilter
 from scipy import ndimage as nd
+sys.dont_write_bytecode=True
+from wing import wing
 HERE=os.path.dirname(os.path.abspath(__file__));ROOT=os.path.dirname(os.path.dirname(HERE))
 TMP=sys.argv[1] if len(sys.argv)>1 else '.'
 D={'duel-dragon':1.1,'duel-mage':1.25} # 圖集解析度倍率（遊戲以 1 倍顯示，要大於 1）；白龍較大，解析度低一點省記憶體
@@ -62,28 +64,49 @@ def ring(cx,cy,r,a,spin):
     v=np.clip(l+b*1.3,0,1)*a;o=np.zeros(XX.shape+(4,),np.float32);o[...,3]=v;o[...,0]=v*(.62+.38*l);o[...,1]=v*(.2+.6*l);o[...,2]=v;return o
 
 # ───────── 白龍 ─────────
-# 每個方向：翅膀[外框,肩膀支點,往下拍的旋轉方向(順時針為正),幅度,是否在身體前面]、腳底中心、嘴巴、頭朝向
+# 每個方向：腳底中心、嘴巴、頭朝向；erase＝原圖上被格線切斷的翅膀（整片拿掉，頭、角、頸、背脊保留）；
+# wings＝改貼的完整翅膀（wing.py）：骨架位置、往下拍的旋轉方向(順時針為正)、幅度、亮度
+_L0=[(-9,-5),(128,-5),(128,120),(100,116),(87,140),(80,180),(80,220),(85,245),(98,272),(113,290),(133,302),(131,314),(113,328),(108,345),(92,358),(82,372),(60,380),(50,412),(-9,415)]
+_R0=[(356,-5),(232,-5),(232,122),(264,116),(277,140),(284,180),(283,215),(277,243),(262,272),(245,290),(228,304),(226,318),(247,330),(252,345),(268,358),(278,372),(300,380),(310,412),(356,415)]
+_L1=[(-9,-5),(172,-5),(172,128),(130,120),(110,150),(103,190),(103,225),(108,250),(122,275),(136,291),(143,304),(156,318),(138,334),(122,350),(108,372),(90,356),(66,366),(46,379),(28,396),(26,402),(-9,402)]
+_R1=[(360,-5),(240,-5),(240,132),(252,150),(266,163),(279,173),(294,183),(308,197),(315,212),(323,230),(329,241),(327,254),(319,268),(303,296),(300,302),(286,314),(279,312),(262,296),(250,281),(247,290),(250,305),(255,327),(267,343),(277,358),(283,378),(287,402),(360,402)]
+_A2=[(-9,-5),(275,-5),(275,152),(240,151),(222,156),(213,148),(208,149),(212,166),(220,181),(214,184),(200,177),(181,168),(180,173),(194,186),(198,194),(190,212),(181,236),(176,262),(175,285),(178,303),(179,314),(172,327),(152,345),(140,365),(112,372),(100,343),(82,337),(54,354),(28,374),(13,390),(-9,392)]
+_L3=[(-9,-5),(196,-5),(196,158),(168,150),(152,172),(133,200),(127,230),(129,255),(142,283),(166,308),(160,318),(146,319),(138,327),(117,330),(105,345),(86,348),(62,370),(40,398),(-9,402)]
+_L4=[(-9,-5),(134,-5),(134,140),(104,128),(94,155),(91,200),(94,235),(107,261),(127,281),(143,291),(147,308),(140,330),(130,342),(122,352),(113,368),(100,346),(88,360),(85,385),(60,400),(20,428),(-9,428)]
+_R4=[(356,-5),(205,-5),(205,139),(238,128),(246,155),(248,200),(244,236),(232,260),(212,280),(199,290),(192,308),(198,330),(210,344),(222,352),(228,368),(242,346),(252,360),(256,385),(280,400),(318,428),(356,428)]
+def bones(w,e,f,s):return dict(wrist=w,elbow=e,finger=f,shoulder=s)
+def flipx(b,c):return {k:(c-x,y) for k,(x,y) in b.items()}
+_W0=bones((85,106),(65,262),(12,400),(128,318));_W4=bones((90,118),(78,262),(16,420),(142,312))
 DR={
-0:dict(foot=(172,585),mouth=(180,292),face=0,wings=[([(-9,10),(128,10),(128,118),(92,135),(84,230),(112,270),(142,300),(138,322),(85,345),(60,330),(30,405),(-9,410)],(130,315),-1,1,0),([(354,10),(232,10),(232,118),(268,128),(276,200),(272,245),(232,285),(222,315),(250,345),(300,330),(322,410),(354,410)],(228,315),1,1,0)]),
-1:dict(foot=(195,560),mouth=(280,262),face=1,wings=[([(-9,5),(172,5),(172,124),(120,130),(108,220),(118,262),(165,310),(150,345),(105,350),(60,335),(25,405),(-9,405)],(158,328),-1,1,0),([(358,30),(245,90),(245,135),(275,150),(300,180),(322,212),(327,262),(300,310),(310,395),(358,395)],(262,320),1,.3,0)]),
-2:dict(foot=(190,540),mouth=(312,262),face=1,wings=[([(-9,5),(275,5),(275,150),(222,152),(212,172),(185,176),(181,212),(180,290),(200,330),(120,345),(60,330),(20,390),(-9,390)],(188,322),-1,.85,0)]),
-3:dict(foot=(190,550),mouth=(318,262),face=1,wings=[([(-9,5),(195,95),(195,155),(150,160),(135,240),(165,300),(170,335),(120,345),(90,310),(25,405),(-9,405)],(168,330),-1,.9,0),([(354,10),(300,30),(225,105),(170,230),(145,400),(172,402),(200,350),(225,378),(248,330),(250,200),(300,125),(354,145)],(212,362),1,.45,1)]),
-4:dict(foot=(170,560),mouth=None,face=0,wings=[([(-9,5),(135,55),(135,138),(105,140),(95,220),(112,258),(150,290),(150,325),(90,345),(60,325),(22,440),(-9,440)],(148,312),-1,1,0),([(354,5),(205,85),(205,135),(240,140),(250,220),(232,258),(195,290),(195,330),(255,345),(290,325),(318,445),(354,445)],(197,312),1,1,0)]),
-5:dict(foot=(170,555),mouth=None,face=-1,wings=[([(-9,40),(80,105),(80,145),(60,150),(55,200),(72,262),(145,345),(130,375),(85,350),(50,335),(35,435),(-9,435)],(138,350),-1,.4,1),([(360,15),(140,90),(140,150),(185,150),(200,220),(190,260),(155,300),(160,328),(225,346),(270,325),(300,430),(360,430)],(165,318),1,.9,0)]),
-6:dict(foot=(165,555),mouth=(38,265),face=-1,wings=[([(360,5),(95,85),(95,152),(125,150),(143,186),(152,230),(152,300),(155,330),(230,345),(275,325),(325,410),(360,410)],(165,322),1,.85,0)]),
-7:dict(foot=(165,580),mouth=(62,285),face=-1,wings=[([(-9,40),(110,120),(130,165),(95,178),(60,215),(15,255),(-9,262)],(100,300),-1,.3,0),([(354,20),(165,95),(165,152),(205,150),(235,190),(232,265),(195,300),(185,340),(240,350),(270,335),(305,405),(354,405)],(195,332),1,1,0)])}
-# 遊戲方向 0～7（左上起順時針）對應原圖
-DRAGON_DIR=[5,4,3,2,1,0,7,6];MAGE_DIR=[(3,1),(4,0),(3,0),(2,0),(7,1),(0,0),(7,0),(6,0)]
+0:dict(foot=(172,590),mouth=(180,292),face=0,erase=[_L0,_R0],wings=[(_W0,-1,1,1),(flipx(_W0,360),1,1,1)]),
+1:dict(foot=(195,575),mouth=(280,262),face=1,erase=[_L1,_R1],wings=[(bones((285,112),(305,265),(312,388),(255,330)),1,.6,.82),(bones((125,110),(84,262),(17,392),(150,322)),-1,1,1)]),
+2:dict(foot=(190,545),mouth=(312,262),face=1,erase=[_A2],wings=[(bones((222,138),(178,262),(98,372),(196,322)),-1,.8,.78),(bones((155,108),(114,262),(10,385),(176,326)),-1,1,1)]),
+3:dict(foot=(190,555),mouth=(318,262),face=1,erase=[_L3],wings=[(bones((152,140),(112,278),(17,395),(162,318)),-1,1,1.12)],edge=1),
+4:dict(foot=(170,565),mouth=None,face=0,erase=[_L4,_R4],wings=[(_W4,-1,1,1.12),(flipx(_W4,342),1,1,1.12)])}
+# 遊戲方向 0～7（左上起順時針）對應原圖；朝左的三個方向用朝右的圖鏡射（左側原圖的吻部也被格線切到）
+DRAGON_DIR=[(3,1),4,3,2,1,0,(1,1),(2,1)];MAGE_DIR=[(3,1),(4,0),(3,0),(2,0),(7,1),(0,0),(7,0),(2,1)]
 
-def scallop(img,w):
-    """原圖翅膀在格線被切平：改成有弧度的翼膜邊緣"""
-    out=img.copy()
-    for side in(0,1):
-        x=(XX-OX) if side==0 else (OX+w-1-XX);y=YY-OY
-        depth=np.zeros_like(y);edges=[25,120,215,320,420]
-        for a,b in zip(edges,edges[1:]):depth+=np.where((y>=a)&(y<b),30*np.sin(np.pi*np.clip((y-a)/(b-a),0,1))**1.0+2,0)
-        out*=np.where(y<420,smooth(0,2.5,x-depth),1)[...,None]
-    return out
+def edge_wing(img,w):
+    """右後方向：側對鏡頭的右翼只被切掉翼尖，往翼尖等比縮小補完"""
+    ex=OX+w-3;tx,ty=OX+w+34,OY+16;k=np.where(XX>ex,(tx-ex)/np.maximum(tx-XX,.6),1)
+    new=remap(img,ty+(YY-ty)*k,tx+(XX-tx)*k);return np.where(((XX>ex)&(XX<tx)&(YY<OY+110))[...,None],new,img)
+def fringe(img):
+    """去背殘留：貼著輪廓的黑底與電光碎屑，從外往內一層層剝掉（碰到亮的鱗片就停）"""
+    rgb=img[...,:3]/np.maximum(img[...,3:],1/255);loose=(img[...,3]<.9)|(rgb.max(2)<.30)|((rgb[...,2]-rgb[...,0]>.24)&(rgb[...,0]<.45));out=img[...,3]<.05
+    for _ in range(7):out|=cv2.dilate(out.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)&loose
+    return tidy(img*np.minimum(1,1.15*(1-cv2.GaussianBlur(out.astype(np.float32),(0,0),.7)))[...,None]*(~out)[...,None],1500)
+def graft(img,runs):
+    """側面、右前兩個方向：尾巴往左彎出去的那段被格線切掉，接上右後方向原圖裡完整的尾巴彎"""
+    src,_=load('dragon',3);src=src*(1-polymask(_L3))[...,None];cut=60;a=src[:,OX+cut,3]>.5;rs=[];y=OY+385
+    while y<OY+640:
+        s=y
+        while a[y]:y+=1
+        if y-s>10:rs.append((s,y))
+        y+=1
+    fr=[runs[0][0],runs[0][1],runs[-1][0],runs[-1][1]];to=[rs[0][0],rs[0][1],rs[-1][0],rs[-1][1]];k=max(.6,min(1,(fr[3]-fr[0])/(to[3]-to[0])*1.08))
+    ys=np.interp(np.arange(H),[fr[0]-200*k]+fr+[fr[3]+200*k],[to[0]-200]+to+[to[3]+200]).astype(np.float32);sx=OX+cut+(XX-OX-3)/k
+    new=remap(src,np.repeat(ys[:,None],W,1),sx.astype(np.float32));m=((YY>fr[0]-60)*smooth(OX+9,OX+3,XX))[...,None]
+    return over(new*m,img*np.where(YY>OY+385,smooth(OX+2,OX+7,XX),1)[...,None])
 def tail(img,w):
     """尾巴在格線外的那段彎：用格線邊的鱗片沿弧線補回來"""
     out=img.copy()
@@ -101,6 +124,7 @@ def tail(img,w):
             if h0<30:continue
             dx=(OX-XX) if side==0 else (XX-(OX+w-1));reach=26*np.sqrt(np.clip(1-((YY-c0)/h0)**2,0,1));sx=(OX+3+np.abs(dx)) if side==0 else (OX+w-4-np.abs(dx))
             out=over(remap(img,YY,sx)*(smooth(0,2,reach-dx)*(dx>-2))[...,None],out);continue
+        if side==0:out=graft(out,runs);continue
         (a0,a1),(b0,b1)=runs[0],runs[-1];y1,h1=(a0+a1)/2,(a1-a0)/2;y2,h2=(b0+b1)/2,(b1-b0)/2
         edge=OX if side==0 else OX+w-1;dx=(edge-XX) if side==0 else (XX-edge);cy=(y1+y2)/2;R=(y2-y1)/2
         th=np.arctan2(dx*1.25,-(YY-cy))/np.pi;rho=np.hypot(dx*1.25,YY-cy);h=h1+(h2-h1)*th;s=(rho-R)/np.maximum(h,1)
@@ -113,33 +137,30 @@ def tail(img,w):
     return out
 def dragon_frames(i):
     coarse(1)
-    img,w=load('dragon',i);img=tail(scallop(img,w),w);spec=DR[i];P=lambda p:(p[0]+OX,p[1]+OY)
-    body=img.copy();layers=[]
-    for pts,pv,sign,amp,front in spec['wings']:
-        m=polymask(pts);x,y=P(pv);keep=1-smooth(16,34,np.hypot(XX-x,YY-y))
-        if front:keep=np.maximum(keep,smooth(322,334,YY-OY)) # 前翅底下的身體沒有畫，保留原圖避免破洞
-        layers.append((img*m[...,None],(x,y),sign,amp,front));body*=(1-m*(1-keep))[...,None]
-    body=tidy(body);layers=[(tidy(l),*q) for l,*q in layers]
+    img,w=load('dragon',i);img=tail(img,w);spec=DR[i];P=lambda p:(p[0]+OX,p[1]+OY)
+    if spec.get('edge'):img=edge_wing(img,w)
+    gone=np.zeros((H,W),np.float32)
+    for pts in spec['erase']:gone=np.maximum(gone,polymask(pts,.9))
+    body=fringe(tidy(img*(1-gone)[...,None]));layers=[(wing((W,H),b,g,(OX,OY)),P(b['shoulder']),sign,amp) for b,sign,amp,g in spec['wings']]
     fx,fy=P(spec['foot']);face=spec['face']
-    def pose(flap=0,lift=20,lean=0,sy=1,sx=1,charge=0,rot=0,dy=0,fade=1,squash=1,sh=.42):
-        back=np.zeros((H,W,4),np.float32);fr=[]
-        for l,p,sign,amp,front in layers:
-            t=warp(l,affine(p,sign*amp*(flap*44-4),1-.16*max(flap,0)*amp,1-.10*max(flap,0)*amp))
-            fr.append(t) if front else None
-            if not front:back=over(back,t)
-        c=over(back,body)
-        for t in fr:c=over(c,t)
+    def pose(flap=0,lean=0,sy=1,sx=1,charge=0,rot=0,fade=1,squash=1,sh=.5):
+        """腳底固定在地面：身體前後傾、伸縮都以腳底為支點，不往上抬"""
+        c=np.zeros((H,W,4),np.float32)
+        for l,p,sign,amp in layers:c=over(c,warp(l,affine(p,sign*amp*(flap*34-4),1-.10*max(flap,0)*amp,1-.08*max(flap,0)*amp)))
+        b=body
+        if spec.get('edge'):b=remap(body,YY-flap*5*smooth(165,60,YY-OY),XX-flap*16*smooth(165,60,YY-OY))
+        c=over(c,b)
         if charge and spec['mouth']:
             x,y=P(spec['mouth']);c=glow(c,x+10*face,y,34+62*charge,(70,165,255),.4+.5*charge)
         elif charge: x,y=fx,fy-330;c=over(glow(np.zeros_like(c),x,y,90+80*charge,(70,165,255),.5*charge),c)
-        c=warp(c,affine((fx,fy),rot,sx,sy*squash,-lean*face,(0,-lift+dy)))
-        c=c*fade
-        return over(shadow(fx,fy+6,150-lift*.5,34,sh),c)
-    idle=[1,.92,.6,.22,0,.1,.42,.8];bob=[30,34,32,26,20,16,18,24]
-    out={'idle':[pose(f,b) for f,b in zip(idle,bob)],
-     'attack':[pose(.8,30,-.10,1.03),pose(.25,44,-.17,1.06),pose(-.1,52,-.20,1.08,1,.25),pose(.75,14,.27,.93,1.05,.45),pose(.95,10,.22,.94,1.04,.2),pose(.6,22,.08)],
-     'special':[pose(.5,36,-.08,1.03,1,.15),pose(.1,48,-.16,1.06,1,.4),pose(-.1,56,-.20,1.08,1,.75),pose(0,58,-.18,1.08,1,1),pose(.7,26,.20,.95,1.04,1),pose(.95,20,.24,.94,1.05,.9),pose(.6,26,.18,.96,1.03,.55),pose(.25,28,.08)],
-     'death':[pose(.3,24,-.14,1.02),pose(.7,12,.05,.97),pose(1.05,0,.12,1,1.03,squash=.86),pose(1.25,0,.16,1,1.07,squash=.68),pose(1.4,0,.18,1,1.12,squash=.52),pose(1.45,0,.18,1,1.14,squash=.46)]}
+        c=warp(c,affine((fx,fy),rot,sx,sy*squash,-lean*face))
+        ground=over(shadow(fx,fy-4,120,30,sh*.55),shadow(fx,fy-20,205,58,sh))
+        return over(ground,c*fade)
+    out={'idle':[pose(.30-.30*math.cos(k*math.pi/4),sy=1+.012*math.sin(k*math.pi/4)) for k in range(8)],
+     'walk':[pose(.32+.16*math.sin(k*math.pi/2),.035*math.sin(k*math.pi/2),1-.012*(k%2),rot=1.3*math.cos(k*math.pi/2)) for k in range(4)],
+     'attack':[pose(.35,-.08,1.02),pose(.1,-.13,1.04),pose(-.1,-.15,1.05,1,.25),pose(.75,.22,.94,1.04,.45),pose(.95,.18,.95,1.03,.2),pose(.5,.06)],
+     'special':[pose(.35,-.06,1.02,1,.15),pose(.1,-.12,1.03,1,.4),pose(-.1,-.15,1.04,1,.75),pose(0,-.14,1.04,1,1),pose(.7,.16,.96,1.03,1),pose(.9,.19,.95,1.04,.9),pose(.6,.14,.97,1.02,.55),pose(.35,.06)],
+     'death':[pose(.3,-.10,1.0),pose(.6,.05,.97),pose(.9,.12,1,1.03,squash=.86),pose(1.05,.16,1,1.07,squash=.68),pose(1.15,.18,1,1.12,squash=.52),pose(1.2,.18,1,1.14,squash=.46)]}
     for q,f in zip((.2,.4,.55),out['death'][3:]):
         g=f[...,:3].mean(2,keepdims=True);f[...,:3]=(f[...,:3]*(1-q)+g*q)*(1-.3*q)
     return pack_ready(out,(fx,fy),.58,'duel-dragon')
@@ -147,7 +168,8 @@ def dragon_frames(i):
 # ───────── 魔導士 ─────────
 MG={0:dict(orb=(58,135),hand=(60,335),end=(72,765),foot=(185,800),face=-1),2:dict(orb=(95,140),hand=(132,340),end=(224,782),foot=(200,800),face=1),
  3:dict(orb=(305,140),hand=(302,335),end=(270,768),foot=(190,800),face=1),4:dict(orb=(88,128),hand=(76,335),end=(52,765),foot=(180,775),face=-1),
- 6:dict(orb=(195,120),hand=(168,320),end=(93,742),foot=(150,780),face=-1),7:dict(orb=(52,130),hand=(65,315),end=(75,728),foot=(195,775),face=-1)}
+ # 左側（6）不用：舉杖後帽子會缺一塊（原圖被寶珠擋住），朝左改用右側圖鏡射
+ 7:dict(orb=(52,130),hand=(65,315),end=(75,728),foot=(195,775),face=-1)}
 def mage_frames(i):
     coarse(1)
     img,w=load('mage',i);s=MG[i];P=lambda p:(p[0]+OX,p[1]+OY);orb,hand,end,foot=P(s['orb']),P(s['hand']),P(s['end']),P(s['foot']);face=s['face']
@@ -179,7 +201,8 @@ def mage_frames(i):
         rod=np.zeros((H,W,4),np.float32);a=(at(150) if i==4 else hand);m=seg(a,end,6);nx=(YY-a[1])*(end[0]-a[0])/(end[1]-a[1])+a[0];q=(XX-nx)/6
         sh_=np.clip(.55-.35*np.abs(q+.25),.1,1);col=np.dstack([sh_*.42,sh_*.36,sh_*.5]);rod[...,:3]=col*m[...,None];rod[...,3]=m;staff=over(rod,staff)
     body=tidy(body);staff=tidy(staff,250);coarse(2);staff,body=shrink(staff),shrink(body)
-    def pose(ang=0,hx=0,hy=0,lift=26,lean=0,sy=1,sx=1,phase=0,sway=1,orbp=0,rot=0,circle=0,slash=0,spin=0,hem=0,drop=None,squash=1,sh=.42,grey=0,tip=0):
+    def pose(ang=0,hx=0,hy=0,_=0,lean=0,sy=1,sx=1,phase=0,sway=1,orbp=0,rot=0,circle=0,slash=0,spin=0,hem=0,drop=None,squash=1,sh=.42,grey=0,tip=0):
+        # 第四個參數是舊的離地高度，已停用：鞋底一律踩在地面（使用者 2026-12-27）
         # 身體：袍襬飄動、握杖的袖子跟著手走
         v=np.clip((YY-(hand[1]-20))/(foot[1]-hand[1]),0,1.1);out_=(XX-foot[0])/170
         dx=(10*sway*v**1.5*np.sin(phase+YY/75.)+hem*v**1.6*(-face)*46+out_*v**1.5*22*max(circle,0));dy_=6*sway*v**2*np.sin(phase*1+XX/50.+1)-abs(hem)*v*v*np.abs(out_)*26
@@ -196,11 +219,11 @@ def mage_frames(i):
             hx_,hy_=hand[0]+hx,hand[1]+hy;r=np.hypot(XX-hx_,(YY-hy_));th=np.degrees(np.arctan2((XX-hx_)*face,-(YY-hy_)))
             band=smooth(125,190,r)*smooth(252,225,r)*smooth(ang-115,ang-20,th)*smooth(ang+4,ang-6,th)*slash
             o=np.zeros(XX.shape+(4,),np.float32);hot=smooth(.5,1,band);o[...,3]=band;o[...,0]=band*(.66+.34*hot);o[...,1]=band*(.25+.7*hot);o[...,2]=band;c=over(c,o)
-        c=warp(c,affine(foot,rot,sx,sy*squash,-lean*face,(0,-lift)))
+        c=warp(c,affine(foot,rot,sx,sy*squash,-lean*face))
         if stay is not None:c=over(warp(stay,affine(foot,0)),c)
         if grey:
             m=c[...,:3].mean(2,keepdims=True);c[...,:3]=(c[...,:3]*(1-grey)+m*grey)*(1-.2*grey)
-        base=shadow(foot[0],foot[1]+4,185,44,sh)
+        base=over(shadow(foot[0],foot[1]-6,110,24,sh*.6),shadow(foot[0],foot[1]-10,185,46,sh))
         if circle:base=over(base,ring(foot[0],foot[1]+4,250,min(1,circle),spin))
         return over(base,c)
     T=2*math.pi
@@ -241,15 +264,15 @@ def pack(items,width=4096):
 def r3(v):return round(v,3)
 if __name__=='__main__':
     with ProcessPoolExecutor(min(6,os.cpu_count() or 2)) as ex:
-        dr=dict(zip(range(8),ex.map(dragon_frames,range(8))));keys=sorted(MG);mg=dict(zip(keys,ex.map(mage_frames,keys)))
+        dr=dict(zip(sorted(DR),ex.map(dragon_frames,sorted(DR))));keys=sorted(MG);mg=dict(zip(keys,ex.map(mage_frames,keys)))
     js={}
     for name,src in(('duel-dragon',dr),('duel-mage',mg)):
         items=[];idx={};k=D[name]
         for s,clips in src.items():
             for clip,l in clips.items():
                 for n,f in enumerate(l):idx[s,clip,n]=len(items);items.append(f[0])
-        sheet,pos=pack(items);sheet.save(f'{ROOT}/assets/native-monsters/{name}.webp',quality=84,method=4,alpha_quality=92)
-        print(name,sheet.size,len(items),os.path.getsize(f'{ROOT}/assets/native-monsters/{name}.webp')//1024,'KB')
+        sheet,pos=pack(items);sheet.save(f'{ROOT}/assets/native-monsters/{name}-v2.webp',quality=84,method=4,alpha_quality=92)
+        print(name,sheet.size,len(items),os.path.getsize(f'{ROOT}/assets/native-monsters/{name}-v2.webp')//1024,'KB')
         js[name]={}
         for s,clips in src.items():
             js[name][s]={clip:[[r3(ox/k),r3(oy/k),r3(im.width/k),r3(im.height/k),r3(pos[idx[s,clip,n]][0]/k),r3(pos[idx[s,clip,n]][1]/k)] for n,(im,ox,oy) in enumerate(l)] for clip,l in clips.items()}

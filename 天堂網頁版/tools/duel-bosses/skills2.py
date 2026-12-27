@@ -6,10 +6,11 @@ import numpy as np,cv2
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
 import cutout
+from wing import wing,straight,BONE
 from skills import light,shade,resize,over,pack,save,sm,ROOT,HERE
-PAD=140;PD=1.5;DD=1.3
+PAD=360;PD=1.5;DD=1.3
 K={'stars':.142,'seal':.146,'slam':.118,'claw':.25,'storm':.225}
-G={'stars':(660,1700),'seal':(610,1440),'slam':(780,1375),'claw':(620,1500),'storm':(610,1560)}
+G={'stars':(660,1700),'seal':(610,1440),'slam':(780,1375),'claw':(620,1338),'storm':(610,1385)}
 f32=lambda a:a.astype(np.float32)
 def warp(im,fn):
     """im：已加邊的直通透明圖；fn(x,y) 回傳來源座標"""
@@ -23,17 +24,26 @@ def sway(gy,top,phase,amp,lean):
         v=np.clip((y-top)/(gy-top),0,1);w=np.maximum(np.sin(v*np.pi),0)**1.2*np.clip(np.abs(x-660)/260,0,1.2);h=np.clip((gy-y)/(gy-250),0,1.2)
         return x-amp*w*np.sin(phase+y/110)-lean*h**1.4,y-amp*.5*w*np.sin(phase*1.0+x/130)
     return fn
+STORM=[(dict(wrist=(1170,375),elbow=(1070,665),finger=(1205,1052),shoulder=(905,705)),.95),(dict(wrist=(450,150),elbow=(398,505),finger=(57,878),shoulder=(545,645)),1)]
 def edge(o,name):
-    """展翅圖的翅膀在圖邊被切平：改成弧形翼膜"""
-    y,x=f32(np.mgrid[0:o.shape[0],0:o.shape[1]]);bow=lambda t,a,b,h:np.where((t>a)&(t<b),h*np.sin(np.pi*(t-a)/(b-a)),0)
+    """翅膀在圖邊被切平：風暴在後面墊上完整翅膀、原圖靠邊漸淡接上；龍爪只缺翼尖，往翼尖等比縮小補完。傳回已加邊的圖"""
+    y,x=f32(np.mgrid[0:o.shape[0],0:o.shape[1]])
+    if name=='storm':o[...,3]*=np.where(y<900,sm(0,150,x)*sm(1407,1290,x),1)*np.where(x<520,sm(0,70,y),1)
+    o=cv2.copyMakeBorder(o,PAD,PAD,PAD,PAD,cv2.BORDER_CONSTANT);size=(o.shape[1],o.shape[0]);tint=lambda g:np.array([.86,.95,1.1],np.float32)*g
     if name=='storm':
-        o[...,3]*=sm(0,4,x-bow(y,0,190,34)-bow(y,190,360,26)-bow(y,360,525,26))*sm(0,4,1407-x-bow(y,285,560,34)-bow(y,560,830,30))*sm(0,4,y-bow(x,0,205,40)-bow(x,205,385,10))
+        a,b=[straight(wing(size,p,tint(g),(PAD,PAD))) for p,g in STORM]
+        y,x=f32(np.mgrid[0:o.shape[0],0:o.shape[1]])-PAD;zone=np.maximum(sm(1150,1190,x)*(y<1130),sm(450,400,x)*sm(560,500,y));o[...,3]*=1-zone*(1-np.clip(cv2.dilate(np.maximum(a[...,3],b[...,3]),np.ones((5,5))),0,1)) # 原圖超出完整翅膀輪廓的殘邊
+        o=over(over(a,b),o)
+    if name=='claw':
+        y,x=f32(np.mgrid[0:o.shape[0],0:o.shape[1]]);ex,tx,ty=PAD+1402,PAD+1500,PAD+362;k=np.where(x>ex,(tx-ex)/np.maximum(tx-x,.6),1)
+        n=cv2.remap(o,f32(tx+(x-tx)*k),f32(ty+(y-ty)*k),cv2.INTER_LINEAR);o=np.where(((x>ex)&(x<tx)&(y<PAD+520))[...,None],n,o)
+        o=over(straight(wing(size,{b:BONE[b] for b in('wrist','elbow','finger','shoulder')},np.array([.9,.91,.94],np.float32),(PAD,PAD))),o)
     return o
 def frames(name):
     c,a=(cutout.dragon if name=='claw' else cutout.mage)(name+'-key');im=f32(np.dstack([c,a]))
     if name in('claw','storm'): # 身上的雷光與爪風保留成半透明
         g=light(im[...,:3],.10);g[...,3]*=(c[...,2]>c[...,0]*1.25);y,x=f32(np.mgrid[0:1760,0:1408]);g[...,3]*=sm(0,60,x)*sm(1407,1347,x)*sm(1759,1690,y)*sm(0,30,y);im=over(g,im)
-    im=edge(im,name);im=cv2.copyMakeBorder(im,PAD,PAD,PAD,PAD,cv2.BORDER_CONSTANT);gx,gy=G[name];d=DD if name in('claw','storm') else PD;k=K[name]
+    im=edge(im,name);gx,gy=G[name];d=DD if name in('claw','storm') else PD;k=K[name]
     if name=='claw':
         plan=[(-5,-46,.97),(3,34,1.03),(6,48,1.04),(2,20,1)];fn=[(lambda x,y,q=q:(lambda X,Y:(X-q[1]*np.clip((gy-y)/1300,0,1.1)**1.2,Y))(*turn(x,y,520,560,q[0],sm(30,-260,x-520)*sm(760,500,y)))) for q in plan]
     elif name=='storm':
@@ -47,8 +57,8 @@ def frames(name):
         fn=[sway(gy,top,i*2*math.pi/n,26,lean[i]) for i in range(n)]
     out=[]
     for f in fn:
-        q=warp(im,f);y,x=f32(np.mgrid[0:q.shape[0],0:q.shape[1]]);rx,ry=(430,90) if name in('claw','storm') else (420,95)
-        s=np.zeros_like(q);s[...,3]=.42*(1-sm(.3,1,((x-gx-PAD)/rx)**2+((y-gy-PAD)/ry)**2));q=resize(over(s,q),k*d);v=q[...,3]>.02;ys,xs=np.flatnonzero(v.any(1)),np.flatnonzero(v.any(0));x0,x1,y0,y1=xs[0],xs[-1]+1,ys[0],ys[-1]+1
+        q=warp(im,f);y,x=f32(np.mgrid[0:q.shape[0],0:q.shape[1]]);rx,ry=(440,110) if name in('claw','storm') else (420,95)
+        s=np.zeros_like(q);s[...,3]=.5*(1-sm(.3,1,((x-gx-PAD)/rx)**2+((y-gy-PAD)/ry)**2));q=resize(over(s,q),k*d);v=q[...,3]>.02;ys,xs=np.flatnonzero(v.any(1)),np.flatnonzero(v.any(0));x0,x1,y0,y1=xs[0],xs[-1]+1,ys[0],ys[-1]+1
         out.append((q[y0:y1,x0:x1],x0/d-(gx+PAD)*k,y0/d-(gy+PAD)*k))
     return out
 # ───── 特效 ─────
@@ -79,7 +89,7 @@ if __name__=='__main__':
         fr=dict(zip(names,ex.map(frames,names)));jobs=[ex.submit(star_steps),ex.submit(ground,'stars-ring',805,945,.36,1.1,.7),ex.submit(ground,'seal-ring',805,1035,.235,1.4,1,1.1,16,True),ex.submit(ground,'slam-ground',905,745,.27,1.2,.95,1,16,True),ex.submit(ground,'claw-marks',1010,560,.165,1.6),ex.submit(ground,'storm-tornado',720,1530,.185,1.3)];fx=[j.result() for j in jobs]
     r=lambda v:round(float(v),2);js={};prev=[]
     for sheet_name,use,d in(('duel-mage-skills',names[:3],PD),('duel-dragon-skills',names[3:],DD)):
-        items=[(n,i,*f) for n in use for i,f in enumerate(fr[n])];s,pos=pack([q[2] for q in items],2048);save(s,f'{ROOT}/assets/native-monsters/{sheet_name}.webp');prev.append(s)
+        items=[(n,i,*f) for n in use for i,f in enumerate(fr[n])];s,pos=pack([q[2] for q in items],2048);save(s,f'{ROOT}/assets/native-monsters/{sheet_name}-v2.webp');prev.append(s)
         for (n,i,im,ox,oy),(x,y) in zip(items,pos):js.setdefault('pose',{}).setdefault(n,[]).append([r(ox),r(oy),r(im.shape[1]/d),r(im.shape[0]/d),r(x/d),r(y/d)])
     js['poseDensity']={'mage':PD,'dragon':DD}
     for file,items in(('duel-stars',[*zip([f'step{i}' for i in range(6)],fx[0]),('ring',fx[1])]),('duel-seal',[('seal',fx[2])]),('duel-slam',[('slam',fx[3])]),('duel-claw',[('claw',fx[4])]),('duel-storm',[('storm',fx[5])])):

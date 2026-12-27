@@ -1,0 +1,69 @@
+'use strict';
+// Isolated local test service. Does not use live accounts, saves, currency or inventory.
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {DatabaseSync}=require('node:sqlite');
+const {makeEngine,validateSettings}=require('./invasion-engine.cjs');
+const {map,objectives}=require('../invasion-map-layout.js');
+const ROOT=path.resolve(__dirname,'../..');
+const assets=new Map([['/',['tools/invasion-playtest.html','text/html; charset=utf-8']],['/data/invasion-map-layout.js',['data/invasion-map-layout.js','text/javascript; charset=utf-8']],['/tools/invasion-playtest.js',['tools/invasion-playtest.js','text/javascript; charset=utf-8']]]);
+const artNames=['永恆水晶戰場正式底圖.webp','永恆水晶戰場概念圖.webp',...objectives.map(o=>o.asset)];
+const taipei=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function timeSlot(date){const p=Object.fromEntries(taipei.formatToParts(date).map(x=>[x.type,x.value]));return {day:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday),time:p.hour+':'+p.minute,key:p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute};}
+function createPlaytestServer(options={}){
+ const db=new DatabaseSync(options.database??path.join(ROOT,'assets/invasion-map/playtest.sqlite'));
+ const source=options.source||path.join(ROOT,'assets/invasion-map/source');
+ db.exec(`create table if not exists config(id integer primary key check(id=1),data text not null);
+ create table if not exists rounds(id text primary key,finished_at integer not null,result text not null,rank text not null);
+ create table if not exists scheduled_slots(slot text primary key);`);
+ let config=validateSettings(JSON.parse(db.prepare('select data from config where id=1').get()?.data||'{}'));
+ let engine=makeEngine(config,{id:crypto.randomUUID});
+ const key=options.gmKey||crypto.randomBytes(16).toString('hex'),sessions=new Map(),now=options.now||Date.now;
+ const secret=s=>typeof s==='string'&&Buffer.byteLength(s)===Buffer.byteLength(key)&&crypto.timingSafeEqual(Buffer.from(s),Buffer.from(key));
+ function persistFinished(){const s=engine.snapshot();if(s.phase==='ended')db.prepare('insert or ignore into rounds values(?,?,?,?)').run(s.id,now(),s.result,JSON.stringify(s.rank));}
+ function active(){return ['prep','battle'].includes(engine.snapshot().phase);}
+ function start(difficulty){if(active())throw Error('活動進行中，請先關閉。');persistFinished();engine=makeEngine(config,{id:crypto.randomUUID});sessions.clear();engine.begin({difficulty,start:now()});}
+ function advance(seconds){engine.tick(seconds);persistFinished();}
+ function schedule(){if(active())return;const slot=timeSlot(new Date(now()));if(!config.schedule.some(s=>s.day===slot.day&&s.time===slot.time))return;if(db.prepare('insert or ignore into scheduled_slots values(?)').run(slot.key).changes)start();}
+ const error=(status,message)=>Object.assign(Error(message),{status});
+ function json(res,status,payload){const body=JSON.stringify(payload);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(body);}
+ function body(req){return new Promise((resolve,reject)=>{let size=0;const chunks=[];req.on('data',c=>{size+=c.length;if(size>16384){reject(error(413,'請求過大'));return;}chunks.push(c);});req.on('end',()=>{if(size>16384)return;try{const data=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');if(!data||typeof data!=='object'||Array.isArray(data))throw Error();resolve(data);}catch{reject(error(400,'JSON 格式錯誤'));}});req.on('error',reject);});}
+ function session(req){const token=String(req.headers.authorization||'').replace(/^Bearer /,'');return sessions.get(token);}
+ function gmState(){return {testOnly:true,settings:config,state:engine.snapshot(),history:db.prepare('select * from rounds order by finished_at desc limit 20').all().map(r=>({...r,rank:JSON.parse(r.rank)}))};}
+ const server=http.createServer(async(req,res)=>{
+  try{
+   const host=String(req.headers.host||'');if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))throw error(403,'只允許本機測試');
+   if(req.headers.origin&&req.headers.origin!==`http://${host}`)throw error(403,'禁止跨站操作');
+   const url=new URL(req.url,`http://${host}`),route=url.pathname;
+   if(req.method==='GET'&&assets.has(route)){const [file,type]=assets.get(route);res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});return res.end(fs.readFileSync(path.join(ROOT,file)));}
+   if(req.method==='GET'&&route==='/api/art')return json(res,200,artNames.filter(name=>{try{return fs.lstatSync(path.join(source,name)).isFile();}catch{return false;}}).map(name=>({name,url:'/source/'+encodeURIComponent(name)})));
+   if(req.method==='GET'&&route.startsWith('/source/')){const name=decodeURIComponent(route.slice('/source/'.length));if(!artNames.includes(name))throw error(404,'不存在');const file=path.join(source,name);let stat;try{stat=fs.lstatSync(file);}catch{throw error(404,'尚未放入原始圖檔');}if(!stat.isFile())throw error(404,'不存在');res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Length':stat.size});const stream=fs.createReadStream(file);stream.on('error',()=>res.destroy());return stream.pipe(res);}
+   if(req.method==='GET'&&route==='/api/state')return json(res,200,engine.snapshot(session(req)?.id));
+   if(req.method==='GET'&&route==='/api/gm'){if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');return json(res,200,gmState());}
+   if(req.method!=='POST')throw error(404,'不存在');
+   const data=await body(req);
+   if(route==='/api/join'){
+    const current=session(req);if(current)return json(res,200,{state:engine.snapshot(current.id)});
+    const token=crypto.randomBytes(24).toString('hex'),id=crypto.randomUUID();const state=engine.join(id,data.name);sessions.set(token,{id,lastAt:0});return json(res,200,{token,state});
+   }
+   if(route==='/api/action'){
+    const current=session(req);if(!current)throw error(401,'請先加入測試戰場');const t=now();if(t-current.lastAt<100)throw error(429,'操作太快');
+    const state=engine.issue(current.id,data);current.lastAt=t;return json(res,200,state);
+   }
+   if(route==='/api/gm'){
+    if(!secret(req.headers['x-gm-key']))throw error(403,'GM 驗證失敗');
+    if(data.action==='save'){const next=validateSettings(data.settings);db.prepare('insert into config values(1,?) on conflict(id) do update set data=excluded.data').run(JSON.stringify(next));config=next;}
+    else if(data.action==='open')start(data.difficulty);
+    else if(data.action==='close'){if(!active())throw Error('目前沒有活動');engine.stop();persistFinished();}
+    else if(data.action==='advance'){if(!active())throw Error('目前沒有活動');if(!Number.isSafeInteger(data.seconds)||data.seconds<1||data.seconds>300)throw Error('每次加速最多 300 秒');advance(data.seconds);}
+    else throw error(400,'GM 指令錯誤');return json(res,200,gmState());
+   }
+   throw error(404,'不存在');
+  }catch(e){json(res,e.status||400,{error:e.message||'請求失敗'});}
+ });
+ const timer=options.autoTick===false?null:setInterval(()=>{try{schedule();if(active())advance(1);}catch(e){console.error('invasion test tick:',e.message);}},1000);timer?.unref();
+ server.once('close',()=>{if(timer)clearInterval(timer);persistFinished();db.close();});
+ return {server,key,advance,schedule,getState:()=>engine.snapshot(),getSettings:()=>config,map};
+}
+if(require.main===module){fs.mkdirSync(path.join(ROOT,'assets/invasion-map'),{recursive:true});const app=createPlaytestServer({gmKey:process.env.INVASION_TEST_GM_KEY||undefined});const port=Number(process.env.INVASION_TEST_PORT||8791);
+ app.server.listen(port,'127.0.0.1',()=>{console.log(`本機異界入侵實戰測試：http://127.0.0.1:${port}/`);console.log(`本次 GM 測試密碼：${app.key}`);console.log('只在本機測試，絕不發放正式道具或修改正式玩家資料。');});}
+module.exports={createPlaytestServer,timeSlot};

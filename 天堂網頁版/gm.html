@@ -29,8 +29,8 @@
 .gm-gear pre::first-line{color:#ffd580;font-weight:bold}
 .world-boss-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.7rem}
 .world-boss-actions{display:flex;flex-wrap:wrap;gap:.6rem}
-#world-boss fieldset{display:grid;gap:.7rem;min-width:0;border:none;padding:0}
-#world-boss input,#world-boss select{min-width:0;width:100%;box-sizing:border-box}
+#world-boss fieldset,#invasion-settings fieldset{display:grid;gap:.7rem;min-width:0;border:none;padding:0}
+#world-boss input,#world-boss select,#invasion-settings input,#invasion-settings textarea{min-width:0;width:100%;box-sizing:border-box}
 .world-prize{display:grid;gap:.6rem;min-width:0;padding:.7rem;border:1px solid #6b5a35;border-radius:8px}
 .world-prize>b{color:#f2d186}.world-prize-items{display:grid;gap:.5rem}
 .world-prize-item{display:grid;grid-template-columns:minmax(0,1fr) 7rem auto;gap:.5rem;align-items:start}.world-prize-item output{grid-column:1/-1;font-size:.9em}
@@ -161,6 +161,35 @@
    <ol id="world-boss-rank"></ol>
   </form>
  </details>
+ <details class="gm-drawer" id="invasion-settings" name="gm-tools">
+  <summary>異界入侵・全服水晶守衛戰</summary>
+  <p>地圖 9900 尚未開放。此處只儲存下一場活動設定；正式地圖、全服戰鬥及獎勵發放驗證完成後才開放活動。</p>
+  <form id="invasion-settings-form">
+   <fieldset disabled>
+    <div class="world-boss-pair">
+     <label>總時間（分鐘）<input name="minutes" type="number" min="30" max="180" required></label>
+     <label>集結時間（分鐘）<input name="prepMinutes" type="number" min="1" max="10" required></label>
+     <label>增援間隔（秒）<input name="waveSeconds" type="number" min="15" max="300" required></label>
+     <label>基礎每波怪物數<input name="baseWave" type="number" min="3" max="30" required></label>
+     <label>同場怪物上限<input name="maxMonsters" type="number" min="15" max="200" required></label>
+     <label>區域水晶 HP<input name="crystalHP" type="number" min="100" max="1000000" required></label>
+     <label>陣營核心 HP<input name="coreHP" type="number" min="1000" max="10000000" required></label>
+     <label>基礎占領秒數<input name="captureSeconds" type="number" min="5" max="120" required></label>
+     <label>開戰後 BOSS 最早出現（分）<input name="bossAfterMinutes" type="number" min="1" max="170" required></label>
+     <label>召喚 BOSS 所需擊殺數<input name="bossKills" type="number" min="1" max="10000" required></label>
+     <label>普通難度 %<input name="normal" type="number" min="0" max="100" required></label>
+     <label>稀有難度 %<input name="rare" type="number" min="0" max="100" required></label>
+     <label>英雄難度 %<input name="heroic" type="number" min="0" max="100" required></label>
+     <label>傳說難度 %<input name="legendary" type="number" min="0" max="100" required></label>
+    </div>
+    <label>每週活動排程（臺灣時間，每列 星期,HH:MM；0＝週日，6＝週六）<textarea name="schedule" rows="3" placeholder="6,20:00"></textarea></label>
+    <label>預定獎勵（每列 etcitem:道具編號,數量）<textarea name="rewards" rows="3"></textarea></label>
+    <div class="world-boss-actions"><button type="submit">儲存活動設定</button></div>
+   </fieldset>
+   <button type="button" id="invasion-settings-reload">重新讀取</button>
+   <p id="invasion-settings-status" role="status"></p>
+  </form>
+ </details>
  </div>
 </main>
 <script src="data/cloud-account-config.js"></script>
@@ -178,5 +207,6 @@
 <script src="data/item-effects.js?v=gm-gear1"></script>
 <script src="data/tdj-systems-data.js?v=gm-gear1"></script>
 <script src="data/world-boss-list.js?v=2"></script>
-<script src="data/gm-admin.js?v=gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1" defer></script>
+<script src="data/gm-invasion-settings.js?v=1"></script>
+<script src="data/gm-admin.js?v=gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1" defer></script>
 </html>
