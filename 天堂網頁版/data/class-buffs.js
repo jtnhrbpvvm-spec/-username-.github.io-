@@ -440,7 +440,7 @@ const ClassBuffs=(()=>{
    oilShieldBroken=false;
    if(mastery)buffs.set(id,t+10000);
    IslandMonsters.playParasol('shield',worldX,worldY,t,{follow:'player'});
-   toast(skill.name+'可吸收 '+oilShield+' 點傷害。');
+   logMessage(skill.name+'可吸收 '+oilShield+' 點傷害。');
   }
   if(TARGET[id])applyTarget(mob,id,dur,t);
   if(AREA_TARGET[id])for(const m of IslandMonsters.around(worldX,worldY,skill.area||3)){if(!IslandCombat.clearShot(worldX,worldY,m.x,m.y))continue;applyTarget(m,id,dur,t);IslandMonsters.playEffect(skill.gfx,m.x,m.y,t);}
@@ -477,7 +477,7 @@ const ClassBuffs=(()=>{
   let map=allyBuffs.get(ally);if(!map)allyBuffs.set(ally,map=new Map());
   clearExclusiveElfBuffs(id,map);
   if(elfSpeedGroup.includes(id))for(const other of elfSpeedGroup)map.delete(other);
-  map.set(id,t+dur);window.toast?.('對 '+(ally.fp?.name||ally.spawn.npc.name)+' 施放「'+skill.name+'」');
+  map.set(id,t+dur);window.logMessage?.('對 '+(ally.fp?.name||ally.spawn.npc.name)+' 施放「'+skill.name+'」');
   return true;
  }
  function allyHasted(mob,t=now()){

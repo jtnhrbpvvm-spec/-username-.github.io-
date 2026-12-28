@@ -46,11 +46,11 @@ const AutoPotion=(()=>{
   const error=OwnedInventory.trade(key,offer.count,offer.cost,false);
   if(error)restockRetry.set(key,now+30000);
   else restockRetry.delete(key);
-  toast(error?'補血藥水補貨失敗：'+error:'購買 '+catalog.get(key).name+' ×'+offer.count+'（'+offer.cost.toLocaleString()+' 天幣）');
+  return (error?'補血藥水補貨失敗：'+error:'購買 '+catalog.get(key).name+' ×'+offer.count+'（'+offer.cost.toLocaleString()+' 天幣）');
  }
  function tick(){sync();if(busy||owner!==window.activeCharacterId||OwnedInventory.owner!==owner||window.gameFlowState!=='playing'||CharacterActions.dead||hp<=0||!maxHp)return false;busy=true;try{
   if(state.homeEnabled&&!window.Colosseum?.locked&&!window.AssistSystem?.escapeFirst&&hp*100<=maxHp*state.homeThreshold&&(tile(worldX,worldY)&48)!==16&&Date.now()-lastHomeAttempt>=1000){const scroll=homes()[0];if(scroll){lastHomeAttempt=Date.now();if(TeleportScrolls.use(scroll.uid))return true;}}
-  for(const setting of [state,state.second])if(setting.enabled)restock(setting.key);
+  const bought=[state,state.second].map(setting=>setting.enabled&&restock(setting.key)).filter(Boolean);if(bought.length)logMessage(bought.join('；')); // 同一瞬間只會顯示最後一則紀錄，所以合併
   if(hp>=maxHp)return false;
   const percent=Math.ceil(hp*100/maxHp);
   for(const key of state.order){
@@ -102,7 +102,7 @@ const AutoPotion=(()=>{
      option.onclick=()=>{
       const patch={key:itemKey};
       if(configure(key==='first'?patch:{second:{...settings(),...patch}})){
-       restock(itemKey,true);
+       const bought=restock(itemKey,true);if(bought)logMessage(bought);
        picker.open=false;
       }else toast('補血設定未儲存。');
       syncControls();

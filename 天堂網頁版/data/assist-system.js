@@ -176,8 +176,8 @@ const AssistSystem=(()=>{
    const p=direct?directOffer(k,direct.key):product(k);
    retry.set('buy'+k,now+5000);if(!p)continue;
    const {count,cost}=quote(p,b.n),err=OwnedInventory.trade(p.key,count,cost,false);
-   if(err){retry.set('buy'+k,now+30000);if(now-buyNotice>30000){buyNotice=now;toast('自動購買 '+catalog.get(p.key).name+' 失敗：'+err);}}
-   else{toast('自動購買 '+catalog.get(p.key).name+' ×'+count+'（'+cost.toLocaleString()+' 金幣）');return true;}}
+   if(err){retry.set('buy'+k,now+30000);if(now-buyNotice>30000){buyNotice=now;logMessage('自動購買 '+catalog.get(p.key).name+' 失敗：'+err);}}
+   else{logMessage('自動購買 '+catalog.get(p.key).name+' ×'+count+'（'+cost.toLocaleString()+' 金幣）');return true;}}
   return false;
  }
  const pctOf=(v,m)=>m?v*100/m:0;

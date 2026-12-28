@@ -1005,3 +1005,8 @@ NPC 穿衣服（2026-11-13）：
 - 沒畫出來的人（where() 回傳 null）不能在畫面上點選，要從戰況名單點名字；群補、傷害、排行與人數照算（arena-battle.js 的 peers 不受影響）。
 - duel-skill-effects.js sheet()：技能圖改用 fetch＋createImageBitmap 在背景解碼，避免第一次出招（例如蒼光吐息）卡住畫面；不支援或失敗時用一般圖片，換 BOSS 時 preload 釋放上一隻的圖。
 - 測試：tools/nearby-players.test.cjs、tools/duel-bosses.test.cjs。
+
+【2026-12-28 狀態與自動購買提示改到系統對話框（v20261228f）】
+- 改用 notifications.js 的 logMessage（不跳 #toast）：class-buffs.js 張傘護身吸收量、對隊友施放輔助魔法；assist-system.js 自動購買成功與失敗；auto-potion.js 補血藥水補貨成功與失敗。
+- 停止掛機、瞬移迴避、手動操作失敗等提示仍用 toast。之後新增自動發動、會重複出現的訊息一律用 logMessage。
+- 測試：tools/log-messages.test.cjs。
