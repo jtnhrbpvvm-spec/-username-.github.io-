@@ -85,6 +85,12 @@ const LocalServerClient=(()=>{
    try{const data=await request('/api/state');if(data.state.revision>revision&&!applyMercIncome(data.state))installState(data.state,true);}catch(error){message(error.message);}
   });
  }
+ // 只動到這些欄位時直接套用，不必退回選角重進（重進會中斷 AUTO）。
+ const liveFields=['inventory','diamonds','styleDraws','dailyDiamond','mercPoints','mercContract','mercMissionDaily','mercJobs'];
+ const activeRest=state=>{
+  const row=state?.characters.find(c=>c?.id===window.activeCharacterId);
+  return row?comparable([Object.fromEntries(Object.entries(row).filter(([key])=>!liveFields.includes(key))),state.warehouse]):null;
+ };
  async function act(route,data={}){
   if(!online||!user||window.gameFlowState!=='playing')throw Error('請使用本機伺服器登入角色。');
   if(busy)throw Error('請等目前操作完成。');
@@ -93,14 +99,16 @@ const LocalServerClient=(()=>{
    const result=await request(route,{method:'POST',body:JSON.stringify({...data,characterId:window.activeCharacterId})});
    pending=null;
    if(result.state){
-    const liveMerc=route.startsWith('/api/merc/')&&window.gameFlowState==='playing'&&OwnedInventory.owner===window.activeCharacterId;
-    installState(result.state,!liveMerc);
-    if(liveMerc){
+    const rest=activeRest(serverState);
+    const live=window.gameFlowState==='playing'&&OwnedInventory.owner===window.activeCharacterId&&
+     (route.startsWith('/api/merc/')||rest!==null&&rest===activeRest(result.state));
+    installState(result.state,!live);
+    if(live){
      const character=result.state.characters.find(row=>row?.id===window.activeCharacterId);
      // Allow the live inventory transaction to save against the newly installed revision.
      busy=false;
-     if(character?.inventory&&comparable(character.inventory)!==comparable(OwnedInventory.snapshot))
-      OwnedInventory.applyChange(character.inventory,{skipAutoSell:true});
+     if(character?.inventory&&comparable(character.inventory)!==comparable(OwnedInventory.snapshot)&&
+        !OwnedInventory.applyChange(character.inventory,{skipAutoSell:true}))installState(result.state,true);
     }
    }
    return result;
@@ -290,6 +298,6 @@ const LocalServerClient=(()=>{
   }catch{}
  }
  init();
- return {flush,open,act,call,closeLiveConnection(){source?.close();source=null;},get party(){return window.gameFlowState==='playing'&&partyOwner===window.activeCharacterId?partyMembers:[];},async market(){await flush();return request('/api/social?characterId='+encodeURIComponent(window.activeCharacterId));},get online(){return online&&!window.TmCloud?.offlineOnly;}};
+ return {flush,open,act,call,get saving(){return busy;},closeLiveConnection(){source?.close();source=null;},get party(){return window.gameFlowState==='playing'&&partyOwner===window.activeCharacterId?partyMembers:[];},async market(){await flush();return request('/api/social?characterId='+encodeURIComponent(window.activeCharacterId));},get online(){return online&&!window.TmCloud?.offlineOnly;}};
 })();
 window.LocalServerClient=LocalServerClient;

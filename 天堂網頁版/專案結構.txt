@@ -989,3 +989,12 @@ NPC 穿衣服（2026-11-13）：
 - db-game-rules.js：羊男的寶箱（86004）改為固定開出羊男的硬幣（86003）1～2000 個，平均分布。
 - 羊男的寶箱掉落：addedMapDrops 加入新遺忘之島 1700、新傲慢之塔 3301～3310，全部怪物（含 BOSS）2%、每次 1 個，機率比照羊男的硬幣，不受掉落倍率影響。
 - 測試：tools/anniversary-ring.test.cjs。
+
+【2026-12-28 商城、傭兵不中斷 AUTO 掛機（v20261228d）】
+- OwnedInventory.locked：雲端背包操作（TmCloud.gmMailClaiming，含買卡包、交易所、開圖、領信）或本機伺服器操作（LocalServerClient.saving）等待回覆的期間為 true，此時本機不能存檔。
+  期間 PlayerProgression.award 回傳 false 但不停 AUTO（怪物留到下一擊再結算）；弓箭暫停射擊；arena-battle.js 的 award 等解鎖後再發。背包真的滿了仍會停止 AUTO。
+- cloud-account.js holdMercSync：招募、付費接任務、領獎送出期間暫停背景同步（flush／flushAssets／flushProgress），避免把自己的操作誤判成其他裝置更新而退回選角。真正的其他裝置更新仍會退回選角。
+  syncMercDebit 只有在本機背包等於上次同步內容時才整份套用雲端背包，否則只套用差額；assetBaseline 只記伺服器確認過的內容。
+- local-server-client.js act：只動到 liveFields 的操作直接套用，不重新進場；其他欄位有變才重新進場。
+- reference-hud.js：在 input／select／textarea 內按方向鍵不停止 AUTO。
+- 測試：tools/auto-hunt-shop.test.cjs。

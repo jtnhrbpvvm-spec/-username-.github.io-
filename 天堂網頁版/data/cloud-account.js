@@ -142,6 +142,7 @@ const TmCloud=(()=>{
  async function flush(){
   if(settlingMercMission)return;
   await flushRoster();
+  if(settlingMercMission)return;
   if(user&&checkpointEnabled&&entryAccount===accountKey()&&window.gameFlowState==='playing'){
    const active=CharacterStore.load(accountKey()).find(row=>row?.id===window.activeCharacterId);
    const proof=vitalAssetProof(active,checkpointOf(active));
@@ -308,7 +309,7 @@ const TmCloud=(()=>{
   const activeId=window.activeCharacterId,inventory=window.OwnedInventory;
   if(!assetBaseline||window.gameFlowState!=='playing'||entryAccount!==key||inventory?.owner!==activeId)return false;
   const previous=JSON.parse(assetBaseline),after=data.snapshot;
-  const keys=['etcitem:40308','etcitem:990105'];
+  const keys=['etcitem:40308','etcitem:990105','etcitem:990202'];
   const debitKey=key+':'+activeId,debit=mercAssetDebits.get(debitKey);
   if(debit&&!keys.includes(debit.item))keys.push(debit.item);
   const isStack=(row,item)=>row.key===item&&!row.slot;
@@ -350,7 +351,7 @@ const TmCloud=(()=>{
  }
  let shopPetDebit=false;
  async function flushAssets(force=false){
-  if(shopPetDebit)return;
+  if(shopPetDebit||settlingMercMission)return;
   if(!assetsEnabled||!user)return;
   if(assetFlight){await assetFlight;return flushAssets(force);}
   assetFlight=syncAssets(force);
@@ -469,7 +470,7 @@ const TmCloud=(()=>{
   }
  }
  async function flushProgress(){
-  if(!progressEnabled||!user)return;
+  if(!progressEnabled||!user||settlingMercMission)return;
   if(progressFlight){await progressFlight;if(progressQueue.size)return flushProgress();return;}
   clearTimeout(progressTimer);progressTimer=null;
   progressFlight=(async()=>{
@@ -1105,6 +1106,16 @@ const TmCloud=(()=>{
    throw error;
   }
  }
+ // 傭兵操作會在伺服器改背包或經驗。送出期間先停背景同步，否則同步會先看到版本改變，
+ // 誤判成其他裝置更新而退回選角（中斷 AUTO）。
+ async function holdMercSync(run){
+  if(settlingMercMission)throw Error('請等目前操作完成。');
+  settlingMercMission=true;
+  try{
+   while(progressFlight||assetFlight)await Promise.allSettled([progressFlight,assetFlight]);
+   return await run();
+  }finally{settlingMercMission=false;}
+ }
  function pendingMercHire(){
   if(!mercenaryEnabled())return null;
   try{return JSON.parse(localStorage.getItem(mercHireKey()+':gold')||'null');}catch{return null;}
@@ -1116,15 +1127,18 @@ const TmCloud=(()=>{
   if(!mercenaryEnabled()||accountKey()!==account||window.activeCharacterId!==characterId)
    throw Error('角色已變更，請重新操作。');
   const revisionKey='lineage-cloud-assets-revision:'+account;
-  const before=JSON.stringify(OwnedInventory.snapshot);
+  let before;
   const key=mercHireKey()+':gold';
   const pending=pendingMercHire();
   if(pending&&pending.hours!==hours)throw Error('請先確認上一筆招募。');
   const id=pending?.id||crypto.randomUUID();
   localStorage.setItem(key,JSON.stringify({hours,id}));
   try{
-   const result=await cloudMercRpc('tm_hire_random_merc',{p_hours:hours,p_request_id:id,
-    p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+   const result=await holdMercSync(()=>{
+    before=JSON.stringify(OwnedInventory.snapshot);
+    return cloudMercRpc('tm_hire_random_merc',{p_hours:hours,p_request_id:id,
+     p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+   });
    if(pendingMercHire()?.id===id)localStorage.removeItem(key);
    if(user&&accountKey()===account&&window.activeCharacterId===characterId){
     await syncMercDebit(account,characterId,revisionKey,before,result,'etcitem:40308',result.cost??hours*window.MERCENARY_RULES.recruitGoldPerHour);
@@ -1139,10 +1153,15 @@ const TmCloud=(()=>{
   }
  }
  async function syncMercDebit(account,characterId,revisionKey,before,result,item,count){
-  if(Array.isArray(result.inventory)&&JSON.stringify(OwnedInventory.snapshot)===before&&
+  // 伺服器是用上次同步的背包扣款；之後打到的東西還沒上傳時，只能套用差額。
+  const acknowledged=assetBaseline&&JSON.parse(assetBaseline),saved=acknowledged?.characters[characterId];
+  const synced=!saved||JSON.stringify(canonicalAsset(saved.inventory))===JSON.stringify(canonicalAsset(JSON.parse(before)));
+  if(Array.isArray(result.inventory)&&synced&&JSON.stringify(OwnedInventory.snapshot)===before&&
      OwnedInventory.applyChange(result.inventory,{skipAutoSell:true})){
    localStorage.setItem(revisionKey,String(result.assetsRevision));
-   assetBaseline=JSON.stringify(accountAssets(account));
+   // 只記錄伺服器確認過的內容；擊殺計數等未上傳的變動留給下次同步。
+   if(saved)saved.inventory=result.inventory;
+   assetBaseline=JSON.stringify(acknowledged||accountAssets(account));
    return;
   }
   const key=account+':'+characterId;
@@ -1171,7 +1190,7 @@ const TmCloud=(()=>{
   }
   if(!mercenaryEnabled()||accountKey()!==account||window.activeCharacterId!==characterId)
    throw Error('角色已變更，請重新操作。');
-  const before=JSON.stringify(OwnedInventory.snapshot);
+  let before;
   if(action==='start'){
    const pending=pendingMercMission();
    if(pending&&pending.mission!==mission)throw Error('請先確認上一次接取結果。');
@@ -1180,11 +1199,16 @@ const TmCloud=(()=>{
    localStorage.setItem(key,JSON.stringify(request));
   }
   let result;
-  if(action==='claim')settlingMercMission=true;
   try{
    if(action==='recover')result=await cloudMercRpc('tm_recover_merc_mission',{p_id:id});
-   else result=await cloudMercRpc('tm_merc_mission',{p_action:action,p_id:id,p_mission:mission,p_use_token:useToken,
-    p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+   else{
+    const send=()=>{
+     before=JSON.stringify(OwnedInventory.snapshot);
+     return cloudMercRpc('tm_merc_mission',{p_action:action,p_id:id,p_mission:mission,p_use_token:useToken,
+      p_assets_revision:Number(localStorage.getItem(revisionKey))||null});
+    };
+    result=await (action==='claim'||useToken?holdMercSync(send):send());
+   }
   }catch(error){
    if(action==='recover'&&error.code==='PGRST202')throw Error('傭兵任務接手功能尚未部署。');
    const code=/\bTM_[A-Z_]+\b/.exec(error.message)?.[0];
@@ -1199,7 +1223,7 @@ const TmCloud=(()=>{
     throw Error(messages[code]);
    }
    throw Error('任務結果尚未確認，請重試同一項操作。');
-  }finally{if(action==='claim')settlingMercMission=false;}
+  }
   if(action==='start')localStorage.removeItem(key);
   if(accountKey()===account&&window.activeCharacterId===characterId){
    if(action==='claim'){

@@ -103,6 +103,7 @@ const PlayerProgression = (() => {
   function award(mob){
     if(window.gameFlowState!=='playing'||CharacterActions.dead||OwnedInventory.owner!==window.activeCharacterId)return false;
     if(!mob?.spawn||mob.spawn.resident||mob.spawn.ally||mob.spawn.bot)return false;
+    if(OwnedInventory.locked)return false; // 商城等操作正在同步背包：怪物先不倒下，解鎖後的下一擊再結算，不中斷 AUTO
     const reward=mob.reward??=roll(mob),before=window.activeCharacterLevel;
     if(reward.claimed)return true;
     // 正義值：打死 lawful 為負的怪（邪惡怪物）加回絕對值（DB npc.lawful，例：骷髏 −12 → +12、巴風特 −500 → +500），上限 32767；先加再存檔，獎勵失敗就退回

@@ -95,7 +95,9 @@ window.ArenaBattle=(()=>{
    ({key,count:min+Math.floor(Math.random()*(max-min+1)),name:INTERFACE_CATALOG.items.find(i=>i.kind+':'+i.id===key)?.name||key}));
  }
  // 背包滿時先只收背包裡已有的堆疊道具，再不行就只給經驗
- function award(mob){
+ function award(mob,owner=window.activeCharacterId){
+  if(owner!==window.activeCharacterId)return;
+  if(window.OwnedInventory?.locked){setTimeout(()=>award(mob,owner),200);return;} // 背包同步中：等解鎖再發，不當成背包已滿
   const all=mob.reward.loot;if(PlayerProgression.award(mob)||!all.length)return;
   const owned=new Set(OwnedInventory.items.map(e=>e.key));
   for(const loot of [all.filter(row=>owned.has(row.key)),[]]){
