@@ -970,3 +970,10 @@ NPC 穿衣服（2026-11-13）：
 - card-pack.js：openBatch(uid) 最多開 10 包（不足 10 包就開現有數量，batchSize）。伺服器一次只開一包，所以逐包送出；動畫只播一次，全部開完再由 revealMany 一起顯示。中途失敗就停，已開出的照樣顯示並說明原因；未確認的那包仍用「確認上次開包」沿用原單號。
 - classic-panels.js：背包選取抽卡包且持有 2 個以上時，多一顆「一次開 N 個」。SQL、機率不變。
 - 測試：tools/card-pack-batch.test.cjs。
+
+【2026-12-28 附加劇毒、屠宰者、破壞盔甲修正（v20261228a）】
+- class-buffs.js tick：持續傷害改以 h.next<=h.until 判斷，到期那一刻的最後一跳會算（附加劇毒 3 跳；毒咒、投擲戰斧共用同一段，也各多一跳）。
+- 屠宰者（187）：每段＝武器骰＋meleeBonus。meleeBonus 已含 ClassBuffs.damageBonus(false)，不可再加一次。弱點曝光與武器限制仍未實作。
+- player-ability-rules.js statusChance：破壞盔甲（112）＝70＋等級差＋魔法命中×2－抗性，限制 5～95%，不看魔防。混亂、幻想、恐慌維持 50＋等級差＋魔法命中×2－魔防÷2。
+- 破壞盔甲水晶（80038）掉落來源不變（使用者 2026-12-28 取消新增 14 種怪物掉落）。
+- 測試：tools/skill-fixes.test.cjs。

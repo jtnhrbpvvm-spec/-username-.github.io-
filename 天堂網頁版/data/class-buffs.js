@@ -447,7 +447,7 @@ const ClassBuffs=(()=>{
   // 會心一擊（黑妖）：一次重擊＝武器最大傷害×2＋近戰加成
   if((id===108||id===187||id===229)&&!PlayerRangedRules.meleeHits(PlayerClassStats.read(),mob)){mob.rangedMissUntil=t+650;window.IslandNpcAi?.provoke(mob,[]);return true;}
   if(id===108){const p=PlayerClassStats.read(),max=Math.max(1,p.weapon?.damage[0]||2);IslandMonsters.damage(mob,max*2+p.meleeBonus);}
-  if(id===187){const p=PlayerClassStats.read(),max=Math.max(1,p.weapon?.damage[0]||2);for(let i=0;i<3;i++)IslandMonsters.damage(mob,1+Math.floor(Math.random()*max)+p.meleeBonus+damageBonus(false));}
+  if(id===187){const p=PlayerClassStats.read(),max=Math.max(1,p.weapon?.damage[0]||2);for(let i=0;i<3;i++)IslandMonsters.damage(mob,1+Math.floor(Math.random()*max)+p.meleeBonus);} // meleeBonus 已含 damageBonus(false)
   if(id===207){const result=PlayerAbilityRules.magicAmount({...skill,id},mob,{raw:Math.floor((PlayerClassStats.read().sp||0)*3.8+5)});if(!result.hit)mob.rangedMissUntil=t+650;if(result.critical)mob.magicCriticalUntil=t+650;if(result.amount>0)IslandMonsters.damage(mob,result.amount);}
   if(id===229&&Math.random()<.9)dots.push({mob,until:t+dur,next:t+1000,every:1000,dmg:Math.trunc(level()/2)+6});
   // 2026-11-17 戰士裝雙斧（右手 weapon2）時連副手斧一起丟：另外 90% 機率再上一層持續傷害，數值一半
@@ -565,8 +565,9 @@ const ClassBuffs=(()=>{
     const result=PlayerAbilityRules.magicAmount({...sk(c.id),id:c.id,attr:c.id===210?1:2},m,{raw:c.dmg});if(!result.hit)m.rangedMissUntil=t+650;if(result.critical)m.magicCriticalUntil=t+650;if(result.amount>0)IslandMonsters.damage(m,result.amount);}}
 
   cubes=cubes.filter(c=>t<c.until);
-  for(const h of dots)if(t>=h.next&&t<h.until&&h.mob.hp){h.next+=h.every;IslandMonsters.damage(h.mob,window.TransformCombat?.statusDamage(h.dmg)??h.dmg);}
-  dots=dots.filter(h=>t<h.until&&h.mob.hp);
+  // 到期那一刻的最後一跳也要算（9 秒每 3 秒＝3 跳）
+  for(const h of dots)if(t>=h.next&&h.next<=h.until&&h.mob.hp){h.next+=h.every;IslandMonsters.damage(h.mob,window.TransformCombat?.statusDamage(h.dmg)??h.dmg);}
+  dots=dots.filter(h=>h.next<=h.until&&h.mob.hp);
   const ids=[...buffs.keys()].filter(on);const key=ids.join(',');
   if(key!==barKey){barKey=key;bar.replaceChildren(...ids.map(id=>{const img=document.createElement('img');img.alt=img.title=sk(id).name;img.dataset.buffDescription=detailDescription(id);img.src=interfaceCatalog.skills.find(s=>s.id===id)?.icon||'';return img;}));}
   bar.hidden=!ids.length;

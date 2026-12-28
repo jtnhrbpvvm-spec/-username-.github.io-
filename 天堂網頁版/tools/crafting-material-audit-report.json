@@ -1,0 +1,3972 @@
+{
+  "visibleRecipes": 472,
+  "distinctProducts": 376,
+  "distinctMaterials": 371,
+  "spawnRows": 4521,
+  "spawnCombinations": 1934,
+  "maps": 174,
+  "activeShopNpcs": 467,
+  "reachableRecipes": 378,
+  "blockedRecipes": 94,
+  "blockedProductCount": 60,
+  "allRecipesBlockedProductCount": 54,
+  "retiredRecipeCount": 62,
+  "blockedMaterials": [
+    {
+      "id": 80331,
+      "name": "專業回收憑證",
+      "retired": true,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 29
+    },
+    {
+      "id": 80333,
+      "name": "回收魔珠A",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 15
+    },
+    {
+      "id": 80334,
+      "name": "回收魔珠B",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 15
+    },
+    {
+      "id": 80328,
+      "name": "回收憑證",
+      "retired": true,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 30
+    },
+    {
+      "id": 80335,
+      "name": "回收魔珠C",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 15
+    },
+    {
+      "id": 40042,
+      "name": "精神藥水",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 4
+    },
+    {
+      "id": 40970,
+      "name": "安加斯的尾巴",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45747,
+          "name": "安加斯",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40971,
+      "name": "安加斯之牙",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45747,
+          "name": "安加斯",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40972,
+      "name": "巴薩斯的氣息",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45751,
+          "name": "巴薩斯",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40974,
+      "name": "狄高的血",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45745,
+          "name": "狄高",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40976,
+      "name": "沙",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45743,
+          "name": "諾納",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40973,
+      "name": "巴薩斯的翅膀",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45751,
+          "name": "巴薩斯",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40975,
+      "name": "狄高的鰭",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45745,
+          "name": "狄高",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 40977,
+      "name": "染血的沙",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45743,
+          "name": "諾納",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 4
+    },
+    {
+      "id": 40982,
+      "name": "土之守護者的皮",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45739,
+          "name": "地之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105080,
+          "name": "土之 守護者",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 4
+    },
+    {
+      "id": 40983,
+      "name": "水之守護者的皮",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45740,
+          "name": "水之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105081,
+          "name": "水之 守護者",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 4
+    },
+    {
+      "id": 40984,
+      "name": "火之守護者的皮",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45741,
+          "name": "火之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105082,
+          "name": "火之 守護者",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 4
+    },
+    {
+      "id": 40985,
+      "name": "風之守護者的皮",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45742,
+          "name": "風之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105083,
+          "name": "風之 守護者",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 4
+    },
+    {
+      "id": 40986,
+      "name": "守護者之牙",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 45739,
+          "name": "地之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 45740,
+          "name": "水之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 45741,
+          "name": "火之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 45742,
+          "name": "風之守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105080,
+          "name": "土之 守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105081,
+          "name": "水之 守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105082,
+          "name": "火之 守護者",
+          "spawned": false
+        },
+        {
+          "npcId": 105083,
+          "name": "風之 守護者",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 600353,
+      "name": "+10 光龍臂章",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 8
+    },
+    {
+      "id": 301129,
+      "name": "9階 狂戰臂甲 (魔法)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 350014,
+          "box": "六星龍珠寶箱",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 1
+    },
+    {
+      "id": 86200,
+      "name": "兌換憑證(兌換聖使使用)",
+      "retired": true,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [
+        {
+          "mapId": 783,
+          "map": "提卡爾神廟",
+          "hasMonsters": true
+        }
+      ],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 9
+    },
+    {
+      "id": 301119,
+      "name": "9階 狂戰臂甲 (遠攻)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 350014,
+          "box": "六星龍珠寶箱",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 1
+    },
+    {
+      "id": 301109,
+      "name": "9階 狂戰臂甲 (近戰)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 350014,
+          "box": "六星龍珠寶箱",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 1
+    },
+    {
+      "id": 404120,
+      "name": "+9 絕對奪魂T恤(近戰)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 86203,
+          "box": "混亂的奪魂T恤",
+          "reachable": false
+        },
+        {
+          "boxId": 86204,
+          "box": "神秘的奪魂T恤",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 404121,
+      "name": "+10 絕對奪魂T恤(近戰)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 86204,
+          "box": "神秘的奪魂T恤",
+          "reachable": false
+        },
+        {
+          "boxId": 350012,
+          "box": "四星龍珠寶箱",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 404131,
+      "name": "+9 絕對奪魂T恤(遠攻)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 86203,
+          "box": "混亂的奪魂T恤",
+          "reachable": false
+        },
+        {
+          "boxId": 86204,
+          "box": "神秘的奪魂T恤",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 404132,
+      "name": "+10 絕對奪魂T恤(遠攻)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 86204,
+          "box": "神秘的奪魂T恤",
+          "reachable": false
+        },
+        {
+          "boxId": 350012,
+          "box": "四星龍珠寶箱",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 404109,
+      "name": "+9 絕對奪魂T恤(魔法)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 86203,
+          "box": "混亂的奪魂T恤",
+          "reachable": false
+        },
+        {
+          "boxId": 86204,
+          "box": "神秘的奪魂T恤",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 404110,
+      "name": "+10 絕對奪魂T恤(魔法)",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [
+        {
+          "boxId": 86204,
+          "box": "神秘的奪魂T恤",
+          "reachable": false
+        },
+        {
+          "boxId": 350012,
+          "box": "四星龍珠寶箱",
+          "reachable": false
+        }
+      ],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 80332,
+      "name": "回收魔珠",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 8
+    },
+    {
+      "id": 49929,
+      "name": "波若斯圖騰",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 200149,
+          "name": "[BOSS] 烏勒庫斯",
+          "spawned": false
+        },
+        {
+          "npcId": 200150,
+          "name": "[BOSS] 奈克偌斯",
+          "spawned": false
+        },
+        {
+          "npcId": 220100,
+          "name": "波若斯正義妖魔咒術師(正義)",
+          "spawned": false
+        },
+        {
+          "npcId": 220101,
+          "name": "波若斯正義妖魔弓兵(正義)",
+          "spawned": false
+        },
+        {
+          "npcId": 220102,
+          "name": "波若斯正義妖魔斧兵(正義)",
+          "spawned": false
+        },
+        {
+          "npcId": 220103,
+          "name": "波若斯正義妖魔戰士(正義)",
+          "spawned": false
+        },
+        {
+          "npcId": 220104,
+          "name": "波若斯正義妖魔咒術師(邪惡)",
+          "spawned": false
+        },
+        {
+          "npcId": 220105,
+          "name": "波若斯正義妖魔弓兵(邪惡)",
+          "spawned": false
+        },
+        {
+          "npcId": 220106,
+          "name": "波若斯正義妖魔斧兵(邪惡)",
+          "spawned": false
+        },
+        {
+          "npcId": 220107,
+          "name": "波若斯正義妖魔戰士(邪惡)",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 907,
+      "name": "疾風斧頭",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 230265,
+          "name": "[BOSS] 不死鳥",
+          "spawned": false
+        },
+        {
+          "npcId": 230266,
+          "name": "[BOSS] 伊弗利特",
+          "spawned": false
+        },
+        {
+          "npcId": 230267,
+          "name": "[BOSS] 巴拉卡斯",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 1
+    },
+    {
+      "id": 82241,
+      "name": "封印的 食人巨魔的斧頭",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [
+        {
+          "npcId": 107032,
+          "name": "巨大歐吉",
+          "spawned": false
+        }
+      ],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 1
+    },
+    {
+      "id": 900,
+      "name": "強盜的斧頭",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [
+        {
+          "recipeId": 910,
+          "product": "強盜的斧頭",
+          "missing": [
+            {
+              "id": 907,
+              "name": "疾風斧頭",
+              "enchant": 9
+            }
+          ]
+        }
+      ],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 1
+    },
+    {
+      "id": 194,
+      "name": "真鐵手甲",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    },
+    {
+      "id": 271,
+      "name": "黑曜石奇古獸",
+      "retired": false,
+      "dropOnlyRemoved": false,
+      "direct": [],
+      "recipes": [],
+      "rawDropNpcs": [],
+      "rawMapDrops": [
+        {
+          "mapId": 5003,
+          "map": "5003",
+          "hasMonsters": false
+        }
+      ],
+      "rawShopOffers": [],
+      "rawBoxes": [],
+      "affectedRecipes": 2
+    }
+  ],
+  "failed": [
+    {
+      "recipeId": 80,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301130,
+      "product": "獵影之痕T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 81,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301140,
+      "product": "獵影之痕T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 82,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301150,
+      "product": "獵影之痕T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 83,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301160,
+      "product": "獵影之痕T恤(防禦)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 84,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301133,
+      "product": "3階 獵影之痕T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 85,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301143,
+      "product": "3階 獵影之痕T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 86,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301153,
+      "product": "3階 獵影之痕T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 87,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301163,
+      "product": "3階 獵影之痕T恤(防禦)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 106,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301170,
+      "product": "黑帝斯斗篷(抗火)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 107,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301180,
+      "product": "黑帝斯斗篷(抗風)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 108,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301190,
+      "product": "黑帝斯斗篷(抗地)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 109,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301200,
+      "product": "黑帝斯斗篷(抗水)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 110,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301173,
+      "product": "3階 黑帝斯斗篷(抗火)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 111,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301183,
+      "product": "3階 黑帝斯斗篷(抗風)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 112,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301193,
+      "product": "3階 黑帝斯斗篷(抗地)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 113,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301203,
+      "product": "3階 黑帝斯斗篷(抗水)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 114,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301176,
+      "product": "6階 黑帝斯斗篷(抗火)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 115,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301186,
+      "product": "6階 黑帝斯斗篷(抗風)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 116,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301196,
+      "product": "6階 黑帝斯斗篷(抗地)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 117,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301206,
+      "product": "6階 黑帝斯斗篷(抗水)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 249,
+      "npcId": 80069,
+      "npc": "小惡魔",
+      "productId": 185,
+      "product": "惡魔十字弓",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40042,
+          "name": "精神藥水",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 250,
+      "npcId": 80069,
+      "npc": "小惡魔",
+      "productId": 63,
+      "product": "惡魔之劍",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40042,
+          "name": "精神藥水",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 251,
+      "npcId": 80069,
+      "npc": "小惡魔",
+      "productId": 85,
+      "product": "惡魔雙刀",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40042,
+          "name": "精神藥水",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 252,
+      "npcId": 80069,
+      "npc": "小惡魔",
+      "productId": 165,
+      "product": "惡魔鋼爪",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40042,
+          "name": "精神藥水",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 256,
+      "npcId": 80054,
+      "npc": "研究員",
+      "productId": 218,
+      "product": "安加斯的釘錘",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40970,
+          "name": "安加斯的尾巴",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40971,
+          "name": "安加斯之牙",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40972,
+          "name": "巴薩斯的氣息",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40974,
+          "name": "狄高的血",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40976,
+          "name": "沙",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 257,
+      "npcId": 80054,
+      "npc": "研究員",
+      "productId": 20396,
+      "product": "守護者之盾",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40973,
+          "name": "巴薩斯的翅膀",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40975,
+          "name": "狄高的鰭",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40977,
+          "name": "染血的沙",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40982,
+          "name": "土之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40983,
+          "name": "水之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40984,
+          "name": "火之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40985,
+          "name": "風之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 258,
+      "npcId": 80054,
+      "npc": "研究員",
+      "productId": 210,
+      "product": "守護者之矛",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40977,
+          "name": "染血的沙",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40982,
+          "name": "土之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40983,
+          "name": "水之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40984,
+          "name": "火之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40985,
+          "name": "風之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40986,
+          "name": "守護者之牙",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 434,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600354,
+      "product": "+10 光龍覺醒征戰臂章",
+      "productEnchant": 0,
+      "successRate": 10,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 435,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600357,
+      "product": "+10 光龍覺醒魔法臂章",
+      "productEnchant": 0,
+      "successRate": 10,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 436,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600360,
+      "product": "+10 光龍覺醒迅捷臂章",
+      "productEnchant": 0,
+      "successRate": 10,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 437,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600363,
+      "product": "+10 光龍覺醒防禦臂章",
+      "productEnchant": 0,
+      "successRate": 10,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 438,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600350,
+      "product": "+7 光龍臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 301129,
+          "name": "9階 狂戰臂甲 (魔法)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 439,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600350,
+      "product": "+7 光龍臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 301119,
+          "name": "9階 狂戰臂甲 (遠攻)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 440,
+      "npcId": 111500,
+      "npc": "聖魂的化身",
+      "productId": 600350,
+      "product": "+7 光龍臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 301109,
+          "name": "9階 狂戰臂甲 (近戰)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 441,
+      "npcId": 111448,
+      "npc": "神秘的能量^滅龍奪魂T恤製作",
+      "productId": 404185,
+      "product": "+5 滅龍奪魂T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404120,
+          "name": "+9 絕對奪魂T恤(近戰)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 442,
+      "npcId": 111448,
+      "npc": "神秘的能量^滅龍奪魂T恤製作",
+      "productId": 404186,
+      "product": "+6 滅龍奪魂T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404121,
+          "name": "+10 絕對奪魂T恤(近戰)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 443,
+      "npcId": 111448,
+      "npc": "神秘的能量^滅龍奪魂T恤製作",
+      "productId": 404195,
+      "product": "+5 滅龍奪魂T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404131,
+          "name": "+9 絕對奪魂T恤(遠攻)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 444,
+      "npcId": 111448,
+      "npc": "神秘的能量^滅龍奪魂T恤製作",
+      "productId": 404196,
+      "product": "+6 滅龍奪魂T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404132,
+          "name": "+10 絕對奪魂T恤(遠攻)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 445,
+      "npcId": 111448,
+      "npc": "神秘的能量^滅龍奪魂T恤製作",
+      "productId": 404205,
+      "product": "+5 滅龍奪魂T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404109,
+          "name": "+9 絕對奪魂T恤(魔法)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 446,
+      "npcId": 111448,
+      "npc": "神秘的能量^滅龍奪魂T恤製作",
+      "productId": 404206,
+      "product": "+6 滅龍奪魂T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404110,
+          "name": "+10 絕對奪魂T恤(魔法)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 86200,
+          "name": "兌換憑證(兌換聖使使用)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 520,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301166,
+      "product": "6階 獵影之痕T恤(防禦)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 521,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301156,
+      "product": "6階 獵影之痕T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 522,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301146,
+      "product": "6階 獵影之痕T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 523,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301136,
+      "product": "6階 獵影之痕T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 524,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301000,
+      "product": "亞斯克雷之靴(近戰) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 525,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301002,
+      "product": "2階 亞斯克雷之靴(近戰) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 526,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301004,
+      "product": "4階 亞斯克雷之靴(近戰) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 527,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301010,
+      "product": "亞斯克雷之靴(遠攻) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 528,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301012,
+      "product": "2階 亞斯克雷之靴(遠攻) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 529,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301014,
+      "product": "4階 亞斯克雷之靴(遠攻) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 530,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301020,
+      "product": "亞斯克雷之靴(魔法) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 531,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301022,
+      "product": "2階 亞斯克雷之靴(魔法) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 532,
+      "npcId": 111511,
+      "npc": "亞斯克雷之靴^兌換專員",
+      "productId": 301024,
+      "product": "4階 亞斯克雷之靴(魔法) ",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 727,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301135,
+      "product": "5階 獵影之痕T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 728,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301145,
+      "product": "5階 獵影之痕T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 729,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301155,
+      "product": "5階 獵影之痕T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 730,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301165,
+      "product": "5階 獵影之痕T恤(防禦)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 731,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301135,
+      "product": "5階 獵影之痕T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 2,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 732,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301145,
+      "product": "5階 獵影之痕T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 2,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 733,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301155,
+      "product": "5階 獵影之痕T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 2,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 734,
+      "npcId": 111425,
+      "npc": "獵影之痕系列^T恤回收商",
+      "productId": 301165,
+      "product": "5階 獵影之痕T恤(防禦)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80331,
+          "name": "專業回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80332,
+          "name": "回收魔珠",
+          "count": 2,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 754,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301176,
+      "product": "6階 黑帝斯斗篷(抗火)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 755,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301186,
+      "product": "6階 黑帝斯斗篷(抗風)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 756,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301196,
+      "product": "6階 黑帝斯斗篷(抗地)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 757,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301206,
+      "product": "6階 黑帝斯斗篷(抗水)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80333,
+          "name": "回收魔珠A",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 758,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301176,
+      "product": "6階 黑帝斯斗篷(抗火)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 759,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301186,
+      "product": "6階 黑帝斯斗篷(抗風)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 760,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301196,
+      "product": "6階 黑帝斯斗篷(抗地)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 761,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301206,
+      "product": "6階 黑帝斯斗篷(抗水)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80334,
+          "name": "回收魔珠B",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 762,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301176,
+      "product": "6階 黑帝斯斗篷(抗火)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 763,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301186,
+      "product": "6階 黑帝斯斗篷(抗風)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 764,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301196,
+      "product": "6階 黑帝斯斗篷(抗地)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 765,
+      "npcId": 111427,
+      "npc": "黑帝斯斗篷兌換商人",
+      "productId": 301206,
+      "product": "6階 黑帝斯斗篷(抗水)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 80328,
+          "name": "回收憑證",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": true,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 80335,
+          "name": "回收魔珠C",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 901,
+      "npcId": 70811,
+      "npc": "萊拉",
+      "productId": 40308,
+      "product": "金幣",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 49929,
+          "name": "波若斯圖騰",
+          "count": 1000,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 902,
+      "npcId": 70811,
+      "npc": "萊拉",
+      "productId": 40308,
+      "product": "金幣",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 49929,
+          "name": "波若斯圖騰",
+          "count": 3000,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 910,
+      "npcId": 70642,
+      "npc": "海克特",
+      "productId": 900,
+      "product": "強盜的斧頭",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 907,
+          "name": "疾風斧頭",
+          "count": 1,
+          "enchant": 9,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 911,
+      "npcId": 70642,
+      "npc": "海克特",
+      "productId": 902,
+      "product": "食人巨魔的斧頭",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 82241,
+          "name": "封印的 食人巨魔的斧頭",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 900,
+          "name": "強盜的斧頭",
+          "count": 1,
+          "enchant": 9,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": [
+            910
+          ]
+        }
+      ]
+    },
+    {
+      "recipeId": 971,
+      "npcId": 80054,
+      "npc": "研究員",
+      "productId": 218,
+      "product": "安加斯的釘錘",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40970,
+          "name": "安加斯的尾巴",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40971,
+          "name": "安加斯之牙",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40972,
+          "name": "巴薩斯的氣息",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40974,
+          "name": "狄高的血",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40976,
+          "name": "沙",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 972,
+      "npcId": 80054,
+      "npc": "研究員",
+      "productId": 20396,
+      "product": "守護者之盾",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40973,
+          "name": "巴薩斯的翅膀",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40975,
+          "name": "狄高的鰭",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40977,
+          "name": "染血的沙",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40982,
+          "name": "土之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40983,
+          "name": "水之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40984,
+          "name": "火之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40985,
+          "name": "風之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 973,
+      "npcId": 80054,
+      "npc": "研究員",
+      "productId": 210,
+      "product": "守護者之矛",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 40977,
+          "name": "染血的沙",
+          "count": 10,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40982,
+          "name": "土之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40983,
+          "name": "水之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40984,
+          "name": "火之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40985,
+          "name": "風之守護者的皮",
+          "count": 50,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        },
+        {
+          "id": 40986,
+          "name": "守護者之牙",
+          "count": 100,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1224,
+      "npcId": 111404,
+      "npc": "[製作]光龍系列臂章^光龍的化身",
+      "productId": 600354,
+      "product": "+10 光龍覺醒征戰臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1225,
+      "npcId": 111404,
+      "npc": "[製作]光龍系列臂章^光龍的化身",
+      "productId": 600357,
+      "product": "+10 光龍覺醒魔法臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1226,
+      "npcId": 111404,
+      "npc": "[製作]光龍系列臂章^光龍的化身",
+      "productId": 600360,
+      "product": "+10 光龍覺醒迅捷臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1227,
+      "npcId": 111404,
+      "npc": "[製作]光龍系列臂章^光龍的化身",
+      "productId": 600363,
+      "product": "+10 光龍覺醒防禦臂章",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 600353,
+          "name": "+10 光龍臂章",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1229,
+      "npcId": 148394,
+      "npc": "兌換+6 滅龍奪魂T恤(魔法)",
+      "productId": 404206,
+      "product": "+6 滅龍奪魂T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404110,
+          "name": "+10 絕對奪魂T恤(魔法)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1230,
+      "npcId": 148394,
+      "npc": "兌換+6 滅龍奪魂T恤(近戰)",
+      "productId": 404186,
+      "product": "+6 滅龍奪魂T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404121,
+          "name": "+10 絕對奪魂T恤(近戰)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1231,
+      "npcId": 148394,
+      "npc": "兌換+6 滅龍奪魂T恤(遠攻)",
+      "productId": 404196,
+      "product": "+6 滅龍奪魂T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404132,
+          "name": "+10 絕對奪魂T恤(遠攻)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1232,
+      "npcId": 148394,
+      "npc": "兌換+5 滅龍奪魂T恤(魔法)",
+      "productId": 404205,
+      "product": "+5 滅龍奪魂T恤(魔法)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404109,
+          "name": "+9 絕對奪魂T恤(魔法)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1233,
+      "npcId": 148394,
+      "npc": "兌換+5 滅龍奪魂T恤(近戰)",
+      "productId": 404185,
+      "product": "+5 滅龍奪魂T恤(近戰)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404120,
+          "name": "+9 絕對奪魂T恤(近戰)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": 1234,
+      "npcId": 148394,
+      "npc": "兌換+5 滅龍奪魂T恤(遠攻)",
+      "productId": 404195,
+      "product": "+5 滅龍奪魂T恤(遠攻)",
+      "productEnchant": 0,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 404131,
+          "name": "+9 絕對奪魂T恤(遠攻)",
+          "count": 1,
+          "enchant": 0,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": -41016137,
+      "npcId": 70908,
+      "npc": "皮爾斯",
+      "productId": 410161,
+      "product": "破壞雙刀",
+      "productEnchant": 7,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 194,
+          "name": "真鐵手甲",
+          "count": 1,
+          "enchant": 8,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": -41016138,
+      "npcId": 70908,
+      "npc": "皮爾斯",
+      "productId": 410161,
+      "product": "破壞雙刀",
+      "productEnchant": 8,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 194,
+          "name": "真鐵手甲",
+          "count": 1,
+          "enchant": 9,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": -41017317,
+      "npcId": 200210,
+      "npc": "比加亞",
+      "productId": 410173,
+      "product": "共鳴奇古獸",
+      "productEnchant": 7,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 271,
+          "name": "黑曜石奇古獸",
+          "count": 1,
+          "enchant": 8,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    },
+    {
+      "recipeId": -41017318,
+      "npcId": 200210,
+      "npc": "比加亞",
+      "productId": 410173,
+      "product": "共鳴奇古獸",
+      "productEnchant": 8,
+      "successRate": 100,
+      "missing": [
+        {
+          "id": 271,
+          "name": "黑曜石奇古獸",
+          "count": 1,
+          "enchant": 9,
+          "alternate": null,
+          "retired": false,
+          "dropOnlyRemoved": false,
+          "direct": [],
+          "possibleRecipes": []
+        }
+      ]
+    }
+  ]
+}

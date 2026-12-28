@@ -34,6 +34,8 @@ window.PlayerAbilityRules=(()=>{
   const n=window.ClassBuffs?.targetNpc?.(mob)||mob?.spawn?.npc||{},raw=n.raw||{},meta=PLAYER_ABILITY_DATA.skills[skill?.id]||{},level=Number(profile.level??window.activeCharacterLevel)||1,targetLevel=Number(n.level)||1;
   const kind=/石化|木乃伊/.test(skill?.name||'')?'stone':/冰|寒|凍/.test(skill?.name||'')?'freeze':/暈|昏|衝擊|擊暈/.test(skill?.name||'')?'stun':/睡|沉睡/.test(skill?.name||'')?'sleep':/束縛|定身|纏繞/.test(skill?.name||'')?'sustain':'blind';
   const resist=Math.max(0,Number(n.status?.[kind]??raw['regist_'+kind])||0);if(resist>=100)return 0;
+  // 破壞盔甲（使用者 2026-12-28）：物理破甲，不看魔防；同等級 70%，等級差每級 1%
+  if(skill?.id===112)return clamp(70+level-targetLevel+magicHitBonus(mob)*2-resist,5,95);
   const physical=meta.type===1||[87,183,188,193,230].includes(skill?.id),power=intelligencePower(profile.attributes?.int);
   const dice=Number(meta.probabilityDice)||0,base=Number(meta.probabilityBase)||0;
   const rate=physical?50+(level-targetLevel)*2:((dice?((dice+1)/2)*Math.max(1,Math.floor(level/6)+power):50)+base+(level-targetLevel)+magicHitBonus(mob)*2-Math.max(0,Number(n.mr)||0)/2);
