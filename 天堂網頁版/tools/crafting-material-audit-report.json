@@ -1,15 +1,15 @@
 {
   "visibleRecipes": 472,
   "distinctProducts": 376,
-  "distinctMaterials": 371,
+  "distinctMaterials": 373,
   "spawnRows": 4521,
   "spawnCombinations": 1934,
   "maps": 174,
   "activeShopNpcs": 467,
-  "reachableRecipes": 378,
-  "blockedRecipes": 94,
-  "blockedProductCount": 60,
-  "allRecipesBlockedProductCount": 54,
+  "reachableRecipes": 386,
+  "blockedRecipes": 86,
+  "blockedProductCount": 56,
+  "allRecipesBlockedProductCount": 50,
   "retiredRecipeCount": 62,
   "blockedMaterials": [
     {
@@ -391,19 +391,6 @@
       "rawShopOffers": [],
       "rawBoxes": [],
       "affectedRecipes": 2
-    },
-    {
-      "id": 600353,
-      "name": "+10 光龍臂章",
-      "retired": false,
-      "dropOnlyRemoved": false,
-      "direct": [],
-      "recipes": [],
-      "rawDropNpcs": [],
-      "rawMapDrops": [],
-      "rawShopOffers": [],
-      "rawBoxes": [],
-      "affectedRecipes": 8
     },
     {
       "id": 301129,
@@ -1779,94 +1766,6 @@
           "id": 40986,
           "name": "守護者之牙",
           "count": 100,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 434,
-      "npcId": 111500,
-      "npc": "聖魂的化身",
-      "productId": 600354,
-      "product": "+10 光龍覺醒征戰臂章",
-      "productEnchant": 0,
-      "successRate": 10,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 435,
-      "npcId": 111500,
-      "npc": "聖魂的化身",
-      "productId": 600357,
-      "product": "+10 光龍覺醒魔法臂章",
-      "productEnchant": 0,
-      "successRate": 10,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 436,
-      "npcId": 111500,
-      "npc": "聖魂的化身",
-      "productId": 600360,
-      "product": "+10 光龍覺醒迅捷臂章",
-      "productEnchant": 0,
-      "successRate": 10,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 437,
-      "npcId": 111500,
-      "npc": "聖魂的化身",
-      "productId": 600363,
-      "product": "+10 光龍覺醒防禦臂章",
-      "productEnchant": 0,
-      "successRate": 10,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
           "enchant": 0,
           "alternate": null,
           "retired": false,
@@ -3651,94 +3550,6 @@
           "id": 40986,
           "name": "守護者之牙",
           "count": 100,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 1224,
-      "npcId": 111404,
-      "npc": "[製作]光龍系列臂章^光龍的化身",
-      "productId": 600354,
-      "product": "+10 光龍覺醒征戰臂章",
-      "productEnchant": 0,
-      "successRate": 100,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 1225,
-      "npcId": 111404,
-      "npc": "[製作]光龍系列臂章^光龍的化身",
-      "productId": 600357,
-      "product": "+10 光龍覺醒魔法臂章",
-      "productEnchant": 0,
-      "successRate": 100,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 1226,
-      "npcId": 111404,
-      "npc": "[製作]光龍系列臂章^光龍的化身",
-      "productId": 600360,
-      "product": "+10 光龍覺醒迅捷臂章",
-      "productEnchant": 0,
-      "successRate": 100,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
-          "enchant": 0,
-          "alternate": null,
-          "retired": false,
-          "dropOnlyRemoved": false,
-          "direct": [],
-          "possibleRecipes": []
-        }
-      ]
-    },
-    {
-      "recipeId": 1227,
-      "npcId": 111404,
-      "npc": "[製作]光龍系列臂章^光龍的化身",
-      "productId": 600363,
-      "product": "+10 光龍覺醒防禦臂章",
-      "productEnchant": 0,
-      "successRate": 100,
-      "missing": [
-        {
-          "id": 600353,
-          "name": "+10 光龍臂章",
-          "count": 1,
           "enchant": 0,
           "alternate": null,
           "retired": false,

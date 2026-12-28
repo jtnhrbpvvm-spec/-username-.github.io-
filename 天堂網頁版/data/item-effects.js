@@ -41,11 +41,21 @@ const ItemEffects=(()=>{
   const base=meisterEarringBases.find(start=>id>=start&&id<start+9);
   return base===undefined?-1:id-base;
  };
- // 圖鑑用：可再強化一階的麥斯特耳環，回傳下一階的編號。
- const nextEarringId=id=>{const stage=meisterEarringStage(id);return stage>=0&&stage<meisterEarringRates.length?id+1:null;};
+ // 15 週年紀念戒指（近戰、遠攻、魔法各六個連續編號，+0～+5）：機率照原始 server_item_power_update，mode 0＝失敗不倒退也不消失。
+ const anniversaryRingBases=[404050,404056,404062];
+ const anniversaryRingRates=[20,15,10,5,5];
+ const anniversaryRingStage=id=>{
+  const base=anniversaryRingBases.find(start=>id>=start&&id<start+6);
+  return base===undefined?-1:id-base;
+ };
+ // 圖鑑用：可再強化一階的麥斯特耳環與 15 週年戒指，回傳下一階的編號。
+ const nextEarringId=id=>{
+  const stage=meisterEarringStage(id),ring=anniversaryRingStage(id);
+  return stage>=0&&stage<meisterEarringRates.length||ring>=0&&ring<anniversaryRingRates.length?id+1:null;
+ };
  const enchantKind=key=>key.startsWith('etcitem:')?({
   40074:'armor',140074:'armor',240074:'armor',40087:'weapon',140087:'weapon',240087:'weapon',
-  49147:'accessory',49148:'accessory',60231:'meisterEarring'
+  49147:'accessory',49148:'accessory',60231:'meisterEarring',60237:'anniversaryRing'
  })[Number(key.slice(8))]:undefined;
  function canEnchant(entry,kind){
   const item=entry?.item;
@@ -53,6 +63,10 @@ const ItemEffects=(()=>{
   if(kind==='meisterEarring'){
    const stage=meisterEarringStage(item.id);
    return item.kind==='armor'&&item.type==='earring'&&stage>=0&&stage<meisterEarringRates.length;
+  }
+  if(kind==='anniversaryRing'){
+   const stage=anniversaryRingStage(item.id);
+   return item.kind==='armor'&&stage>=0&&stage<anniversaryRingRates.length;
   }
   if((item.sourceRules?.safenchant??0)<0)return false;
   return equipmentKind(item)===kind;
@@ -89,6 +103,7 @@ const ItemEffects=(()=>{
  function upgradeLevel(entry,kind){
   if(kind==='attribute')return entry.attributeRank||0;
   if(kind==='meisterEarring')return meisterEarringStage(entry.item.id);
+  if(kind==='anniversaryRing')return anniversaryRingStage(entry.item.id);
   return entry.enchant||0;
  }
  function stageEnchant(next,scroll,target,kind){
@@ -104,6 +119,10 @@ const ItemEffects=(()=>{
    if(success){const id=target.item.id+1;row.key='armor:'+id;target.item={...target.item,id};}
    else destroyed=true;
    message=success?'麥斯特耳環強化成功。':'強化失敗，麥斯特耳環已消失。';
+  }else if(kind==='anniversaryRing'){
+   const stage=anniversaryRingStage(target.item.id),success=Math.random()*100<anniversaryRingRates[stage];
+   if(success){const id=target.item.id+1;row.key='armor:'+id;target.item={...target.item,id};}
+   message=success?'15週年紀念戒指強化成功，升至 +'+(stage+1)+'。':'強化失敗，戒指維持原樣。';
   }else{
    const bless=scroll.bless??defs()[scroll.key].bless,current=target.enchant||0,safe=target.item.sourceRules?.safenchant??0;
    const outcome=scroll.key==='etcitem:49147'?{change:1}:enchantOutcome(current,safe,kind,bless);
@@ -133,6 +152,7 @@ const ItemEffects=(()=>{
   if(!kind||scroll.slot)return say('卷軸已變更，請重新選擇。');
   const cursed=(scroll.bless??defs()[scroll.key].bless)===2;
   if(kind==='attribute'&&(goal<1||goal>ranks.length)||kind==='meisterEarring'&&(goal<1||goal>meisterEarringRates.length)||
+   kind==='anniversaryRing'&&(goal<1||goal>anniversaryRingRates.length)||
    (kind==='weapon'||kind==='armor')&&goal>maxEquipmentEnchant||cursed&&goal< -7)
    return say('請輸入此卷軸可達到的停止階級。');
   const targets=[...new Set(targetUids)].map(uid=>{
@@ -162,17 +182,17 @@ const ItemEffects=(()=>{
  }
  function openEnchant(scroll,kind){
   const items=OwnedInventory.items.filter(e=>kind==='attribute'?e.item.kind==='weapon'&&e.count===1&&e.weaponBlessing!=='damaged':!upgradeError(scroll,e));
-  if(!items.length){toast(kind==='meisterEarring'?'背包裡沒有未達 8 階的麥斯特耳環。':kind==='accessory'?'背包裡沒有可強化的飾品。':'背包裡沒有可用這張卷軸強化的裝備。');return false;}
+  if(!items.length){toast(kind==='meisterEarring'?'背包裡沒有未達 8 階的麥斯特耳環。':kind==='anniversaryRing'?'背包裡沒有未達 +5 的 15週年紀念戒指。':kind==='accessory'?'背包裡沒有可強化的飾品。':'背包裡沒有可用這張卷軸強化的裝備。');return false;}
   const overlay=document.querySelector('#panel'),content=document.querySelector('#panelContent');
   cancelPointerGesture({preserveNavigation:true});
   overlay.classList.remove('classic-panel','reference-menu-panel','game-catalog-panel','npc-shop-panel','map-overview-panel','bookmark-panel');
   overlay.classList.add('native-dialog-panel');
-  const title={weapon:'武器強化',armor:'盔甲強化',accessory:'飾品強化',attribute:'武器屬性強化',meisterEarring:'麥斯特耳環強化'}[kind];
+  const title={weapon:'武器強化',armor:'盔甲強化',accessory:'飾品強化',attribute:'武器屬性強化',meisterEarring:'麥斯特耳環強化',anniversaryRing:'15週年戒指強化'}[kind];
   overlay.setAttribute('aria-label',title);overlay.querySelector('#close').hidden=false;overlay.hidden=false;
   const dialog=uiElement('div','native-dialog enchant-scroll-dialog'),select=uiElement('select');
   const note=uiElement('p','','選擇裝備後，消耗 1 張卷軸。'),submit=uiElement('button','','確認強化');
   select.setAttribute('aria-label','選擇強化裝備');select.append(new Option('選擇裝備',''));
-  for(const item of items)select.append(new Option(enchantLabel(item)+(item.slot?'（已穿戴）':''),item.uid));
+  for(const item of items)select.append(new Option((kind==='anniversaryRing'?item.item.name:enchantLabel(item))+(item.slot?'（已穿戴）':''),item.uid));
   submit.type='button';submit.disabled=true;
   select.onchange=()=>{
    const item=items.find(e=>e.uid===select.value);
@@ -188,6 +208,11 @@ const ItemEffects=(()=>{
    if(kind==='meisterEarring'){
     const stage=meisterEarringStage(item.item.id);
     note.textContent='升至 '+(stage+1)+' 階，成功率 '+meisterEarringRates[stage]+'%。強化失敗時耳環會消失。';
+    return;
+   }
+   if(kind==='anniversaryRing'){
+    const stage=anniversaryRingStage(item.item.id);
+    note.textContent='升至 +'+(stage+1)+'，成功率 '+anniversaryRingRates[stage]+'%。失敗只消耗卷軸，戒指不倒退、不消失。';
     return;
    }
    const safe=item.item.sourceRules?.safenchant??0,bless=scroll.bless??defs()[scroll.key].bless;

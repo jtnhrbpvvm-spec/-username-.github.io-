@@ -982,3 +982,10 @@ NPC 穿衣服（2026-11-13）：
 - 350125 一律不開放，也不提供製作：kill-reward-data.js 移除新傲慢 6～10 樓 BOSS 掉落；removed-items.js 加入 RETIRED_TRANSFORM_MATERIALS，掉落、商店與配方（391～393，卷軸 44060～44062）一起停用。道具定義保留，已持有的碎片不刪除。
 - db-game-rules.js：神聖獨角獸之角（41352）移除卷軸 44060～44062（原共 2%），randomint 由 1000000 改 980000，其他獎勵按原比例補上。
 - 測試：tools/boss-crafting-drops.test.cjs。
+
+【2026-12-28 15 週年戒指強化與羊男的寶箱（v20261228c）】
+- item-effects.js：15週年戒指強化卷軸（60237）種類 anniversaryRing，戒指 404050／404056／404062 起各六個連續編號（+0～+5），成功時換成下一個編號。機率 20/15/10/5/5%、失敗不倒退不消失，取自原始資料庫 server_item_power_update（遠攻 +0→+1 各版本寫 20% 或 30%，統一用 20%）。nextEarringId 也回傳下一階戒指，圖鑑會列出。
+- classic-panels.js：批次強化的停止階級上限 5。
+- db-game-rules.js：羊男的寶箱（86004）改為固定開出羊男的硬幣（86003）1～2000 個，平均分布。
+- 羊男的寶箱掉落：addedMapDrops 加入新遺忘之島 1700、新傲慢之塔 3301～3310，全部怪物（含 BOSS）2%、每次 1 個，機率比照羊男的硬幣，不受掉落倍率影響。
+- 測試：tools/anniversary-ring.test.cjs。

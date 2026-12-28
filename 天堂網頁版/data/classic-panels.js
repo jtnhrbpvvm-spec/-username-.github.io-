@@ -189,7 +189,7 @@ function refreshBagEnchant(){
 }
 function defaultEnchantGoal(entry,kind){
  if(entry.bless===2||entry.key==='etcitem:240074'||entry.key==='etcitem:240087')return -1;
- return kind==='attribute'?5:kind==='meisterEarring'?8:6;
+ return kind==='attribute'||kind==='anniversaryRing'?5:kind==='meisterEarring'?8:6;
 }
 function beginBagEnchant(entry,batch=false,goal){
  const scrollTitle=batch&&window.WeaponBlessing?.batchTitle?.(entry.key);
@@ -209,7 +209,7 @@ function beginBagEnchant(entry,batch=false,goal){
 function makeBagEnchantBar(mode,refresh){
  const bar=uiElement('div','bag-enchant-bar');
  if(!mode?.batch){bar.hidden=true;return bar;}
- const prompt=uiElement('p','',mode.scrollTitle?'批量'+mode.scrollTitle+' · 每件消耗 1 張。'+(mode.scrollTitle==='賦予祝福'?'成功、不變、毀損各 1/3。毀損會自動卸下。':'僅顯示毀損裝備，修復保留原有強化。'):'批量強化 · 僅顯示可強化裝備。超過安定值可能使裝備消失。');
+ const prompt=uiElement('p','',mode.scrollTitle?'批量'+mode.scrollTitle+' · 每件消耗 1 張。'+(mode.scrollTitle==='賦予祝福'?'成功、不變、毀損各 1/3。毀損會自動卸下。':'僅顯示毀損裝備，修復保留原有強化。'):'批量強化 · 僅顯示可強化裝備。'+(mode.kind==='anniversaryRing'?'失敗只消耗卷軸，戒指不會消失。':'超過安定值可能使裝備消失。'));
  prompt.setAttribute('role','status');bar.append(prompt);
  const actions=uiElement('div','bag-enchant-actions');
  const cancel=uiElement('button','','取消');cancel.type='button';
@@ -231,7 +231,7 @@ function makeBagEnchantBar(mode,refresh){
  }else if(mode.batch){
   const goal=uiElement('input');goal.type='number';goal.step='1';goal.required=true;goal.value=mode.goal;
   goal.setAttribute('aria-label','停止強化階級');
-  if(mode.kind==='attribute'||mode.kind==='meisterEarring'){goal.min='1';goal.max=mode.kind==='attribute'?'5':'8';}
+  if(['attribute','meisterEarring','anniversaryRing'].includes(mode.kind)){goal.min='1';goal.max=mode.kind==='meisterEarring'?'8':'5';}
   if(mode.kind==='weapon'||mode.kind==='armor')goal.max=String(ItemEffects.maxEquipmentEnchant);
   const label=uiElement('label','','停止階級 ');label.append(goal);bar.append(label);
   goal.oninput=()=>{mode.goal=goal.value;};

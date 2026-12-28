@@ -57,6 +57,9 @@ const DBGameRules = (() => {
   const hornRemoved=rows('etcitem_box').filter(row=>fromHorn(row)&&hornScrolls.has(row.get_item_id)).reduce((sum,row)=>sum+row.random,0);
   tables.set('etcitem_box',rows('etcitem_box').filter(row=>!fromHorn(row)||!hornScrolls.has(row.get_item_id))
     .map(row=>fromHorn(row)?{...row,randomint:row.randomint-hornRemoved}:row));
+  // 使用者 2026-12-28：羊男的寶箱（86004）每個固定開出羊男的硬幣 1～2000 個，取代原始資料的分段數量。
+  tables.set('etcitem_box',[...rows('etcitem_box').filter(row=>row.box_item_id!==86004),
+    {box_item_id:86004,get_item_id:86003,random:1,randomint:1,min_count:1,max_count:2000,bless:-1,enchant:0}]);
   const split=value=>String(value??'').split(',').filter(Boolean).map(Number);
   const clone=value=>JSON.parse(JSON.stringify(value));
   const boxRolls=new Map(),cooldowns=new Map();
@@ -81,7 +84,9 @@ const DBGameRules = (() => {
   const dragonValleyGear=[272,273,21105,21106];
   const addedMapDrops=new Map([
     ...[53,54,55,56].map(map=>[map,{ids:clothDrops,chance:20000}]),
-    ...[35,36].map(map=>[map,{ids:dragonValleyGear,chance:2000}])
+    ...[35,36].map(map=>[map,{ids:dragonValleyGear,chance:2000}]),
+    // 使用者 2026-12-28：新遺忘之島與新傲慢之塔 1～10 樓所有怪物掉羊男的寶箱，機率比照羊男的硬幣（2%）。
+    ...[1700,3301,3302,3303,3304,3305,3306,3307,3308,3309,3310].map(map=>[map,{ids:[86004],chance:20000}])
   ]);
   const spiritTombElementDrops=new Map([
     [350106,[45416,45508,45592]], // 土靈元素
@@ -560,8 +565,19 @@ const DBGameRules = (() => {
       new_item_Enchantlvl:enchant
     }))
   ));
+  // 光龍臂章的 +7～+10 是不同物品編號。階級提升改為製作，不恢復已停用的防爆卷軸。
+  // 與一般製作不同，原臂章必須保留 UID、孔數和覺醒等既有資料；失敗完全不替換本體。
+  const lightDragonUpgrades=[
+    [600350,600351,3000,10000000,80],
+    [600351,600352,5000,20000000,60],
+    [600352,600353,8000,30000000,40]
+  ].map(([base,product,crystals,gold,rnd])=>({
+    ...dialogueRecipe(111404,'[製作]光龍系列臂章^光龍的化身',product,[[base,1],[39287,crystals],[40308,gold]]),
+    rnd,upgradeBase:base,residue_item:base,residue_count:1,residue_enchant:0
+  }));
   const nativeCraftRecipes=[
     ...weaponReforging,
+    ...lightDragonUpgrades,
     dialogueRecipe(81112,'雷德',20284,[[40318,100],[40426,1],[40446,1],[40452,1],[40454,1],[40465,1]]),
     dialogueRecipe(70895,'布魯迪卡',13,[[40324,10]]),
     dialogueRecipe(81113,'哈古丁',47,[[40484,50],[40435,20],[40449,20],[40448,10],[40425,50],[40408,20],[40525,40]]),
@@ -600,12 +616,15 @@ const DBGameRules = (() => {
   const craftLevelFits=recipe=>!(recipe.checkLevel>(window.activeCharacterLevel||1)||recipe.checkClass&&recipe.checkClass!==BLEND_CLASS[job]);
   // 只有海克特的鋼鐵金屬盔甲配方可使用舊版同名金屬盔甲，排除詛咒版。
   const alternateMaterial=(recipe,id)=>recipe.new_item===20091&&id===20154?'armor:120154':null;
-  function craftMaterialCount(bag,{key,enchant,alternate}){
-    return bag.reduce((sum,row)=>sum+(usableMaterial(row,key,enchant,alternate)?row.count:0),0);
+  function usableCraftMaterial(row,{key,enchant,alternate,upgradeBase}){
+    return usableMaterial(row,key,enchant,alternate)&&(!upgradeBase||row.count===1&&!row.locked);
+  }
+  function craftMaterialCount(bag,material){
+    return bag.reduce((sum,row)=>sum+(usableCraftMaterial(row,material)?row.count:0),0);
   }
   function craftMaterials(recipe){
     const counts=split(recipe.materials_count),enchants=split(recipe.materials_enchants);
-    return split(recipe.materials).map((id,i)=>({key:keyFor(id),alternate:alternateMaterial(recipe,id),count:counts[i]||1,enchant:enchants[i]??null}));
+    return split(recipe.materials).map((id,i)=>({key:keyFor(id),alternate:alternateMaterial(recipe,id),count:counts[i]||1,enchant:enchants[i]??null,...(recipe.upgradeBase===id?{upgradeBase:true}:{})}));
   }
   const takeCraftMaterials=(bag,materials,quantity)=>materials.every(({key,count,enchant,alternate})=>take(bag,key,count*quantity,enchant,alternate));
   function addCraftOutputs(bag,recipe,success,failed,preview=false){
@@ -624,6 +643,8 @@ const DBGameRules = (() => {
       recipe.hpConsume?Math.ceil(hp/recipe.hpConsume)-1:Infinity,
       recipe.mpConsume?Math.floor(mp/recipe.mpConsume):Infinity,
       ...materials.map(m=>Math.floor(craftMaterialCount(bag,m)/m.count)));
+    // 原地升階不新增背包格數，批量數量仍受不同臂章件數、結晶與金幣限制。
+    if(recipe.upgradeBase)return limit;
     const copy=rows=>rows.map(row=>({...row}));
     for(let quantity=limit;quantity>=1;quantity--){
       const remaining=copy(bag);
@@ -643,13 +664,23 @@ const DBGameRules = (() => {
     const life=hp-recipe.hpConsume*quantity,mana=mp-recipe.mpConsume*quantity;
     if(life<=0||mana<0)return error('生命或魔力不足。');
     const next=OwnedInventory.snapshot;
-    if(!takeCraftMaterials(next,craftMaterials(recipe),quantity))return error('需要的材料不足，或材料正在穿戴。');
+    const materials=craftMaterials(recipe);
     let success=0;
-    for(let i=0;i<quantity;i++)if(Math.random()*100<recipe.rnd)success++;
+    if(recipe.upgradeBase){
+      const base=materials.find(m=>m.upgradeBase),product=keyFor(recipe.new_item);
+      if(!base||!product||!ITEM_USE_RULES.definitions[product])return error('升階配方設定有誤。');
+      const equipment=next.filter(row=>usableCraftMaterial(row,base)).slice(0,quantity);
+      if(equipment.length!==quantity||!takeCraftMaterials(next,materials.filter(m=>!m.upgradeBase),quantity))return error('需要的材料不足，或臂章正在穿戴、鎖定或毀損。');
+      // 每件原臂章只抽一次；失敗保留完整原始資料，成功僅更換物品編號。
+      for(const row of equipment)if(Math.random()*100<recipe.rnd){row.key=product;success++;}
+    }else{
+      if(!takeCraftMaterials(next,materials,quantity))return error('需要的材料不足，或材料正在穿戴。');
+      for(let i=0;i<quantity;i++)if(Math.random()*100<recipe.rnd)success++;
+      if(!addCraftOutputs(next,recipe,success,quantity-success))return error('背包空間不足。');
+    }
     const failed=quantity-success;
-    if(!addCraftOutputs(next,recipe,success,failed))return error('背包空間不足。');
-    if(!OwnedInventory.applyChange(next,{hp:life,mp:mana}))return error('無法存檔，製作未完成。');
-    const message=quantity===1?(success?'製作成功。':'製作失敗。'):'製作 '+quantity+' 次，成功 '+success+' 次，失敗 '+failed+' 次。';
+    if(!OwnedInventory.applyChange(next,{hp:life,mp:mana,...(recipe.upgradeBase?{skipAutoSell:true}:{})}))return error('無法存檔，製作未完成。');
+    const message=(quantity===1?(success?'製作成功。':'製作失敗。'):'製作 '+quantity+' 次，成功 '+success+' 次，失敗 '+failed+' 次。')+(recipe.upgradeBase&&failed?' 失敗的原臂章已保留，只消耗武魂結晶與金幣。':'');
     return {message,attempted:quantity};
   }
   function craft(npcId,id,anywhere=false){
@@ -697,6 +728,7 @@ const DBGameRules = (() => {
         b.onclick=()=>{
           const materials=split(row.materials),counts=split(row.materials_count),enchants=split(row.materials_enchants);
           detail.replaceChildren(uiElement('h3','',row.note),uiElement('p','','成功率 '+row.rnd+'% · 需要等級 '+row.checkLevel));
+          if(row.upgradeBase)detail.append(uiElement('p','','升階失敗保留原臂章，只消耗武魂結晶與金幣；成功保留原裝備資料。'));
           for(let i=0;i<materials.length;i++)detail.append(uiElement('p','',(enchants[i]?'+'+enchants[i]+' ':'')+(byId.get(materials[i])?.name||materials[i])+' × '+counts[i]));
           const action=uiElement('button','classic-use','製作');
           const {controls,read,refresh}=craftQuantity(row,action);
