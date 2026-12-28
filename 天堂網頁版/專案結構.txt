@@ -833,7 +833,7 @@ NPC 穿衣服（2026-11-13）：
 - 限時：tm_arena_matches.ends_at 在第 1 關開打時設為 30 分鐘後（休息也計入），時間到 phase 變 end、全員結算。同步回傳 limit（整場剩餘毫秒）、timeup（因時間到結束）、cleared（實際通過關數，休息時結束也算已過的那關）。戰況欄顯示剩餘時間，最後 1 分鐘變紅，剩 5／1 分鐘各提醒一次。後台仍是舊版 SQL 時沒有 limit，畫面顯示已打時間且不限時。
 - 開場等 4 人到齊（最多 20 秒），過關休息 8 秒；倒下的玩家整場不能復活（v20261225o）。後台 tm_arena_fighters.down 在第 1 關開打後只會變成 true，之後不理會玩家回報，並擋掉其傷害、減益、補血與攻擊；同步回傳自己的 down，重新登入時由 CharacterActions.fall 直接倒地。全員倒下（斷線 30 秒視同倒下）才結束並一起結算，15 秒後離場；先倒下的人可留在場內等。戰鬥中 tm_arena_matches.until_at 是該關開始時間，同步回傳 spent（已打毫秒）；後台仍是舊版 SQL 時沒有 spent，畫面照舊倒數。改完要重跑 tianmo-arena.sql（目前回報 TM_ARENA_V8）。
 - 獎勵：站著的玩家得到怪物原本的經驗，不掉落怪物原本的道具、卡片；無限大戰專屬掉落（v20261225j，arena-battle.js 的 DROPS／BOSS_DROPS／arenaLoot，每人在自己的瀏覽器各抽各的，不需後台）：小怪為寵物經驗卡 +100 3%、+200 1%、武魂結晶 5%×1～3、魔法娃娃成長藥劑 3%、盔甲卷軸 0.5%、武器卷軸 0.3%；BOSS 必得經驗卡 +500、金幣 10 萬～20 萬、武魂結晶 20～40、成長藥劑 3～5，另盔甲卷軸 30%、武器卷軸 20%、喚醒石 3%、鑽石抽獎卷 1%。改數值時 colosseum.js 的規則文字要一起改。背包滿時先收已有的堆疊道具，再不行只給經驗並提示，世界 BOSS 不掉；場內倒下不扣經驗；不計入離線掛機紀錄。沒有報名費與過關獎勵。
-- 其他玩家的人物、寵物、聊天用 nearby-players.js 的 NearbyPlayers.arena 顯示，場內暫停一般的附近玩家查詢。對方連續回報攻擊／施法時動作會循環播放，1.5 秒沒有新資料就停（v20261225f）。NearbyPlayers.arena(玩家, faint)：世界 BOSS 傳 faint＝true，不顯示其他玩家名字（v20261227b），人物動作圖每秒最多換 20 次；無限大戰與一般地圖不變。
+- 其他玩家的人物、寵物、聊天用 nearby-players.js 的 NearbyPlayers.arena 顯示，場內暫停一般的附近玩家查詢。對方連續回報攻擊／施法時動作會循環播放，1.5 秒沒有新資料就停（v20261225f）。NearbyPlayers.arena(玩家, faint)：世界 BOSS 傳 faint＝true，只畫最近 9 位（v20261228e）、不顯示其他玩家名字（v20261227b），人物動作圖每秒最多換 20 次；無限大戰與一般地圖不變。
 - 原版資料：spawnlist_ub（table-151，ub_id 1 為奇岩）、ub_settings（table-181）、ub_supplies（table-182）。
 - 測試：tools/arena-battle.test.cjs、tools/arena-sql.test.cjs。
 
@@ -998,3 +998,10 @@ NPC 穿衣服（2026-11-13）：
 - local-server-client.js act：只動到 liveFields 的操作直接套用，不重新進場；其他欄位有變才重新進場。
 - reference-hud.js：在 input／select／textarea 內按方向鍵不停止 AUTO。
 - 測試：tools/auto-hunt-shop.test.cjs。
+
+【2026-12-28 世界 BOSS 場內只畫最近 9 位玩家（v20261228e）】
+- 使用者決定：空間上限維持 20 人（後台 SQL 不變），畫面只畫離自己最近的 9 位其他玩家。無限大戰與一般地圖不變。
+- nearby-players.js：NearbyPlayers.arena 傳 faint＝true 時由 choose() 挑人（NEAR＝9）。每次同步重挑；已畫出的人要被別人近 2 格以上才換掉；目前選取的補血／攻擊對象一定畫出來；新出現的人每次同步最多 REVEAL＝3 位，分散載入圖片。
+- 沒畫出來的人（where() 回傳 null）不能在畫面上點選，要從戰況名單點名字；群補、傷害、排行與人數照算（arena-battle.js 的 peers 不受影響）。
+- duel-skill-effects.js sheet()：技能圖改用 fetch＋createImageBitmap 在背景解碼，避免第一次出招（例如蒼光吐息）卡住畫面；不支援或失敗時用一般圖片，換 BOSS 時 preload 釋放上一隻的圖。
+- 測試：tools/nearby-players.test.cjs、tools/duel-bosses.test.cjs。

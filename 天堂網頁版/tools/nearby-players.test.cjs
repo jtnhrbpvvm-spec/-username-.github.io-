@@ -35,4 +35,15 @@ test('同圖真人、移動、變身、寵物、聊天去重、換圖與離線�
  c.TmCloud.offlineOnly=false;for(const faint of [true,false]){c.NearbyPlayers.arena([peer],faint);const n=layer.children[0].children[1].style;assert.equal(n.display==='none',faint);c.NearbyPlayers.arena([]);assert.equal(layer.children.length,0);}
  // 世界 BOSS：動作圖每 50ms 最多換一次，人物位置仍每格更新
  c.NearbyPlayers.arena([peer],true);{const b=layer.children[0],st=b.children[0].style;paint(now+1000);st.backgroundImage='x';b.style.transform='x';paint(now+1020);assert.equal(st.backgroundImage,'x');assert.notEqual(b.style.transform,'x');paint(now+1060);assert.notEqual(st.backgroundImage,'x');}
+ // 世界 BOSS 只畫最近 9 位：分批出現、選取對象一定畫、不會忽隱忽現；無限大戰全部照畫
+ c.NearbyPlayers.arena([]);c.worldX=300;c.worldY=400;
+ const crowd=Array.from({length:19},(_,i)=>({id:'p'+i,name:'P'+i,role:'騎士',gender:0,x:301+i,y:400,look:{dir:'N'},pets:i===18?[{x:319,y:400,gfx:12}]:[]}));
+ const view={zoom:1,ox:0,oy:0},shown=()=>crowd.filter(p=>c.NearbyPlayers.where(p.id,view)).map(p=>p.id),boxes=()=>layer.children.filter(n=>n.children.length&&n.style.display!=='none').length;
+ const sync=(faint=true)=>{now+=400;c.NearbyPlayers.arena(crowd,faint);paint(now);};
+ sync();assert.deepEqual(shown(),['p0','p1','p2'],'每次最多新增 3 位');sync();assert.equal(shown().length,6);sync();sync();
+ assert.deepEqual(shown(),crowd.slice(0,9).map(p=>p.id));assert.equal(boxes(),9);
+ crowd[9].x=308;sync();assert.ok(!shown().includes('p9'),'只近 1 格不換人');crowd[9].x=302;sync();sync();assert.ok(shown().includes('p9')&&!shown().includes('p8'));assert.equal(shown().length,9);
+ c.IslandMonsters={support:{spawn:{peer:'p18'}},target:null};sync();assert.ok(shown().includes('p18'),'選取的補血對象一定畫出來');assert.equal(shown().length,9);
+ c.IslandMonsters.support=null;sync();sync();assert.ok(!shown().includes('p18'));assert.equal(layer.children.at(-1).hidden,true,'寵物一起收起');
+ c.NearbyPlayers.arena([]);sync(false);assert.equal(shown().length,19,'無限大戰不受影響');c.NearbyPlayers.arena([]);
 });

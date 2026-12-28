@@ -73,3 +73,12 @@ test('登場音樂只放一次，之後接回競技場音樂；離場後清除',
  const cur=()=>made.find(q=>q.src===m.track);m.intro('-mage',true);assert.equal(now(),'-mage');assert.equal(cur().loop,true,'循環到死亡');end();m.sync();assert.equal(now(),'-mage');m.intro(null);m.sync();assert.equal(now(),'-arena1');assert.equal(cur().loop,false);
  m.intro('-mage',true);cur().on.error();assert.equal(now(),'-arena1','讀不到時改放競技場音樂');
 });
+test('技能圖在背景解碼：解碼好才畫、失敗改用一般圖片、換 BOSS 時釋放',async()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),closed=[],drawn=[],gone=new Set(['seal']);
+ const g={DUEL_SKILL_ART:null,CombatSound:{preload(){}},Image:class{constructor(){this.complete=true;this.naturalWidth=1;}},fetch:async u=>({ok:!gone.has(u.match(/duel-(\w+)\./)[1]),blob:async()=>u}),createImageBitmap:async u=>({u,close(){closed.push(u.match(/duel-(\w+)\./)[1]);}})};g.window=g;vm.createContext(g);
+ for(const f of ['duel-skill-art','duel-skill-effects'])vm.runInContext(fs.readFileSync(__dirname+'/../data/'+f+'.js','utf8'),g);
+ const pen=new Proxy({},{get:(o,k)=>k==='drawImage'?i=>drawn.push(i):k in o?o[k]:()=>{},set:(o,k,v)=>{o[k]=v;return true;}}),show=ki=>{drawn.length=0;g.DuelSkills.draw(pen,{ki,cast:2000,heading:3},1100,0,0,90,20,1);return drawn[0];},wait=()=>new Promise(r=>setTimeout(r,5));
+ g.DuelSkills.preload({skills:[{ki:'breath'},{ki:'claw'}]});assert.equal(show('breath'),undefined,'還沒解碼好不畫，不會卡住');await wait();assert.match(show('breath').u,/duel-breath/);
+ g.DuelSkills.preload({skills:[{type:1}]});assert.deepEqual(closed,[],'其他怪物不影響');
+ g.DuelSkills.preload({skills:[{ki:'seal'},{ki:'burst'}]});assert.deepEqual(closed.sort(),['breath','claw']);await wait();assert.ok(show('seal') instanceof g.Image,'失敗時用一般圖片');assert.match(show('burst').u,/duel-burst/);
+});

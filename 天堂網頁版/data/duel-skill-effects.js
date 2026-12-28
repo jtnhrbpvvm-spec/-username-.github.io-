@@ -6,9 +6,20 @@ window.DuelSkills=(()=>{
   POSES={breath:POSE,claw:'duel-dragon-skills-v3.webp',storm:'duel-dragon-skills-v3.webp',stars:'duel-mage-skills-v2.webp',seal:'duel-mage-skills-v2.webp',slam:'duel-mage-skills-v2.webp'},images={},
   SOUND={storm:'duel-dragon-storm',breath:'duel-dragon-breath',claw:'duel-dragon-claw'}; // 白龍放技能的吼聲（使用者 2026-12-27）：assets/combat-sound/，音量與開關跟著戰鬥音效
  const clamp=v=>Math.max(0,Math.min(1,v)),part=(e,a,b)=>clamp((e-a)/(b-a)),smooth=t=>t*t*(3-2*t);
- function sheet(name){let i=images[name];if(!i){i=images[name]=new Image();i.decoding='async';i.src='assets/skill-effects/duel-'+name+'.webp?v=1';}return i.complete&&i.naturalWidth?i:null;}
+ // 先在背景解碼成點陣圖，第一次出招才不會卡住畫面（2026-12-28）；不支援或失敗時用一般圖片
+ const URL_OF=name=>'assets/skill-effects/duel-'+name+'.webp?v=1',plain=art=>{art.image=new Image();art.image.decoding='async';art.image.src=URL_OF(art.name);};
+ function sheet(name){
+  let art=images[name];
+  if(!art){
+   art=images[name]={name};
+   if(typeof createImageBitmap!=='function'||typeof fetch!=='function')plain(art);
+   else fetch(URL_OF(name)).then(r=>r.ok?r.blob():Promise.reject(r.status)).then(blob=>createImageBitmap(blob)).then(bitmap=>{if(images[name]===art)art.bitmap=bitmap;else bitmap.close();}).catch(()=>plain(art));
+  }
+  return art.bitmap||(art.image?.complete&&art.image.naturalWidth?art.image:null);
+ }
  // 進場先下載好，第一次出招才看得到
  function preload(npc){
+  const use=new Set((npc?.skills||[]).map(k=>k.ki));if([...use].some(ki=>DRAW[ki]))for(const [name,art]of Object.entries(images))if(!use.has(name)){delete images[name];art.bitmap?.close();} // 換 BOSS 時釋放上一隻的圖
   for(const k of npc?.skills||[])if(DRAW[k.ki]){sheet(k.ki);if(SOUND[k.ki])CombatSound.preload(SOUND[k.ki]);if(POSES[k.ki])window.IslandMonsters?.warm(POSES[k.ki],true,npc.gfx);}
  }
  function roar(ki){if(SOUND[ki])CombatSound.roar(SOUND[ki]);}

@@ -73,8 +73,24 @@
   }
   for(const [id,p] of peers)if(!seen.has(id)){p.box.remove();for(const m of p.pets)m.node.remove();peers.delete(id)}
   for(const [id,at] of heard)if(t-at>15000)heard.delete(id);
+  choose();
   if(peers.size&&!frame)frame=requestAnimationFrame(drawPeers);
  }
+ // 世界 BOSS 同場最多 20 人：只畫離自己最近的 9 位，減少卡頓（使用者 2026-12-28）。選取中的補血／攻擊對象一定畫出來；
+ // 已畫出的人要被別人近 2 格以上才換掉，避免忽隱忽現。新出現的人每次同步最多 REVEAL 位，分散載入圖片
+ const NEAR=9,REVEAL=3;
+ function choose(){
+  if(!session?.faint)return;
+  const im=typeof IslandMonsters==='undefined'?null:IslandMonsters,pinned=new Set([im?.support?.spawn.peer,im?.target?.spawn.peer]);
+  const far=(id,p)=>pinned.has(id)?-9:Math.max(Math.abs(p.x-worldX),Math.abs(p.y-worldY))-(p.shown?2:0);
+  const near=new Set([...peers].map(([id,p])=>[id,far(id,p)]).sort((a,b)=>a[1]-b[1]).slice(0,NEAR).map(r=>r[0]));let fresh=0;
+  for(const [id,p]of [...peers].sort((a,b)=>far(...a)-far(...b))){
+   const show=near.has(id)&&(p.shown||pinned.has(id)||fresh++<REVEAL);
+   if(show===p.shown)continue;p.shown=show;p.box.style.display=show?'':'none';
+   if(show)for(const m of [p,...p.pets]){m.cx=m.x;m.cy=m.y;m.duration=0;}else for(const m of p.pets)m.node.hidden=true;
+  }
+ }
+ const hiddenPeer=p=>!!session?.faint&&!p.shown;
  function drawPet(m,t,v,s,poseGap=0){
   const [x,y,walk]=point(m,t,v),clips=islandMonsterFrames[m.gfx],prefix='d'+m.dir+'/';
   const flight=clips[prefix+'fly'],frames=flight||clips[prefix+(walk?'walk':'idle')]||clips[prefix+'idle']||clips['d0/idle'];
@@ -98,6 +114,7 @@
   const v=getRenderedSceneView(),s=characterRenderScale();
   const adaptive=window.PowerSaving?.mobile&&window.PowerSaving?.adaptive&&(window.PowerSaving?.reduced||peers.size>=12),poseGap=adaptive?1000/15:session.faint?50:0;
   for(const p of peers.values()){
+   if(hiddenPeer(p))continue;
    const [x,y,moving]=point(p,t,v),l=p.look,dir=headings.includes(l.dir)?l.dir:'S';
    const transform='translate('+x+'px,'+y+'px)';if(transform!==p.box.style.transform)p.box.style.transform=transform;
    const action=moving?'walk':['attack','skill','death'].includes(p.action)?p.action:'idle';
@@ -175,7 +192,7 @@
   const owner=active();if(!owner)return;session={owner,map:map(),arena:true,faint};receive(rows,performance.now());
  }
  // 競技場點選用：某位玩家目前畫在畫面上的位置
- function where(id,view){const p=peers.get(id);return p?point(p,performance.now(),view):null;}
+ function where(id,view){const p=peers.get(id);return p&&!hiddenPeer(p)?point(p,performance.now(),view):null;}
  window.NearbyPlayers={snapshot,arena,where};
  setInterval(tick,150);
 })();
