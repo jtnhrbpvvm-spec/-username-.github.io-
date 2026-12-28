@@ -52,6 +52,11 @@ const DBGameRules = (() => {
     ...[[40667,30,3],[40675,22,3],[40703,10,1],[20030,9,1],[20129,9,1],[20176,9,1],[20208,9,1],[78,1,1],[20178,1,1]]
       .map(([get_item_id,random,count])=>({box_item_id:40668,get_item_id,random,randomint:100,min_count:count,max_count:count,bless:-1,enchant:0}))
   ]);
+  // 使用者 2026-12-28：神聖獨角獸之角不再開出三種高階武器卷軸；總籤數同步扣掉，其他獎勵按原比例補上。
+  const hornScrolls=new Set([44060,44061,44062]),fromHorn=row=>row.box_item_id===41352;
+  const hornRemoved=rows('etcitem_box').filter(row=>fromHorn(row)&&hornScrolls.has(row.get_item_id)).reduce((sum,row)=>sum+row.random,0);
+  tables.set('etcitem_box',rows('etcitem_box').filter(row=>!fromHorn(row)||!hornScrolls.has(row.get_item_id))
+    .map(row=>fromHorn(row)?{...row,randomint:row.randomint-hornRemoved}:row));
   const split=value=>String(value??'').split(',').filter(Boolean).map(Number);
   const clone=value=>JSON.parse(JSON.stringify(value));
   const boxRolls=new Map(),cooldowns=new Map();

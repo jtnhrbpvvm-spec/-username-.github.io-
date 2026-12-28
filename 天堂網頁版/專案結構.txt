@@ -977,3 +977,8 @@ NPC 穿衣服（2026-11-13）：
 - player-ability-rules.js statusChance：破壞盔甲（112）＝70＋等級差＋魔法命中×2－抗性，限制 5～95%，不看魔防。混亂、幻想、恐慌維持 50＋等級差＋魔法命中×2－魔防÷2。
 - 破壞盔甲水晶（80038）掉落來源不變（使用者 2026-12-28 取消新增 14 種怪物掉落）。
 - 測試：tools/skill-fixes.test.cjs。
+
+【2026-12-28 工匠武器卷軸碎片停用（v20261228b）】
+- 350125 一律不開放，也不提供製作：kill-reward-data.js 移除新傲慢 6～10 樓 BOSS 掉落；removed-items.js 加入 RETIRED_TRANSFORM_MATERIALS，掉落、商店與配方（391～393，卷軸 44060～44062）一起停用。道具定義保留，已持有的碎片不刪除。
+- db-game-rules.js：神聖獨角獸之角（41352）移除卷軸 44060～44062（原共 2%），randomint 由 1000000 改 980000，其他獎勵按原比例補上。
+- 測試：tools/boss-crafting-drops.test.cjs。

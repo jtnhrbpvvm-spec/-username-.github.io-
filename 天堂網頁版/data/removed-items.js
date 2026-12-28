@@ -15,6 +15,8 @@ const RETIRED_GOLD_IDS=new Set([39187,39188]);
 for(const id of RETIRED_GOLD_IDS)REMOVED_ITEM_IDS.add(id);
 // 保留舊存檔定義，停用變身石合成材料與死神獄所（變身卡2層）的取得與舊配方。
 const RETIRED_TRANSFORM_MATERIALS=new Set([39061,39152,39166,39170]);
+// 使用者 2026-12-28：工匠的對武器施法的卷軸碎片一律不開放，也不提供製作（停止掉落，並移除用它製作的三種卷軸配方）。
+RETIRED_TRANSFORM_MATERIALS.add(350125);
 for(const id of RETIRED_TRANSFORM_MATERIALS)REMOVED_ITEM_IDS.add(id);
 const DROP_ONLY_REMOVED_IDS=new Set([17,18,167,20140,20141,20142,20143]);
 (()=>{const keep=r=>!REMOVED_ITEM_IDS.has(Array.isArray(r)?r[0]:r?.id);
