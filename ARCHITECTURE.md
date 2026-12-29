@@ -11,6 +11,7 @@
 faxiang-demo/        法相天地獨立原型與14款男女法相；元神視窗可開啟，詳見第80／81節
 package.json          建置工具相依（terser、acorn；node_modules/ 與 dist/ 在 .gitignore）。第 72 節
 .github/workflows/pages.yml  GitHub Actions：main 有新提交 → node tools/build.js → 發佈 dist/ 到 GitHub Pages（Pages 來源需設為 GitHub Actions，第 72 節）
+tools/lineage-bundle.js 天堂網頁版發佈時合併 data/*.js、*.css，減少請求數（第 72 節）
 tools/build.js        建置：data/*.js 打包進同一個函式範圍＋terser 混淆 → dist/（遊戲資料不再是全域變數；只公開事件用到的函式，第 72 節）
                       最後呼叫 屠龍勇者/tools/build.js 的 buildDragon，把黑暗大陸（另一款遊戲）也打包混淆進 dist/屠龍勇者/（2026-10-19；修仙的建置結果不變）
 CLAUDE.md             給 Claude 的工作規則（2026-10-03）：修改前先讀本檔、修改後同步更新本檔、回覆用繁體中文、驗證後把變更留在本機，由使用者用 GitHub Desktop 提交並推送（第 88 節）
@@ -4053,6 +4054,9 @@ App 內建瀏覽器隱藏約 2 分鐘後降到每分鐘約 31 次（半速）；
   - 2026-10-19：`build()` 最後一行呼叫 `屠龍勇者/tools/build.js` 的 `buildDragon(dist/屠龍勇者)`，黑暗大陸用同樣方式打包混淆（細節在 `屠龍勇者/ARCHITECTURE.md` 第 60 節）；修仙的 dist 和改動前逐檔比對 0 差異。
   - 發布建置採允許清單。天堂網頁版發布遊戲入口、樣式、素材、瀏覽器程式與資料表、登入公告。工具、測試圖片、本機伺服器和原始資料核對頁留在原始碼。屠龍勇者由專用建置器產出。
   - 2026-12-27：天堂網頁版的 NPC 對話分頁 `data/npc-dialog-pages/` 加入允許清單（原本漏列，線上對話 404）。建置會檢查 `fetch('data/…')` 用到的檔案或資料夾，沒發佈就中止；新增這類動態資料時要在 `tools/build.js` 補上。
+  - 2026-12-29：天堂網頁版的 `game.html` 改讀合併檔（`tools/lineage-bundle.js`）。原本開一次遊戲要約 280 個程式與樣式請求，同一 IP 多開或連續重新整理會被 GitHub Pages 以「Rate limit exceeded」暫時擋下；合併後約 37 個。
+    合併檔 `data/bundle-<第一支檔名>.js` 裡每支程式仍以獨立 `<script>` 依序執行，全域變數與載入順序不變、一支出錯不影響後面。超過 1 MB、沒有 `defer`、使用 `document.currentScript` 的檔案不合併；`?v=` 是內容雜湊，內容變了才換。
+    開發用的 `index.html` 不變、個別檔案照樣發佈。測試 `天堂網頁版/tools/bundle-release.test.cjs`。
 - **② 發佈（`.github/workflows/pages.yml`）**：main 有新提交 → checkout → `npm ci` → 建置 → `upload-pages-artifact`（dist）→ `deploy-pages`。
   **需要作者一次性設定**：GitHub 倉庫 Settings → Pages → Build and deployment → Source 選「**GitHub Actions**」。在那之前網站照舊直接提供原始檔（不混淆、但功能正常），Actions 的 deploy 步驟會失敗。
   配合「原始碼倉庫改私人」（需 GitHub Pro）就連原始碼也看不到。

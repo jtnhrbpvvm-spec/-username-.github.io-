@@ -37,11 +37,12 @@ window.OwnedInventory=(()=>{
  const visiblyTypedScroll=key=>/^etcitem:(?:[12])?400(?:74|87)$/.test(key);
  const clone=a=>JSON.parse(JSON.stringify(a)),level=()=>Number(window.activeCharacterLevel)||1;
  const slots=['weapon','weapon2','helm','armor','tshirt','pants','cloak','glove','boots','shield','necklace','belt','earring','ring1','ring2','ring3','ring4','talisman','talisman2','talisman3'];
- // 護身符欄位（2026-12-25）：欄位名稱就是道具類型，三種各一格。只有列在這裡的道具可以穿戴；護身符沒有鑲嵌孔。
- const wearableTalismans=new Set([21230,600368]),isTalisman=item=>/^talisman[23]?$/.test(item?.type||''); // 耶誕鈴鐺、月亮女神的祈禱（talisman3）
+ // 三個護身符欄位共用：依左至右裝備、卸下後向左補齊，同一個道具編號限裝一件。未開放的護身符不變。
+ const talismanSlots=['talisman','talisman2','talisman3'];
+ const wearableTalismans=new Set([21230,600368]),isTalisman=item=>/^talisman[23]?$/.test(item?.type||''); // 耶誕鈴鐺、月亮女神的祈禱
  // 2026-11-17 右手欄：盾牌、臂甲（guarder，也放 shield 欄）或戰士的第二把單手斧（weapon2），三選一。臂甲可以配雙手武器。
  const isAxe=item=>item?.kind==='weapon'&&!item.twoHand&&/斧/.test(item.name||''),isGuarder=item=>item?.type==='guarder';
- function slotFor(item){if(item.kind==='weapon')return 'weapon';if(item.kind!=='armor')return null;if(isTalisman(item))return wearableTalismans.has(item.id)?item.type:null;return {helmet:'helm',shirt:'tshirt',T:'tshirt',gloves:'glove',amulet:'necklace',ring:'ring1',ring2:'ring1',guarder:'shield'}[item.type]||(['helm','armor','tshirt','pants','cloak','glove','boots','shield','necklace','belt','earring'].includes(item.type)?item.type:null)}
+ function slotFor(item){if(item.kind==='weapon')return 'weapon';if(item.kind!=='armor')return null;if(isTalisman(item))return wearableTalismans.has(item.id)?'talisman':null;return {helmet:'helm',shirt:'tshirt',T:'tshirt',gloves:'glove',amulet:'necklace',ring:'ring1',ring2:'ring1',guarder:'shield'}[item.type]||(['helm','armor','tshirt','pants','cloak','glove','boots','shield','necklace','belt','earring'].includes(item.type)?item.type:null)}
  const definition=e=>catalog.get(e.key),presented=e=>{
   let item=catalog.get(e.key);
   if(e.bless===1&&item?.cursed)item={...item,name:item.baseName||item.name,icon:item.baseIcon||item.icon,cursed:false};
@@ -54,7 +55,7 @@ window.OwnedInventory=(()=>{
  },config=e=>({...rules.definitions[e.key],bless:e.bless??rules.definitions[e.key]?.bless});
  function normalizeEquipment(rows){
   if(!Array.isArray(rows))return rows;
-  return rows.map(row=>{
+  const normalized=rows.map(row=>{
    if(!isEquipmentKey(row?.key))return row;
    if(row.bless===0||row.unid&&!definition(row)?.cursed){
     row={...row};
@@ -65,6 +66,12 @@ window.OwnedInventory=(()=>{
    const limit=window.ItemEffects?.equipmentEnchantLimit?.(definition(row))??Infinity;
    return row.enchant>limit?{...row,enchant:limit}:row;
   });
+  // 舊存檔原本固定右格，依原欄位順序往左補齊，保留UID及所有強化資料。
+  const worn=normalized.filter(row=>talismanSlots.includes(row?.slot));
+  if(!worn.length||worn.some(row=>!isTalisman(definition(row))||!wearableTalismans.has(definition(row).id))||new Set(worn.map(row=>row.slot)).size!==worn.length||new Set(worn.map(row=>row.key)).size!==worn.length)return normalized;
+  worn.sort((a,b)=>talismanSlots.indexOf(a.slot)-talismanSlots.indexOf(b.slot));
+  const packed=new Map(worn.map((row,i)=>[row.uid,talismanSlots[i]]));
+  return normalized.map(row=>packed.has(row?.uid)&&row.slot!==packed.get(row.uid)?{...row,slot:packed.get(row.uid)}:row);
  }
  function displayName(entry,{showZero=false}={}){
   const item=entry.item??presented(entry),refine=entry.enchant||0;
@@ -79,7 +86,7 @@ window.OwnedInventory=(()=>{
  // 舊存檔可讀取原有格數，交易只允許維持或縮減超額格數。
  function validate(rows,role=null,charLevel=1,capacity=warehouseCapacity){
   if(!Array.isArray(rows)||rows.length>capacity)return '背包格式或容量有誤';
-  const ids=new Set(),used=new Set();for(const e of rows){
+  const ids=new Set(),used=new Set(),talismanKeys=new Set();for(const e of rows){
    if(!e||typeof e.uid!=='string'||!e.uid||e.uid.length>80||ids.has(e.uid)||!catalog.has(e.key)||!Number.isSafeInteger(e.count)||e.count<=0||e.count>2147483647)return '背包物品資料有誤';ids.add(e.uid);
    const r=config(e),item=definition(e);if(!r)return '道具設定不存在';if(!r.stackable&&e.count!==1)return '非堆疊物品數量有誤';if(e.slot!==undefined&&e.slot!==null&&typeof e.slot!=='string')return '穿戴欄位格式有誤';
    if(e.socketCount!==undefined&&(!isEquipmentKey(e.key)||!Number.isInteger(e.socketCount)||e.socketCount<1||e.socketCount>3))return '裝備孔數有誤';
@@ -88,7 +95,7 @@ window.OwnedInventory=(()=>{
    if(e.weaponBlessing==='damaged'&&e.slot)return '毀損的裝備無法穿戴';
    if((e.attributeScroll!==undefined||e.attributeRank!==undefined)&&
       (item.kind!=='weapon'||!/^etcitem:5626[1-4]$/.test(e.attributeScroll)||!Number.isInteger(e.attributeRank)||e.attributeRank<1||e.attributeRank>5))return '武器屬性資料有誤';
-   if(e.slot){if(!slots.includes(e.slot)||used.has(e.slot)||!(e.slot===slotFor(item)||/^ring[1-4]$/.test(e.slot)&&slotFor(item)==='ring1'||e.slot==='weapon2'&&isAxe(item)&&(!role||role==='戰士')))return '穿戴欄位資料有誤';used.add(e.slot);if(role&&!CreationRules.canEquip(role,item))return '穿戴物品不符合職業';if(role&&(r.minLevel>charLevel||r.maxLevel&&charLevel>r.maxLevel))return '穿戴物品不符合等級'}
+   if(e.slot){if(!slots.includes(e.slot)||used.has(e.slot)||!(e.slot===slotFor(item)||/^ring[1-4]$/.test(e.slot)&&slotFor(item)==='ring1'||talismanSlots.includes(e.slot)&&slotFor(item)==='talisman'||e.slot==='weapon2'&&isAxe(item)&&(!role||role==='戰士')))return '穿戴欄位資料有誤';if(talismanSlots.includes(e.slot)){if(talismanKeys.has(e.key))return '相同護身符只能穿戴一件';talismanKeys.add(e.key);}used.add(e.slot);if(role&&!CreationRules.canEquip(role,item))return '穿戴物品不符合職業';if(role&&(r.minLevel>charLevel||r.maxLevel&&charLevel>r.maxLevel))return '穿戴物品不符合等級'}
   }const weapon=rows.find(e=>e.slot==='weapon'),shield=rows.find(e=>e.slot==='shield');if(weapon&&definition(weapon).twoHand&&shield&&!isGuarder(definition(shield)))return '雙手武器與盾牌不能同時穿戴';if(used.has('weapon2')&&(used.has('shield')||weapon&&!isAxe(definition(weapon))))return '第二把斧頭只能配單手斧、右手不能再裝盾牌';if(role&&([...used].filter(s=>s.startsWith('ring')).length>(charLevel>=81?4:charLevel>=76?3:2)||charLevel<76&&(used.has('ring3')||used.has('ring4'))||charLevel<81&&used.has('ring4')))return '戒指欄位不符合角色等級';return null;
  }
  function visualMode(rows){const weapon=rows.find(e=>e.slot==='weapon'),item=weapon&&definition(weapon),modes=CharacterActions.available.weapons;if(!item)return 'unarmed';if(modes.includes(item.mode))return item.mode;const native={chainsword:'chainsword',kiringku:'kiringku',edoryu:'edoryu',claw:'claw',gauntlet:'gauntlet'}[item.type];if(native&&modes.includes(native))return native;if(/staff/.test(item.type)&&modes.includes('blunt'))return 'blunt';return 'unarmed'}
@@ -350,6 +357,11 @@ window.OwnedInventory=(()=>{
   if(slot==='weapon'&&item.twoHand&&entries.some(i=>i.slot==='shield'&&!isGuarder(definition(i)))||slot==='shield'&&!isGuarder(item)&&weapon&&definition(weapon).twoHand){toast('雙手武器與盾牌不能同時裝備。');return false}
   const next=clone(entries);
   if(slot==='ring1'){const limit=level()>=81?4:level()>=76?3:2;target=['ring1','ring2','ring3','ring4'].slice(0,limit).find(s=>!entries.some(i=>i.slot===s));if(!target){toast('目前等級的戒指欄位已滿。');return false}}
+  else if(slot==='talisman'){
+   if(entries.some(i=>talismanSlots.includes(i.slot)&&i.key===e.key)){toast('相同護身符只能穿戴一件，請先卸下原本的護身符。');return false;}
+   target=talismanSlots.find(s=>!entries.some(i=>i.slot===s));
+   if(!target){toast('護身符欄位已滿，請先卸下一件。');return false;}
+  }
   else if(current&&target!=='weapon2'){if(slot!=='weapon'){toast('這個欄位已有裝備，請先卸下。');return false}if(config(current).bless===2){toast('手上的武器被詛咒，無法更換。');return false}next.find(i=>i.uid===current.uid).slot=null}
   next.find(i=>i.uid===uid).slot=target;
   const cardError=window.MonsterCards?.equipError(next,uid);if(cardError){toast(cardError);return false}

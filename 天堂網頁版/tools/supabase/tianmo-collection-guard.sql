@@ -84,7 +84,9 @@ begin
  for e in select value from jsonb_array_elements(a->'inventory') where value->>'slot' is not null loop
   k:=e->>'key';slot:=e->>'slot';g:=gear->k;
   if g is null or (slot is distinct from g->>'slot' and not
-    (slot in ('ring2','ring3','ring4') and g->>'slot'='ring1' or slot='weapon2' and g->>'axe'='true' and role_name='戰士'))
+    (slot in ('ring2','ring3','ring4') and g->>'slot'='ring1' or slot='weapon2' and g->>'axe'='true' and role_name='戰士'
+     or slot in ('talisman','talisman2','talisman3') and g->>'slot' in ('talisman','talisman2','talisman3')))
+   or (slot in ('talisman','talisman2','talisman3') and (k not in ('armor:21230','armor:600368') or k=any(equipped)))
     then raise exception 'TM_MERC_INVALID_EQUIPMENT';end if;
   equipped:=array_append(equipped,k);
   en:=coalesce((e->>'enchant')::int,0);

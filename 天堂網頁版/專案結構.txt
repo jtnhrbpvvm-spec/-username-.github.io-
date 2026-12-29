@@ -1020,3 +1020,9 @@ NPC 穿衣服（2026-11-13）：
 - arena-battle.js：收到同步的出招時先更新面向再播放，否則旁觀者會看到上一次的面向（所有世界 BOSS 與無限大戰怪物）。
 - 圖片（不進 git，需先上傳 Storage 的 tianmo-assets 再推送）：assets/native-monsters/magician-girl.webp、assets/skill-effects/duel-girl-orb／tornado／heart／circle／blast.webp。待上傳副本 assets/_upload-magician-girl/。
 - 產生器 tools/dark-magician-girl/（README.txt）；測試 tools/magician-girl.test.cjs。
+
+【2026-12-29 發佈時合併程式檔】
+- 原因：開一次遊戲約 280 個程式與樣式請求，同一 IP 多開或連續重新整理，會被 GitHub Pages 顯示 Rate limit exceeded。
+- 上層 tools/build.js 呼叫 tools/lineage-bundle.js，只有發佈的 game.html 改讀 data/bundle-*.js、bundle-*.css；index.html 與各檔案照舊開發，新增檔案不用另外設定。
+- 每支程式在合併檔裡仍獨立執行，順序與全域變數不變。超過 1 MB、沒有 defer、使用 document.currentScript 的檔案，以及有 data-* 屬性的樣式不合併。
+- 測試 tools/bundle-release.test.cjs。

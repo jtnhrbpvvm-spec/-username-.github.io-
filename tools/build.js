@@ -12,6 +12,7 @@
 const fs = require('fs'), path = require('path');
 const acorn = require('acorn');
 const { minify } = require('terser');
+const { bundleLineage } = require('./lineage-bundle.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'dist');
@@ -128,7 +129,6 @@ async function build() {
     const lineageGmHtml = read('天堂網頁版/gm.html');
     copyStatic(lineageSrc, lineageOut, ['gm.html', 'manifest.webmanifest', 'mobile.css', 'rpg-hud.css', 'asset-storage-sw.js', 'asset-versions.js'], ['downloads']);
     fs.writeFileSync(path.join(lineageOut, 'index.html'), read('天堂網頁版/asset-storage-entry.html'));
-    fs.writeFileSync(path.join(lineageOut, 'game.html'), lineageHtml);
 
     // HTML 載入的程式、樣式，另加程式動態使用的背景 Worker 與資料表。
     const lineageData = path.join(lineageSrc, 'data');
@@ -137,6 +137,11 @@ async function build() {
         .map(match => match[1]));
     for (const file of ['background-clock.js', 'entry-updates.json']) lineageClientFiles.add(file);
     copyStatic(lineageData, lineageDataOut, lineageClientFiles, ['database', 'npc-dialog-pages']);
+    // game.html 改讀合併檔，減少請求數（GitHub Pages 對同一 IP 有請求上限）
+    const lineage = bundleLineage(lineageHtml, file => fs.readFileSync(path.join(lineageData, file), 'utf8'));
+    for (const b of lineage.bundles) fs.writeFileSync(path.join(lineageDataOut, b.name), b.text);
+    fs.writeFileSync(path.join(lineageOut, 'game.html'), lineage.html);
+    console.log(`天堂網頁版：${lineage.bundles.reduce((n, b) => n + b.files.length, 0)} 個檔案合併成 ${lineage.bundles.length} 個`);
     // 程式執行中才讀的 data 檔不會出現在 HTML，漏發佈時線上才會 404，所以在這裡直接擋下
     for (const file of lineageClientFiles) if (file.endsWith('.js')) {
         for (const match of fs.readFileSync(path.join(lineageData, file), 'utf8').matchAll(/fetch\(\s*['"`]data\/([\w.-]+)/g))

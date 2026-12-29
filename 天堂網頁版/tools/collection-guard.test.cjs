@@ -39,6 +39,22 @@ test('開圖扣件、共用、拒絕直接注入及傭兵重算',async()=>{
  const result=(await db.query(`insert into tm_merc_listings values('${u}','a','{"combat":{"ac":-999,"meleeBonus":999},"maxHp":9999}') returning snapshot`)).rows[0].snapshot;
  assert.equal(result.combat.ac,-11);assert.equal(result.maxHp,788);assert.equal(result.maxMp,183);
  assert.equal(result.combat.meleeBonus,8);assert.equal(result.combat.meleeHitBonus,6);
+ // Test the live migration against the pre-shared-slot mercenary recompute function.
+ const oldRule="    (slot in ('ring2','ring3','ring4') and g->>'slot'='ring1' or slot='weapon2' and g->>'axe'='true' and role_name='戰士'))";
+ const newRule="    (slot in ('ring2','ring3','ring4') and g->>'slot'='ring1' or slot='weapon2' and g->>'axe'='true' and role_name='戰士'\n     or slot in ('talisman','talisman2','talisman3') and g->>'slot' in ('talisman','talisman2','talisman3')))\n   or (slot in ('talisman','talisman2','talisman3') and (k not in ('armor:21230','armor:600368') or k=any(equipped)))";
+ const from=sql.indexOf('create or replace function public.tm_merc_recompute()');
+ const definition=sql.slice(from,sql.indexOf('end $$;',from)+7).replaceAll('\r','');
+ const pre=definition.replace(newRule,oldRule);assert.notEqual(pre,definition);
+ await db.exec(pre);
+ const migration=fs.readFileSync(__dirname+'/supabase/tianmo-talisman-shared-slots.sql','utf8');
+ await db.exec(migration);await db.exec(migration);
+ const bag=(await db.query("select snapshot#>'{characters,a,inventory}' bag from tm_beta_account_assets")).rows[0].bag;
+ const equip=rows=>db.query("update tm_beta_account_assets set snapshot=jsonb_set(snapshot,'{characters,a,inventory}',$1::jsonb)",[JSON.stringify(rows)]);
+ await equip([...bag,{key:'armor:21230',uid:'bell',count:1,slot:'talisman'},{key:'armor:600368',uid:'moon',count:1,slot:'talisman2'}]);
+ const shared=(await db.query("update tm_merc_listings set snapshot=snapshot returning snapshot")).rows[0].snapshot;
+ assert.equal(shared.maxHp,result.maxHp+30);assert.equal(shared.maxMp,result.maxMp+30);
+ assert.equal(shared.combat.meleeBonus,result.combat.meleeBonus+7);
+ await equip(bag);
 
  // Load a pre-migration fixture without changing the guard used for later writes.
  await db.exec('alter table tm_beta_account_assets disable trigger tm_check_collection_update');

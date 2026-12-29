@@ -87,6 +87,10 @@ begin
   refinement:=coalesce((item->>'enchant')::numeric,0);
   if abs(refinement)>100 or (refinement>15 and slot_name not in
    ('necklace','belt','earring','ring1','ring2','ring3','ring4')) then return null; end if;
+  -- TM_SHARED_TALISMAN: each unlocked talisman key may occupy any of the three slots, once.
+  if (slot_name in ('talisman','talisman2','talisman3') and (item_key not in ('armor:21230','armor:600368')
+    or exists(select 1 from jsonb_array_elements(equipment) t where t->>'key'=item_key)))
+   or (item_key in ('armor:21230','armor:600368') and slot_name not in ('talisman','talisman2','talisman3')) then return null; end if;
   slots:=array_append(slots,slot_name);
   equipment:=equipment||jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
    'key',item_key,'slot',slot_name,'enchant',refinement,'weaponBlessing',item->'weaponBlessing',
