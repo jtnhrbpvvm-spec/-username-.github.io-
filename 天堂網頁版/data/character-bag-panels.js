@@ -149,6 +149,7 @@
   section('魔法能力',[
    ['魔攻',PlayerAbilityRules.intelligencePower(a.int)+(p.sp||0),'智力魔法加成加上裝備、藥水與技能 SP；每點增加 5% 攻擊魔法傷害'],
    ['魔法命中修正',signed(PlayerAbilityRules.magicAccuracy(p))+'%', '攻擊魔法依雙方等級、智力、命中加成與目標魔防判定（5%～95%）'],
+   ...(p.weapon?.type==='kiringku'?[['奇古獸命中修正',signed(PlayerAbilityRules.magicAccuracy(p)+PlayerAbilityRules.kiringkuEnchantHit(OwnedInventory.items.find(e=>e.slot==='weapon')?.enchant))+'%','奇古獸攻擊依攻擊魔法的命中，另外武器每強化 2 加 5%（5%～95%）']]:[]),
    ['精神治癒加成',signed(5*PlayerAbilityRules.intelligencePower(a.wis))+'%', '精神越高，治癒魔法回復的體力越多'],
    ['魔法爆擊率',PlayerAbilityRules.magicCritical(a.int,OwnedInventory.items)+'%','攻擊魔法暴擊造成 1.5 倍傷害'],
    ['智力省魔',PlayerAbilityRules.manaReduction(a.int)+'%','依當前智力降低 MP 消耗'],['創角智力省魔',PlayerAbilityRules.originalManaReduction(window.initialPlayerAttributes?.int??playerAttributes.int)+' MP','百分比省魔後再扣除；正消耗技能最低 1 MP']]);

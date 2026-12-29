@@ -281,9 +281,9 @@ const IslandCombat=(()=>{
     const profile=PlayerClassStats.read();
     const weaponMax=Math.max(1,OilParasolRules.isWeapon(profile.weapon)?OilParasolRules.baseDamage(profile.weapon,mob):(profile.weapon?.damage[0]||2));
     const kiringku=profile.weapon?.type==='kiringku';
-    const landed=kiringku?Math.random()*100<PlayerAbilityRules.magicDamageChance(profile,mob):
-      bow?PlayerRangedRules.hits(profile,mob):PlayerRangedRules.meleeHits(profile,mob);
     const equippedWeapon=OwnedInventory.items.find(e=>e.slot==='weapon');
+    const landed=kiringku?Math.random()*100<PlayerAbilityRules.kiringkuHitChance(profile,mob,equippedWeapon?.enchant):
+      bow?PlayerRangedRules.hits(profile,mob):PlayerRangedRules.meleeHits(profile,mob);
     const elementalDamage=landed?window.ItemEffects?.elementalHit(equippedWeapon,mob)||0:0;
     const strike=landed?(kiringku
       ? {amount:PlayerAbilityRules.kiringkuDamage(profile,mob,DBGameRules.damageBonus(false))}

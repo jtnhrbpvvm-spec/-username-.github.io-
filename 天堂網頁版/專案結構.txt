@@ -1026,3 +1026,7 @@ NPC 穿衣服（2026-11-13）：
 - 上層 tools/build.js 呼叫 tools/lineage-bundle.js，只有發佈的 game.html 改讀 data/bundle-*.js、bundle-*.css；index.html 與各檔案照舊開發，新增檔案不用另外設定。
 - 每支程式在合併檔裡仍獨立執行，順序與全域變數不變。超過 1 MB、沒有 defer、使用 document.currentScript 的檔案，以及有 data-* 屬性的樣式不合併。
 - 測試 tools/bundle-release.test.cjs。
+
+【2026-12-29 奇古獸強化值增加命中（v20261229h）】
+- PlayerAbilityRules.kiringkuHitChance(profile,mob,enchant)＝攻擊魔法命中＋每強化 2 加 5%，最後才限制在 5%～95%；island-combat.js 的奇古獸普通攻擊使用。
+- 攻擊魔法、傭兵的奇古獸（本來就必中）不變。角色能力視窗在裝備奇古獸時多一列「奇古獸命中修正」。測試 tools/kiringku-hit.test.cjs。

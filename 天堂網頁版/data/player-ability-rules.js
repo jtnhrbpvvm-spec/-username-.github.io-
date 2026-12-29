@@ -43,11 +43,15 @@ window.PlayerAbilityRules=(()=>{
  }
  function statusHits(skill,mob,{rng=Math.random,...options}={}){return rng()*100<statusChance(skill,mob,options);}
  const magicAccuracy=(profile,mob)=>2*(intelligencePower(profile.attributes.int)+magicHitBonus(mob));
- function magicDamageChance(profile,mob){
+ function magicDamageRate(profile,mob){
   const target=window.ClassBuffs?.targetNpc?.(mob)||mob.spawn.npc;
   const level=Number(target.level)||1,mr=Math.max(0,Number(target.mr)||0);
-  return clamp(85+(profile.level-level)+magicAccuracy(profile,mob)-mr/2,5,95);
+  return 85+(profile.level-level)+magicAccuracy(profile,mob)-mr/2;
  }
+ const magicDamageChance=(profile,mob)=>clamp(magicDamageRate(profile,mob),5,95);
+ // 奇古獸普通攻擊（使用者 2026-12-29）：強化值也加命中，比照一般武器每強化 2 加 5%；攻擊魔法不加
+ const kiringkuEnchantHit=enchant=>Math.max(0,Math.floor((Number(enchant)||0)/2))*5;
+ function kiringkuHitChance(profile,mob,enchant=0){return clamp(magicDamageRate(profile,mob)+kiringkuEnchantHit(enchant),5,95);}
  function kiringkuDamage(profile,mob,fixedBonus,rng=Math.random){
   const dieMax=Math.max(1,Number(profile.weapon.damage?.[mob.spawn.npc.size==='large'?1:0])||1);
   const d5=()=>1+Math.floor(rng()*5);
@@ -74,5 +78,5 @@ window.PlayerAbilityRules=(()=>{
   if(healing&&window.BossCombat?.active('heal'))amount=Math.floor(amount/2);
   return {amount:Math.max(0,amount),critical,power,hit:true};
  }
- return {strengthDamage,intelligencePower,manaReduction,originalManaReduction,magicCritical,resistances,statusResistances,element,elementalFactor,mrFactor,manaCost,helmetSkills,kiringkuDamage,magicAmount,magicHitBonus,magicAccuracy,magicDamageChance,statusChance,statusHits};
+ return {strengthDamage,intelligencePower,manaReduction,originalManaReduction,magicCritical,resistances,statusResistances,element,elementalFactor,mrFactor,manaCost,helmetSkills,kiringkuDamage,kiringkuHitChance,kiringkuEnchantHit,magicAmount,magicHitBonus,magicAccuracy,magicDamageChance,statusChance,statusHits};
 })();
