@@ -142,7 +142,7 @@ const DBGameRules = (() => {
     return [...floorsByItem].map(([id,floors])=>byId.get(id).name+'（'+[...floors].sort((a,b)=>a-b).join('、')+' 樓首領）');
   }
   const supplementalDropNames=(map,x,y)=>[
-    ...(pirateMaps.has(map)?pirateGear.map(d=>d.id):[]),...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y),
+    ...(pirateMaps.has(map)?pirateGear.map(d=>d.id):[]),...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y),...(manaStaffDrop.maps.has(map)?[manaStaffDrop.id]:[]),
     ...(map===430?new Set(spiritTombElementDrops.values()):[])
   ].map(id=>byId.get(id).name).concat(towerBossDropNames(map));
   const bossWeaponOwners=new Map([[58,[55182]],[59,[45618]],[121,[46141]]]);
@@ -189,6 +189,8 @@ const DBGameRules = (() => {
   // 每百萬次的固定機率，五種打洞器各自獨立抽取。
   const drillDrops=rates=>rates.map((chance,index)=>({id:37001+index,min:1,max:1,chance,fixedRate:true}));
   const normalDrills=drillDrops([500,300,100,50,10]),bossDrills=drillDrops([30000,20000,10000,5000,1000]);
+  // 2026-12-29 使用者：象牙塔 6～8 樓（地圖 80～82）的死神固定 5% 掉落瑪那魔杖。
+  const manaStaffDrop={maps:new Set([80,81,82]),npcId:45221,id:126,min:1,max:1,chance:50000};
   function extraDrops(mob){
     const map=mob?.spawn?.mapId??window.activeMapId??0;
     const added=addedMapDrops.get(map);
@@ -215,6 +217,8 @@ const DBGameRules = (() => {
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
       ...(element?[{id:element,min:1,max:1,chance:20000,fixedRate:true}]:[]),
       ...parasolDrops(map,spawn,template,boss),
+      ...(manaStaffDrop.maps.has(map)&&spawn?.npcId===manaStaffDrop.npcId&&!spawn.resident&&!spawn.ally&&!spawn.bot
+        ?[{id:manaStaffDrop.id,min:manaStaffDrop.min,max:manaStaffDrop.max,chance:manaStaffDrop.chance,fixedRate:true}]:[]),
       ...(window.MonsterPetCollars?.drop(spawn)||[]),
       ...(window.ChristmasEvent?.drops(mob,template)||[]), // 聖誕活動：麋鹿之心
       ...(window.LevelQuests?.drops(mob)||[]) // 等級任務補的掉落（data/level-quests.js）
