@@ -1,6 +1,7 @@
 // Local monster combat. Never scale the player's pets or regular monsters.
 window.BossCombat=(()=>{
- const dragons=new Map([[45681,[1.7,1.15,.38]],[45682,[1.9,1.25,.35]],[45683,[1.65,1.1,.4]],[45684,[1.8,1.2,.39]]]);
+ // 2026-12-29 使用者：四大龍傷害 +40%（原倍率 ×1.4；單次上限 普攻／物理技 800→1120、魔法 950→1330、安息 1200→1700）
+ const DRAGON_POWER=1.4,dragons=new Map([[45681,[1.7,1.15,.38]],[45682,[1.9,1.25,.35]],[45683,[1.65,1.1,.4]],[45684,[1.8,1.2,.39]]].map(([id,f])=>[id,f.map(n=>n*DRAGON_POWER)]));
  const is=m=>!!m?.spawn&&!m.spawn.ally&&!m.spawn.bot&&!m.spawn.minion&&(m.spawn.boss||/BOSS/i.test(m.spawn.npc?.name||''));
  // 競技場世界 BOSS（使用者 2026-12-26）：必定命中；普通攻擊擴散到目標周圍 3 格，傷害技能範圍至少 8 格
  const world=m=>!!m?.spawn?.arena&&!!m.spawn.boss,SPREAD=3,WIDE=8,WAVE=990904;
@@ -15,9 +16,9 @@ window.BossCombat=(()=>{
   const level=m.spawn.npc.level,dragon=dragons.get(m.spawn.npcId);
   const factors=dragon||(level<50?[1.3,1.2,1.1]:level<70?[1.6,1.4,1.2]:level<90?[2,1.6,1.3]:level<110?[2.3,1.8,1.4]:level>=170?[1.8,1.35,1.12]:[2,1.5,1.2]);
   const magic=k?.type===2,ultimate=dragon&&k?.spell?.name?.includes('安息');
-  const permille=ultimate?85:Math.round(factors[magic?2:k?1:0]*1000);
+  const permille=ultimate?Math.round(85*DRAGON_POWER):Math.round(factors[magic?2:k?1:0]*1000);
   const raw=amount*permille*(rage(m)&&form===1?12:10)/10000;
-  return Math.floor(dragon?Math.min(raw,ultimate?1200:magic?950:800):raw);
+  return Math.floor(dragon?Math.min(raw,ultimate?1700:magic?1330:1120):raw);
  }
  const effects=new Map();
  const active=key=>effects.get(key)?.end>movementTime()&&!CharacterActions.dead;
