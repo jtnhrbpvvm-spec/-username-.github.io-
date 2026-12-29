@@ -17,15 +17,15 @@ const advancedDragonBonuses=[
 const chaosDollEffects=[
  '力量+20','敏捷+20','體質+20','智力+20','精神+20','防禦-30','魔攻+20',
  '近距離攻擊+30','近距離命中+50','遠距離攻擊+30','遠距離命中+50',
- '傷害減免+50','狩獵經驗值+50%','每18秒魔力恢復30','8%機率施放寂滅劍訣',
+ '傷害減免+50','狩獵經驗值+50%','每18秒魔力恢復30','8%機率施放寂滅劍訣','範圍技能：目標周圍6格，附加傷害1～500',
  '靈魂昇華','油傘女護盾值+500','油傘女攻擊傷害的三分之一轉為護盾'
 ];
 (()=>{const fix={39039:{name:'小祭司',effects:['魔法武器']},80382:{effects:['遠距離攻擊+1','遠距離命中+2']},
   39149:{effects:chaosDollEffects},39150:{effects:chaosDollEffects},
   // 2026-11-17 使用者：原版 DB 進擊巴拉卡斯／進擊林德拜爾的能力與召喚造型對調（頭像正確）→ 照一般巴拉卡斯（近距離、造型 12624）／林德拜爾（遠距離、12620）換回來
-  80512:{effects:[...advancedDragonBonuses,'8%機率施放火龍流星雨'],gfx:12624},
-  80513:{effects:[...advancedDragonBonuses,'8%機率施放風龍爆裂颶風'],gfx:12620},
-  80514:{effects:[...advancedDragonBonuses,'8%機率施放水龍高壓水柱']}};
+  80512:{effects:[...advancedDragonBonuses,'8%機率施放火龍流星雨','範圍技能：目標周圍4格，附加傷害1～200'],gfx:12624},
+  80513:{effects:[...advancedDragonBonuses,'8%機率施放風龍爆裂颶風','範圍技能：目標周圍4格，附加傷害1～200'],gfx:12620},
+  80514:{effects:[...advancedDragonBonuses,'8%機率施放水龍高壓水柱','範圍技能：目標周圍4格，附加傷害1～200']}};
  for(const d of gameCatalogData.dolls)if(fix[d.id])Object.assign(d,fix[d.id]);
  if(typeof INTERFACE_CATALOG!=='undefined')for(const item of INTERFACE_CATALOG.items)if(item.kind==='etcitem'&&fix[item.id]?.name)item.name=fix[item.id].name;})();
 // 2026-11-17 使用者：四龍娃娃只有安塔瑞斯沒有進擊版 → 補「進擊娃娃：安塔瑞斯」（80515，原版資料庫沒有這筆）。
@@ -33,7 +33,7 @@ const chaosDollEffects=[
 (()=>{
  const base=gameCatalogData.dolls.find(d=>d.id===80383);
  if(!base||gameCatalogData.dolls.some(d=>d.id===80515))return;
- const effects=[...advancedDragonBonuses,'8%機率施放地龍震裂術'];
+ const effects=[...advancedDragonBonuses,'8%機率施放地龍震裂術','範圍技能：目標周圍4格，附加傷害1～200'];
  gameCatalogData.dolls.push({...base,id:80515,name:'進擊娃娃：安塔瑞斯',img:'dolls-80515.png',effects,materials:base.materials.map(m=>[...m])});
 })();
 // 2026-11-22 使用者回報部分娃娃收不進圖鑑：PSY×3、勝利的丹狄、賽利、玉兔 的道具編號（300206～300211）補對應到圖鑑娃娃（80259～80264，上面 DOLL_ID_ALIASES）。

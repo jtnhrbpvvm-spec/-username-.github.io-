@@ -288,7 +288,8 @@ const IslandCombat=(()=>{
     const strike=landed?(kiringku
       ? {amount:PlayerAbilityRules.kiringkuDamage(profile,mob,DBGameRules.damageBonus(false))}
       : normalPhysicalDamage(profile,mob,bow,weaponMax,equippedWeapon)):null;
-    const rawDamage=strike?strike.amount+DBGameRules.weaponProc(mob)+(window.ClassBuffs?.onHit(mob,bow)||0)+(window.DollEffects?.onHit(mob)||0)+elementalDamage:0;
+    const dollAreaProcs=[];
+    const rawDamage=strike?strike.amount+DBGameRules.weaponProc(mob)+(window.ClassBuffs?.onHit(mob,bow)||0)+(window.DollEffects?.onHit(mob,dollAreaProcs)||0)+elementalDamage:0;
     const cardStrike=rawDamage?window.MonsterCards?.strike(mob,rawDamage):null,damage=cardStrike?.amount??rawDamage;
     // 2026-11-17 戰士副手斧（右手 weapon2）：近戰命中時 20% 機率追擊（學會迅猛雙斧 235 → 35%），
     //  只有觸發時才用副手斧攻擊，傷害＝副手斧照普攻公式算的一半；粉碎／狂暴在追擊上也能觸發。
@@ -298,7 +299,7 @@ const IslandCombat=(()=>{
       const physical=Math.max(1,Math.floor((1+Math.floor(Math.random()*offMax)+profile.meleeBonus+(window.ClassBuffs?.onHit(mob,false)||0))/2));
       offhand={weapon:off,physical,damage:physical+(window.ItemEffects?.elementalHit(off,mob)||0)};
     }
-    pending={mob,damage,landed,bow,arrowKey,offhand,weapon:equippedWeapon,profile,physicalDamage:strike?.amount,weaponStrike:strike?.weaponStrike||(cardStrike?.critical?'爆擊':undefined),at:movementTime()+characterActionState.duration*.4};
+    pending={mob,damage,landed,bow,arrowKey,offhand,dollAreaProcs,weapon:equippedWeapon,profile,physicalDamage:strike?.amount,weaponStrike:strike?.weaponStrike||(cardStrike?.critical?'爆擊':undefined),at:movementTime()+characterActionState.duration*.4};
     return true;
   }
   function handleHuntReturn(point){
@@ -344,7 +345,7 @@ const IslandCombat=(()=>{
     if(pending?.bow&&movementTime()>=pending.at&&!bowTargetVisible(pending.mob))pending=null;
     if(pending&&movementTime()>=pending.at){
       if(pending.landed&&(!pending.mob.spawn.bot||window.FakePlayers?.canAttack(pending.mob))){
-        const {mob,damage,offhand,weaponStrike,weapon,profile,physicalDamage}=pending;
+        const {mob,damage,offhand,weaponStrike,weapon,profile,physicalDamage,dollAreaProcs}=pending;
         const beforeHp=mob.hp;
         const proc=beforeHp&&(!mob.spawn.resident||mob.spawn.npc.hp>0)
           ? window.TdjSystems?.rollEnchantProc(mob,damage) : null;
@@ -356,6 +357,7 @@ const IslandCombat=(()=>{
         if(weaponStrike&&mob.hp<beforeHp){mob.weaponStrike=weaponStrike;mob.weaponStrikeUntil=movementTime()+650;}
         if(proc&&mob.hp<beforeHp)window.TdjSystems.applyEnchantProc(proc);
         window.MonsterCards?.afterHit(mob,beforeHp-mob.hp);
+        if(beforeHp>0)window.DollEffects?.applyArea(mob,dollAreaProcs);
         if(offhand)followUp={mob,...offhand,profile,at:movementTime()+180};
       }
       else if(!pending.landed&&pending.mob.hp){pending.mob.rangedMissUntil=movementTime()+650;if(!pending.mob.spawn.bot)window.IslandNpcAi?.provoke(pending.mob,[]);}
