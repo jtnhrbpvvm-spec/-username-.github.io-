@@ -27,11 +27,16 @@
   node.style.cssText='position:absolute;background-repeat:no-repeat;pointer-events:none';
   layer.append(node);return node;
  }
+ // 腳步跟著實際移動速度：每走一格播一輪走路動作（和自己的角色相同），喝勇水／蛋糕時腳步才會跟著變快（2026-12-29）
+ const stride=(p,t)=>(p.duration?(p.phase||0)+p.cycles*Math.min(1,(t-p.start)/p.duration):p.phase||0)%1;
  function update(pos,x,y,t){
   if(pos.x===x&&pos.y===y)return;
   const jump=pos.x==null||Math.max(Math.abs(pos.x-x),Math.abs(pos.y-y))>9;
+  pos.phase=stride(pos,t);
   pos.fromX=jump?x:pos.cx??pos.x;pos.fromY=jump?y:pos.cy??pos.y;
   pos.x=x;pos.y=y;pos.start=t;pos.duration=jump?0:Math.min(950,Math.max(350,t-(pos.last||t)));pos.last=t;
+  // 一輪限制在 250～640 毫秒，避免網路延遲補位時腳步過快或過慢
+  pos.cycles=Math.max(pos.duration/640,Math.min(pos.duration/250,Math.max(Math.abs(pos.x-pos.fromX),Math.abs(pos.y-pos.fromY))));
  }
  function point(p,t,view){
   const a=p.duration?Math.min(1,(t-p.start)/p.duration):1;
@@ -127,14 +132,14 @@
    let transformed=false;
    if(Number.isInteger(l.gfx)&&MonsterActions.has(l.gfx)){
     const scale=Number.isFinite(l.scale)?Math.max(.35,Math.min(2,l.scale)):1;
-    transformed=MonsterActions.draw(p.body,l.gfx,dir,{clip:action,time:repeat(p,action,elapsed,MonsterActions.actionDuration?.(l.gfx,dir,action),t),phase:moving?(t%500)/500:null},s*scale);
+    transformed=MonsterActions.draw(p.body,l.gfx,dir,{clip:action,time:repeat(p,action,elapsed,MonsterActions.actionDuration?.(l.gfx,dir,action),t),phase:moving?stride(p,t):null},s*scale);
    }
    if(transformed){st.transform='none';p.name.style.top=st.top}
    else{
     const data=fullCharacterAssets.avatars[p.avatar],weapon=data.weapons.includes(l.weapon)?l.weapon:'unarmed';
     const clip=['death','skill'].includes(action)?action:weapon+'_'+action;
     const timeline=data.timelines[clip]||data.timelines.unarmed_idle;
-    const pose=fullCharacterPose(timeline,repeat(p,action,elapsed,timeline.durationMs,t),moving||action==='idle');
+    const pose=fullCharacterPose(timeline,moving?stride(p,t)*timeline.durationMs:repeat(p,action,elapsed,timeline.durationMs,t),moving||action==='idle');
     const url=fullCharacterPath(p.avatar,dir,pose.clip,pose.frame);
     st.backgroundImage='url("'+url+'")';st.backgroundSize='100% 100%';st.backgroundPosition='0 0';
     st.width=data.size[0]*s+'px';st.height=data.size[1]*s+'px';st.left=-data.size[0]*s/2+'px';st.top=-data.footY*s+'px';

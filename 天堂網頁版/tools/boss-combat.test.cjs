@@ -34,7 +34,7 @@ for(const spawn of bosses.values()){
    assert.ok(c.mobs.length>=3);m.hp=0;c.pruneMinions(time);assert.equal(c.mobs.length,1);summons++;
   }else if(k.type===1||k.type===2&&k.spell.damage.some(Boolean)&&!B.special(k)&&![11,29,33,76].includes(k.id)){
    assert.ok(damage>0,spawn.npc.name+' '+k.id);hits++;
-   if(spawn.npcId>=45681&&spawn.npcId<=45684)assert.ok(damage<=1200);
+   if(spawn.npcId>=45681&&spawn.npcId<=45684)assert.ok(damage<=1700);
   }
   checked++;
  }
@@ -64,7 +64,7 @@ for(const [level,factors] of [[49,[130,120,110]],[50,[160,140,120]],[70,[200,160
 }
 for(const id of [45681,45682,45683,45684]){
  const m={spawn:bosses.get(id),hp:1};
- assert.equal(B.scale(m,null,1e6),800);
- assert.equal(B.scale(m,{type:2},1e6),950);
- assert.equal(B.scale(m,{type:2,spell:{name:'安息'}},1e6),1200);
+ assert.equal(B.scale(m,null,1e6),1120);
+ assert.equal(B.scale(m,{type:2},1e6),1330);
+ assert.equal(B.scale(m,{type:2,spell:{name:'安息'}},1e6),1700);
 }

@@ -1,13 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8'),plain=x=>JSON.parse(JSON.stringify(x));
-test('耶誕鈴鐺穿在護身符欄位，一次一個，能力生效，沒有鑲嵌孔；其他護身符不能穿',()=>{
+test('耶誕鈴鐺穿在護身符欄位，一次一個，能力生效，沒有鑲嵌孔；月亮女神的祈禱可穿，其餘護身符不能穿',()=>{
  const bell={kind:'armor',id:21230,name:'耶誕鈴鐺',type:'talisman3',ac:0,allowed:['騎士'],bonuses:{},sourceRules:{safenchant:-1,dmg_modifier:5,add_sp:4}},other={...bell,id:340009,type:'talisman',name:'六芒星魔法符H'},rune={...bell,id:9,type:'runeword_middle'};
- const items=[bell,other,rune],toasts=[];
+ const moon={...bell,id:600368,name:'月亮女神的祈禱',bonuses:{hp:30,mp:30},sourceRules:{safenchant:-1,dmg_modifier:2,bow_dmg_modifier:2,add_sp:1}};
+ const items=[bell,moon,other,rune],toasts=[];
  const c={DBGameRules:{automaticSkills:()=>[],syncVitals(){}},CreationRules:{canEquip:()=>true},PlayerProgression:{experienceCurveVersion:2,maxExperience:9},OilParasolRules:{weaponKey:'x'},INTERFACE_CATALOG:{items},ITEM_USE_RULES:{maxSizeExclusive:201,warehouseCapacity:300,handlers:{},definitions:Object.fromEntries(items.map(i=>['armor:'+i.id,{handler:'0',stackable:false,minLevel:0,maxLevel:0,bless:1}]))},
   CharacterActions:{reset(){},setWeapon(){},available:{weapons:[]},weapon:'unarmed'},document:{querySelector:()=>({}),querySelectorAll:()=>[]},toast:t=>toasts.push(t),characterMovementBlocked:()=>false,movementAnimating:()=>false,movementTime:()=>0,
   gameFlowState:'playing',activeCharacterId:'a',activeCharacterLevel:50,job:'騎士',hp:1,mp:1,maxHp:1,maxMp:1,worldX:0,worldY:0,stats(){},addEventListener(){},setTimeout(){},setInterval(){},GameEntry:{saveActive:()=>true}};
  c.window=c;vm.createContext(c);vm.runInContext(read('../data/owned-inventory.js'),c);const O=c.OwnedInventory;
- assert.equal(O.slotFor(bell),'talisman3');assert.equal(O.slotFor(other),null);assert.equal(O.slotFor(rune),null);
+ assert.equal(O.slotFor(bell),'talisman3');assert.equal(O.slotFor(moon),'talisman3');assert.equal(O.slotFor(other),null);assert.equal(O.slotFor(rune),null);
  const row=(uid,id,slot=null)=>({uid,key:'armor:'+id,count:1,slot});
  assert.equal(O.validate([row('a',21230,'talisman3')],'騎士',50),null);
  for(const bad of [[row('a',21230,'talisman')],[row('a',21230,'necklace')],[row('a',340009,'talisman')],[row('a',21230,'talisman3'),row('b',21230,'talisman3')]])assert.ok(O.validate(bad,'騎士',50));
@@ -15,6 +16,9 @@ test('耶誕鈴鐺穿在護身符欄位，一次一個，能力生效，沒有�
  assert.ok(O.equip('a'));assert.equal(O.equip('b'),false);assert.match(toasts.at(-1),/請先卸下/);assert.equal(O.equip('c'),false);
  assert.deepEqual(plain(O.snapshot).map(r=>[r.uid,r.slot,r.socketCount]),[['a','talisman3',undefined],['b',null,undefined],['c',null,undefined]]);
  assert.ok(O.unequip('a'));assert.ok(O.equip('b'));
+ O.activate([row('m',600368),row('b',21230)]);
+ assert.ok(O.equip('m'));assert.equal(O.equip('b'),false);assert.equal(O.snapshot[0].slot,'talisman3');assert.equal(O.snapshot[0].socketCount,undefined);
+ assert.equal(O.validate([row('m',600368,'talisman3')],'騎士',50),null);assert.ok(O.validate([row('m',600368,'talisman2')],'騎士',50));
 });
 test('SQL：戴護身符可登錄傭兵，可重複執行；重複欄位仍拒絕',async()=>{
  const {PGlite}=require('@electric-sql/pglite'),db=new PGlite(),src=read('supabase/tianmo-account-trade-safety.sql'),patch=read('supabase/tianmo-talisman-slots.sql');

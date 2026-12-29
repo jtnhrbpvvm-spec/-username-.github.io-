@@ -4,6 +4,8 @@ window.WeaponMagic=(()=>{
  const bindings=new Map(DBGameRules.rows('weapon_skill_in').map(row=>[
   row.item_id,String(row.powers).split(',').map(id=>rules.get(Number(id))).filter(Boolean)
  ]));
+ // 2026-12-29 使用者：鋼鐵瑪那魔杖(昇華)的聖光審判改看智力（power 4＝int）；其他昇華武器維持力量。
+ if(bindings.has(100127))bindings.set(100127,bindings.get(100127).map(row=>row.id===15?{...row,power:4,note:row.note.replace('力量','智力')}:row));
  const timed=new WeakMap(),poisoned=new WeakMap();
  const offhandWeapons=new Set([410335,115207]);
  let manaDrain=null;

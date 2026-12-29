@@ -1010,3 +1010,13 @@ NPC 穿衣服（2026-11-13）：
 - 改用 notifications.js 的 logMessage（不跳 #toast）：class-buffs.js 張傘護身吸收量、對隊友施放輔助魔法；assist-system.js 自動購買成功與失敗；auto-potion.js 補血藥水補貨成功與失敗。
 - 停止掛機、瞬移迴避、手動操作失敗等提示仍用 toast。之後新增自動發動、會重複出現的訊息一律用 logMessage。
 - 測試：tools/log-messages.test.cjs。
+
+【2026-12-28 新怪物：魔導少女（v20261228g）】
+- 編號＝外觀 990942，Lv.90，參考血量 100,000，站立約 170 高。沒有野外生怪點與掉落；data/world-boss-list.js 的 BOSS 與小怪兩份選單都有，由 GM 選用，血量由 GM 設定。
+- data/magician-girl-frames.js（產生檔，不要手改）→ data/magician-girl.js，載在 duel-bosses.js 後，要在 duel-skill-effects.js、combat-sound-data.js 之後。
+- 使用者提供 8 方向走路、施法 8 格、五招特效各 8 格；普通攻擊與五招共用施法動作，朝左時鏡射。待機與倒下是由提供的圖加工。
+- 五招（duel-skill-effects.js，ki 名稱 girl-*，動作 1600 毫秒）：愛心爆裂（血量 50% 以下，自身周圍 5 格）、魔法陣（目標周圍 3 格）、花瓣龍捲、星光爆破（各 2 格）、暗黑魔彈（單體）。當世界 BOSS 時範圍照 boss-combat.js 至少 8 格。
+- 音效沿用冷酷的艾莉絲（外觀 3180）。
+- arena-battle.js：收到同步的出招時先更新面向再播放，否則旁觀者會看到上一次的面向（所有世界 BOSS 與無限大戰怪物）。
+- 圖片（不進 git，需先上傳 Storage 的 tianmo-assets 再推送）：assets/native-monsters/magician-girl.webp、assets/skill-effects/duel-girl-orb／tornado／heart／circle／blast.webp。待上傳副本 assets/_upload-magician-girl/。
+- 產生器 tools/dark-magician-girl/（README.txt）；測試 tools/magician-girl.test.cjs。

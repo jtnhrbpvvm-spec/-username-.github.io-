@@ -141,10 +141,13 @@ const DBGameRules = (() => {
     }
     return [...floorsByItem].map(([id,floors])=>byId.get(id).name+'（'+[...floors].sort((a,b)=>a-b).join('、')+' 樓首領）');
   }
+  // 2026-12-29：月亮女神的祈禱只由舊傲慢之塔每十層的首領掉落，固定 3%，每次 1 個。
+  const moonGoddessDrop={id:600368,min:1,max:1,chance:30000,fixedRate:true};
+  const moonGoddessBosses=new Map([[110,45513],[120,45547],[130,45606],[140,45650],[150,45652],[160,45653],[170,45654],[180,45618],[190,45672],[200,45673]]);
   const supplementalDropNames=(map,x,y)=>[
-    ...(pirateMaps.has(map)?pirateGear.map(d=>d.id):[]),...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y),
+    ...(pirateMaps.has(map)?pirateGear.map(d=>d.id):[]),...(dragonCaveMaterials.get(map)||[]),...(addedMapDrops.get(map)?.ids||[]),...regionalParasols(map,x,y),...(manaStaffDrop.maps.has(map)?[manaStaffDrop.id]:[]),...(map===radiantBlessingDrop.mapId?[radiantBlessingDrop.id]:[]),
     ...(map===430?new Set(spiritTombElementDrops.values()):[])
-  ].map(id=>byId.get(id).name).concat(towerBossDropNames(map));
+  ].map(id=>byId.get(id).name).concat(towerBossDropNames(map),moonGoddessBosses.has(map)?[byId.get(moonGoddessDrop.id).name+'（本層首領）']:[]);
   const bossWeaponOwners=new Map([[58,[55182]],[59,[45618]],[121,[46141]]]);
   const isBossWeaponDrop=id=>bossWeaponOwners.has(id);
   const matchingWeaponBoss=(id,spawn)=>bossWeaponOwners.get(id)?.includes(spawn?.npcId)&&!spawn.resident&&!spawn.ally&&!spawn.bot;
@@ -189,6 +192,10 @@ const DBGameRules = (() => {
   // 每百萬次的固定機率，五種打洞器各自獨立抽取。
   const drillDrops=rates=>rates.map((chance,index)=>({id:37001+index,min:1,max:1,chance,fixedRate:true}));
   const normalDrills=drillDrops([500,300,100,50,10]),bossDrills=drillDrops([30000,20000,10000,5000,1000]);
+  // 2026-12-29 使用者：象牙塔 6～8 樓（地圖 80～82）的死神固定 5% 掉落瑪那魔杖。
+  const manaStaffDrop={maps:new Set([80,81,82]),npcId:45221,id:126,min:1,max:1,chance:50000};
+  // 2026-12-29 使用者：遺忘之島（地圖 70）的 BOSS 巨大牛人固定 5% 掉落光輝的祝福（昇華武器材料）。
+  const radiantBlessingDrop={mapId:70,npcId:45584,id:39186,min:1,max:1,chance:50000};
   function extraDrops(mob){
     const map=mob?.spawn?.mapId??window.activeMapId??0;
     const added=addedMapDrops.get(map);
@@ -215,6 +222,11 @@ const DBGameRules = (() => {
       ...(added?.ids.map(id=>({id,min:1,max:1,chance:added.chance,fixedRate:true}))||[]),
       ...(element?[{id:element,min:1,max:1,chance:20000,fixedRate:true}]:[]),
       ...parasolDrops(map,spawn,template,boss),
+      ...(boss&&template?.kind==='L1Monster'&&!spawn.quest&&!spawn.decoration&&!spawn.arena&&moonGoddessBosses.get(map)===spawn.npcId?[moonGoddessDrop]:[]),
+      ...(manaStaffDrop.maps.has(map)&&spawn?.npcId===manaStaffDrop.npcId&&!spawn.resident&&!spawn.ally&&!spawn.bot
+        ?[{id:manaStaffDrop.id,min:manaStaffDrop.min,max:manaStaffDrop.max,chance:manaStaffDrop.chance,fixedRate:true}]:[]),
+      ...(map===radiantBlessingDrop.mapId&&spawn?.npcId===radiantBlessingDrop.npcId&&!spawn.resident&&!spawn.ally&&!spawn.bot
+        ?[{id:radiantBlessingDrop.id,min:radiantBlessingDrop.min,max:radiantBlessingDrop.max,chance:radiantBlessingDrop.chance,fixedRate:true}]:[]),
       ...(window.MonsterPetCollars?.drop(spawn)||[]),
       ...(window.ChristmasEvent?.drops(mob,template)||[]), // 聖誕活動：麋鹿之心
       ...(window.LevelQuests?.drops(mob)||[]) // 等級任務補的掉落（data/level-quests.js）

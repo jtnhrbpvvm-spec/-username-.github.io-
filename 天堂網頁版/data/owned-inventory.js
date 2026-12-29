@@ -38,7 +38,7 @@ window.OwnedInventory=(()=>{
  const clone=a=>JSON.parse(JSON.stringify(a)),level=()=>Number(window.activeCharacterLevel)||1;
  const slots=['weapon','weapon2','helm','armor','tshirt','pants','cloak','glove','boots','shield','necklace','belt','earring','ring1','ring2','ring3','ring4','talisman','talisman2','talisman3'];
  // 護身符欄位（2026-12-25）：欄位名稱就是道具類型，三種各一格。只有列在這裡的道具可以穿戴；護身符沒有鑲嵌孔。
- const wearableTalismans=new Set([21230]),isTalisman=item=>/^talisman[23]?$/.test(item?.type||''); // 21230 耶誕鈴鐺（talisman3）
+ const wearableTalismans=new Set([21230,600368]),isTalisman=item=>/^talisman[23]?$/.test(item?.type||''); // 耶誕鈴鐺、月亮女神的祈禱（talisman3）
  // 2026-11-17 右手欄：盾牌、臂甲（guarder，也放 shield 欄）或戰士的第二把單手斧（weapon2），三選一。臂甲可以配雙手武器。
  const isAxe=item=>item?.kind==='weapon'&&!item.twoHand&&/斧/.test(item.name||''),isGuarder=item=>item?.type==='guarder';
  function slotFor(item){if(item.kind==='weapon')return 'weapon';if(item.kind!=='armor')return null;if(isTalisman(item))return wearableTalismans.has(item.id)?item.type:null;return {helmet:'helm',shirt:'tshirt',T:'tshirt',gloves:'glove',amulet:'necklace',ring:'ring1',ring2:'ring1',guarder:'shield'}[item.type]||(['helm','armor','tshirt','pants','cloak','glove','boots','shield','necklace','belt','earring'].includes(item.type)?item.type:null)}

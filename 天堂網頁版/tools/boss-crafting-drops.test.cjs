@@ -30,11 +30,15 @@ advancedDrops([45642],40917,100000);advancedDrops([45643],40918,100000);
 advancedDrops([45645],40919,100000);advancedDrops([45644],40920,100000);
 const advancedMaterials=new Set([...advanced.values()].flat().map(([id])=>id));
 
-function verifyDrops(expected,normalIds=new Set()){
+function loadDropContext(){
  const c={console,activeCharacterLevel:80,Math:Object.create(Math),document:{addEventListener(){},head:{append(){}},createElement(){return {style:{},append(){},setAttribute(){}};}},panel(){},setInterval(){},setTimeout(){}};
  c.window=c;c.Math.random=()=>0;vm.createContext(c);
  const get=code=>vm.runInContext(code,c);
  for(const file of ['interface-catalog.js','item-use-data.js','db-native-catalog.js','giran-crafting-data.js','extra-doll-items.js','daily-items.js','card-pack-data.js','blessed-item-names.js','db-active-settings.js','level10-potion-data.js','awakening.js','weapon-blessing.js','oil-parasol-rules.js','monster-pet-collars.js','transform-cards-data.js','monster-action-index.js','morph-weapon-data.js','death-knight-layer-data.js','death-knight-original-data.js','original-polymorph-extra-data.js','island-monster-data.js','removed-npcs.js','dungeon-monster-data.js','custom-monster-frames.js','extra-transform-cards-data.js','aden-castle-bosses.js','native-npc-dialog-index.js','island-npc-service-data.js','player-skill-data.js','extra-class-skills.js','darkelf-skills.js','elf-skills-6.js','kill-reward-data.js','class-skill-drops.js','removed-items.js','player-progression.js','db-game-rules.js','item-effects.js','native-dungeon-maps.js','christmas-event.js'])vm.runInContext(fs.readFileSync(path.join(root,'data',file),'utf8'),c,{filename:file});
+ return {c,get};
+}
+function verifyDrops(expected,normalIds=new Set()){
+ const {c,get}=loadDropContext();
  const spawns=get('islandMonsterSpawns'),frames=get('islandMonsterFrames'),drops=get('killRewardData.drops'),groups=get('islandMonsterGroups'),templates=get('islandMonsterTemplates');
  // Match IslandMonsters.spawnPack: 西瑪 is a member of the 卡士伯 BOSS group.
  const spawned=spawns.flatMap(s=>[s,...(groups[s.group]?.members||[]).filter(([id,count])=>count>0&&templates[id]&&frames[templates[id].gfx]).map(([id])=>({...s,npcId:id,npc:templates[id]}))]);
@@ -85,4 +89,28 @@ test('製作稽核確認七種指定材料都有可取得來源',()=>{
  assert.deepEqual(report.blockedMaterials.filter(m=>advancedMaterials.has(m.id)),[]);
  const advancedRepaired=new Set([...Array.from({length:10},(_,i)=>236+i),247,255,...Array.from({length:10},(_,i)=>283+i),...Array.from({length:7},(_,i)=>954+i)]);
  assert.deepEqual(report.failed.filter(r=>advancedRepaired.has(r.recipeId)),[]);
+});
+
+test('月亮女神的祈禱：舊傲慢十個指定樓層首領固定3%，不受倍率影響',()=>{
+ const {c,get}=loadDropContext(),spawns=get('islandMonsterSpawns'),frames=get('islandMonsterFrames'),maps=get('window.NATIVE_DUNGEON_MAPS');
+ const expected=new Map([[110,45513],[120,45547],[130,45606],[140,45650],[150,45652],[160,45653],[170,45654],[180,45618],[190,45672],[200,45673]]);
+ const id=600368;
+ get('killRewardData.rates.RateDropItems=7;killRewardData.rates.WeekendRateDropItems=11');
+ for(const [map,npcId] of expected){
+  const spawn=spawns.find(s=>s.mapId===map&&s.npcId===npcId&&s.boss&&s.count>0&&frames[s.npc.gfx]);
+  assert.ok(spawn&&maps[map],map+' must be an active boss map');
+  c.activeMapId=map;
+  const mob={spawn};
+  const info=c.PlayerProgression.dropInfo(mob).filter(d=>d.id===id);
+  assert.equal(info.length,1);assert.equal(info[0].key,'armor:600368');assert.equal(info[0].baseChance,30000);assert.equal(info[0].chance,30000);
+  assert.equal(info[0].min,1);assert.equal(info[0].max,1);
+  c.Math.random=()=>.029999;
+  assert.equal(c.PlayerProgression.roll(mob,{potionRate:1}).loot.filter(d=>d.key==='armor:600368').length,1);
+  c.Math.random=()=>.03;
+  assert.equal(c.PlayerProgression.roll(mob,{potionRate:1}).loot.some(d=>d.key==='armor:600368'),false);
+  for(const altered of [{mapId:3310},{mapId:4,arena:{}},{quest:true},{decoration:true},{npcId:999999},{mapId:map+1}])assert.equal(c.PlayerProgression.dropInfo({spawn:{...spawn,...altered}}).some(d=>d.id===id),false);
+  const ordinary=spawns.find(s=>s.mapId===map&&!s.boss&&s.npc?.kind==='L1Monster'&&!/BOSS/i.test(s.npc.name));
+  if(ordinary)assert.equal(c.PlayerProgression.dropInfo({spawn:ordinary}).some(d=>d.id===id),false);
+ }
+ assert.equal(spawns.filter(s=>!expected.has(s.mapId)||expected.get(s.mapId)!==s.npcId).some(s=>c.DBGameRules.extraDrops({spawn:s}).some(d=>d.id===id)),false);
 });
