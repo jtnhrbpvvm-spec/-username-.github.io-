@@ -137,7 +137,7 @@
 .character-choice img[src$="/elf-f-black-gold.png"],#creation-portrait[src$="/elf-f-black-gold.png"],.character-choice img[src$="/mage-art-f.jpg"],#creation-portrait[src$="/mage-art-f.jpg"]{object-fit:contain;object-position:center;mix-blend-mode:normal}
 .character-choice img.entry-selection-art{object-fit:contain;object-position:center bottom;mix-blend-mode:normal}
 @media (orientation:portrait) and (max-width:600px), (orientation:landscape) and (max-height:500px){
- .character-choice img.entry-selection-art,.character-choice img[src$="/mage-art-f.jpg"]{object-fit:cover}
+ .character-choice img.entry-selection-art,.character-choice img[src$="/mage-art-f.jpg"],.character-choice img[src$="/elf-f-black-gold.png"]{object-fit:cover}
 }
 
 #selection-screen .selected-attributes{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px}
