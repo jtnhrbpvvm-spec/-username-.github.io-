@@ -200,7 +200,7 @@ window.ArenaBattle=(()=>{
    mob.hp=Math.max(1,hp-pendingHp(no));battleForm(mob,fresh);
    const own=owner===r.seat;
    if(own!==mob.own){mob.own=own;mob.windup=null;mob.allyTarget=null;if(own){mob.sentKey=null;mob.alert=true;mob.ready=Math.max(mob.ready||0,t+300);}}
-   if(!own){mob.net=[x,y,dir];if(act)play(mob,act,t);}
+   if(!own){mob.net=[x,y,dir];if(act){if(act[0]!==mob.playedAct&&!mob.step)mob.heading=dir;play(mob,act,t);}} // 先轉向再出招，否則會用上一次的面向
    else if(act&&mob.sentAct===undefined)mob.playedAct=act[0];
    for(const [id,ms]of Object.entries(fx||{}))window.ClassBuffs?.mark(mob,id,ms,true);
   }

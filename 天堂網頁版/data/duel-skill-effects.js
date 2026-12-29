@@ -2,7 +2,7 @@
 // 和 santa-ki-effects.js 同一種用法：由 island-monsters.js 的 playKi 從出招開始播，e＝動作進度（0～1）。
 // 命中時點 HIT 要和 duel-bosses.js 兩招的 hit 一致。圖集與座標由 tools/duel-bosses/skills.py 產生（data/duel-skill-art.js）。
 window.DuelSkills=(()=>{
- const A=window.DUEL_SKILL_ART,TAIL=750,FIRE=.42,HIT={breath:.52,burst:.5,storm:.45,claw:.45,stars:.55,seal:.5,slam:.45},POSE='duel-dragon-breath-v2.webp',
+ const A=window.DUEL_SKILL_ART,TAIL=750,FIRE=.42,HIT={breath:.52,burst:.5,storm:.45,claw:.45,stars:.55,seal:.5,slam:.45,'girl-orb':.62,'girl-tornado':.55,'girl-heart':.55,'girl-circle':.55,'girl-blast':.62},POSE='duel-dragon-breath-v2.webp',
   POSES={breath:POSE,claw:'duel-dragon-skills-v3.webp',storm:'duel-dragon-skills-v3.webp',stars:'duel-mage-skills-v2.webp',seal:'duel-mage-skills-v2.webp',slam:'duel-mage-skills-v2.webp'},images={},
   SOUND={storm:'duel-dragon-storm',breath:'duel-dragon-breath',claw:'duel-dragon-claw'}; // 白龍放技能的吼聲（使用者 2026-12-27）：assets/combat-sound/，音量與開關跟著戰鬥音效
  const clamp=v=>Math.max(0,Math.min(1,v)),part=(e,a,b)=>clamp((e-a)/(b-a)),smooth=t=>t*t*(3-2*t);
@@ -89,7 +89,33 @@ window.DuelSkills=(()=>{
  function slam(pen,e,ms,x,y,tx,ty,s){
   const img=sheet('slam');if(!img)return;const alpha=part(e,.4,.46)*(1-part(e,.95,1.55));if(alpha>0)stamp(pen,img,'slam',tx,ty,s,alpha,{k:.3+.45*pop(e,.4,.72)});
  }
- const DRAW={breath,burst,storm,claw,stars,seal,slam};
+ // 魔導少女五招（使用者 2026-12-28 提供，每招 8 格，tools/dark-magician-girl/build.py 排成 4×2、每格 400）
+ // cell：第 n 格畫在 (x,y)，size＝遊戲內邊長，(cx,cy)＝圖內對準點；film：依時點表播放，前一格淡出、下一格淡入
+ function cell(pen,img,n,x,y,size,alpha,cx=.5,cy=.5){put(pen,img,[n%4*400,(n>>2)*400,400,400],x-size*cx,y-size*cy,size,size,alpha);}
+ function film(pen,img,e,first,at,x,y,size,cx,cy){
+  const i=at.findLastIndex(t=>e>=t);if(i<0||i===at.length-1)return;const q=part(e,at[i],at[i+1]),last=i===at.length-2;
+  cell(pen,img,first+i,x,y,size,(i?1:Math.min(1,q*4))*(last?1-q:1-part(q,.6,1)),cx,cy);if(!last)cell(pen,img,first+i+1,x,y,size,smooth(part(q,.4,.95)),cx,cy);
+ }
+ const wand=(x,y,s,h,up)=>[x+side(h)*(up?31:51)*s,y-(up?178:105)*s]; // 舉杖與前刺時的杖頭位置
+ // 杖頭蓄力 → 飛向目標 → 命中爆開。暗黑魔彈有自己的飛行圖，星光爆破用星旋飛過去
+ function bolt(pen,e,x,y,tx,ty,s,heading,ki){
+  const img=sheet(ki);if(!img)return;const orb=ki==='girl-orb',hit=HIT[ki],go=.49,[ux,uy]=wand(x,y,s,heading,true),[fx,fy]=wand(x,y,s,heading),TY=ty-42*s;
+  if(e<go){const m=smooth(part(e,.38,go)),k=part(e,.06,.4);film(pen,img,e,0,[.06,.26,.56],ux+(fx-ux)*m,uy+(fy-uy)*m,(60+80*k)*s);}
+  else if(e<hit){
+   const q=part(e,go,hit),X=fx+(tx-fx)*q,Y=fy+(TY-fy)*q;
+   if(orb){pen.save();pen.translate(X,Y);pen.rotate(Math.atan2(TY-fy,tx-fx));cell(pen,img,q<.5?2:3,0,0,170*s,1,.64,.49);pen.restore();}
+   else{pen.save();pen.translate(X,Y);pen.rotate(e*30);cell(pen,img,1,0,0,150*s,1);pen.restore();}
+  }else film(pen,img,e,orb?4:2,orb?[hit,.74,.92,1.12,1.4]:[hit,.7,.8,.92,1.06,1.22,1.42],tx,TY,(orb?250:280)*s);
+ }
+ function girlTornado(pen,e,ms,x,y,tx,ty,s){const img=sheet('girl-tornado');if(img)film(pen,img,e,0,[.24,.38,.5,.62,.76,.9,1.05,1.2,1.4],tx+Math.sin(ms/90)*3*s,ty+6*s,310*s,.5,.84);}
+ function girlCircle(pen,e,ms,x,y,tx,ty,s){const img=sheet('girl-circle');if(img)film(pen,img,e,0,[.14,.28,.42,.52,.62,.86,1.05,1.2,1.42],tx,ty,400*s,.495,.71);}
+ // 愛心爆裂：愛心在杖頭上長大，移到身前裂開，往四周爆散
+ function girlHeart(pen,e,ms,x,y,tx,ty,s,heading){
+  const img=sheet('girl-heart');if(!img)return;const [ux,uy]=wand(x,y,s,heading,true),m=smooth(part(e,.36,HIT['girl-heart'])),X=ux+(x-ux)*m,Y=uy+(y-80*s-uy)*m;
+  film(pen,img,e,0,[.08,.24,.4,.5,.6,.78,.98,1.18,1.42],X,Y,(110+90*part(e,.08,.45)+260*pop(e,.45,.75))*s,.5,.47);
+ }
+ const girlBolt=(pen,e,ms,x,y,tx,ty,s,heading,effect)=>bolt(pen,e,x,y,tx,ty,s,heading,effect.ki);
+ const DRAW={breath,burst,storm,claw,stars,seal,slam,'girl-orb':girlBolt,'girl-blast':girlBolt,'girl-tornado':girlTornado,'girl-circle':girlCircle,'girl-heart':girlHeart};
  function draw(pen,effect,elapsed,x,y,tx,ty,scale){pen.save();pen.imageSmoothingEnabled=true;DRAW[effect.ki](pen,elapsed/effect.cast,elapsed,x,y,tx,ty,scale,effect.heading,effect);pen.restore();}
  return {draw,preload,roar,SOUND,side,duration:cast=>cast+TAIL,kinds:Object.keys(DRAW),HIT,POSE,POSES,flip};
 })();
