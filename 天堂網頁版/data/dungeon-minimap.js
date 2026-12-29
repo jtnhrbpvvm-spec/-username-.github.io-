@@ -5,13 +5,14 @@
 //  樓梯：DB dungeon 表的出入口（DungeonPortals.sources）在地監裡沒有樓梯圖時看不出位置，地上畫一圈發光法陣＋目的地名稱，踩上去就傳送。
 //  載入順序：reference-hud.js（paintMini）、dungeon-portals.js、dungeon-minimaps.js 之後。
 (()=>{
- const images=new Map(),img=id=>{if(!images.has(id)){const i=new Image();i.onload=()=>{if(dungeon()===id)paintMini();};i.src='assets/native-world/'+(DUNGEON_MINIMAPS[id][4]?'minimap-'+id+'.png':id+'/minimap.png?v=1');images.set(id,i);}return images.get(id);};
- const dungeon=()=>{const id=window.activeMapId||0;return id!==0&&id!==4&&window.DUNGEON_MINIMAPS?.[id]?id:null;};
+ const palace=id=>window.SwordPalaceMaps?.enabled&&window.SwordPalaceMaps.maps[id];
+ const images=new Map(),img=id=>{if(!images.has(id)){const i=new Image();i.onload=()=>{if(dungeon()===id)paintMini();};i.src=palace(id)?window.SwordPalaceMaps.imageUrl(id):'assets/native-world/'+(DUNGEON_MINIMAPS[id][4]?'minimap-'+id+'.png':id+'/minimap.png?v=1');images.set(id,i);}return images.get(id);};
+ const dungeon=()=>{const id=window.activeMapId||0;return id!==0&&id!==4&&(palace(id)||window.DUNGEON_MINIMAPS?.[id])?id:null;};
  const MAIN={0:'說話之島',4:'大陸'},targetName=(m,x,y)=>{const p=window.DungeonPortals?.portalAt(m,x,y),t=p?.targets?.[0];if(!t)return '出口';return MAIN[t[0]]||window.NATIVE_DUNGEON_MAPS?.[t[0]]?.name||'出口';};
  const basePaint=paintMini;
  paintMini=function(){
   const id=dungeon();if(!id)return basePaint();
-  const w=mini.width,h=mini.height,view=getRenderedSceneView(),scale=w/3000,[mx,my,mw,mh]=DUNGEON_MINIMAPS[id],im=img(id);
+  const g=window.SwordPalaceMaps?.geometry,w=mini.width,h=mini.height,view=getRenderedSceneView(),scale=w/3000,[mx,my,mw,mh]=palace(id)?[g.imageX,0,g.imageW,g.imageH]:DUNGEON_MINIMAPS[id],im=img(id);
   mc.clearRect(0,0,w,h);mc.fillStyle='#0d0e0c';mc.fillRect(0,0,w,h);
   if(im.complete&&im.naturalWidth)mc.drawImage(im,w/2+(mx-view.px)*scale,h/2+(my-view.py)*scale,mw*scale,mh*scale);
   mc.fillStyle='#ffd25a';for(const [x,y]of window.DungeonPortals?.sources(id)||[]){const [px,py]=project(x,y),sx=w/2+(px-view.px)*scale,sy=h/2+(py-view.py)*scale;if(sx<-4||sy<-4||sx>w+4||sy>h+4)continue;mc.beginPath();mc.arc(sx,sy,3.2,0,Math.PI*2);mc.fill();}

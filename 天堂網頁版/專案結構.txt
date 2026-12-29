@@ -1030,3 +1030,7 @@ NPC 穿衣服（2026-11-13）：
 【2026-12-29 奇古獸強化值增加命中（v20261229h）】
 - PlayerAbilityRules.kiringkuHitChance(profile,mob,enchant)＝攻擊魔法命中＋每強化 2 加 5%，最後才限制在 5%～95%；island-combat.js 的奇古獸普通攻擊使用。
 - 攻擊魔法、傭兵的奇古獸（本來就必中）不變。角色能力視窗在裝備奇古獸時多一列「奇古獸命中修正」。測試 tools/kiringku-hit.test.cjs。
+
+【2026-12-30 女法師新立繪（v20261230a）】
+- 使用者提供的圖：assets/entry/mage-art-f.jpg（不進 git，需先上傳 Storage 的 tianmo-assets 再推送；待上傳副本 assets/_upload-mage-art/）。男法師維持 mage-m.png。
+- class-creation-data.js 法師 art:[null,'mage-art-f.jpg']，建角、選角、左上頭像、傭兵立繪共用；reference-hud.js faceCenters 為新圖臉部位置；entry-screens.css 電腦版完整顯示，手機選角填滿格子。

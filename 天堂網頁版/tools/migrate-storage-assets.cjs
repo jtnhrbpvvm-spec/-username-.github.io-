@@ -35,12 +35,14 @@ async function main(){
  const mode=process.argv[2]||'inventory';
  if(!['inventory','upload','verify'].includes(mode))throw Error('Use inventory, upload or verify.');
  const pirate=process.argv[3]==='--pirate-island';
- const tracked=pirate?[]:execFileSync('git',['ls-files','-z','--','assets/'],{cwd:root,maxBuffer:32*1024*1024})
+ const swordPalace=process.argv[3]==='--sword-palace';
+ const tracked=pirate||swordPalace?[]:execFileSync('git',['ls-files','-z','--','assets/'],{cwd:root,maxBuffer:32*1024*1024})
   .toString('utf8').split('\0').filter(Boolean);
- const all=pirate?await pirateAssets():tracked.length>2?tracked:readdirSync(path.join(root,'assets'),{recursive:true,withFileTypes:true})
+ const palaceFiles=[...Array.from({length:8},(_,i)=>'assets/region-background/'+(4001+i)+'/sword-palace.webp'),'assets/region-background/4001/sword-palace-overview.webp'];
+ const all=pirate?await pirateAssets():swordPalace?palaceFiles:tracked.length>2?tracked:readdirSync(path.join(root,'assets'),{recursive:true,withFileTypes:true})
   .filter(entry=>entry.isFile()).map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).split(path.sep).join('/'));
  const eligible=all.filter(file=>Object.hasOwn(types,path.extname(file).toLowerCase()));
- const selected=process.argv.slice(pirate?4:3);
+ const selected=process.argv.slice(pirate||swordPalace?4:3);
  if(selected.some(file=>!eligible.includes(file)))throw Error('Use asset paths relative to the game folder.');
  const files=selected.length?[...new Set(selected)]:eligible;
  const excluded=all.length-eligible.length;

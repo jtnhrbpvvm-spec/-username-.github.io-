@@ -1,6 +1,8 @@
 // Portable paid travel; destination images load before a single inventory/position save.
 window.PortableTeleport=(()=>{
- const routes=window.PORTABLE_TELEPORT_ROUTES||[],byId=new Map(routes.map(r=>[r.id,r]));
+ const routes=[...(window.PORTABLE_TELEPORT_ROUTES||[])];
+ if(window.SwordPalaceMaps?.enabled){const {x,y}=window.SwordPalaceMaps.maps[4001].spawn;routes.push({id:94001,name:'劍神宮・山門',group:'劍神宮',category:'dungeon',mapId:4001,x,y,price:0,minLevel:1,maxLevel:200,levels:[70,100],monsterDetails:[],monsters:[],drops:[]});}
+ const byId=new Map(routes.map(r=>[r.id,r]));
  const categories=[['village','村莊'],['field','外圍'],['island','島嶼'],['tower','高塔'],['dungeon','地監']];
  // 2026-11-22 島嶼／高塔／地監依 route.group 分組：點分組才列出樓層（只有一層的直接進詳細頁）
  let win=null,body=null,notice=null,tab='village',query='',selected=null,group=null,busy=false,session=0;

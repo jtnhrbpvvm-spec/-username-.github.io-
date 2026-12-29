@@ -48,6 +48,8 @@ const RegionBackground=(()=>{
  function mapData(id){
   if(dataCache.has(id))return dataCache.get(id);
   const entry={ready:false,value:null,error:null,promise:null};dataCache.set(id,entry);
+  const palace=window.SwordPalaceMaps;
+  if(palace?.enabled&&palace.regions[id]){entry.ready=true;entry.value=palace.regions[id];entry.promise=Promise.resolve(entry.value);return entry;}
   const descriptor=index?.maps[id];
   entry.promise=(!descriptor?Promise.reject(Error('這張地圖尚未轉換分區底圖。')):location.protocol==='file:'?new Promise((resolve,reject)=>{
    receivers.set(id,resolve);const script=document.createElement('script');script.src=base+descriptor.file+'.js';script.onload=()=>script.remove();script.onerror=()=>{receivers.delete(id);script.remove();reject(Error('分區地圖資料讀取失敗。'));};document.head.append(script);
@@ -111,9 +113,9 @@ const RegionBackground=(()=>{
   const required=visiblePages(data,v,128),shown=visiblePages(data,v,320),must=new Set(required);
   for(const page of shown){
    const file=pageFile(data,page,mask),item=image(file,must.has(page));wanted.add(file);
-   if(!item.ready){if(must.has(page)&&!item.failed)ready=false;continue;} // 讀取失敗的塊留空，不擋畫面
+   if(!item.ready){if(must.has(page)&&(!item.failed||data.swordPalace))ready=false;if(item.failed&&data.swordPalace)failed=true;continue;} // 舊地圖缺少分區時照舊；劍神宮不得在空白背景移動
    if(!nodes.has(file)){
-    const img=item.image;img.style.cssText='position:absolute;max-width:none;max-height:none;pointer-events:none;image-rendering:pixelated';img.dataset.regionX=page.x;img.dataset.regionY=page.y;img.style.left=(page.x-baseX)+'px';img.style.top=(page.y-baseY)+'px';img.style.width=page.w+'px';img.style.height=page.h+'px';root.append(img);nodes.set(file,img);
+    const img=item.image;img.style.cssText='position:absolute;max-width:none;max-height:none;pointer-events:none;image-rendering:'+(data.swordPalace?'auto':'pixelated');img.dataset.regionX=page.x;img.dataset.regionY=page.y;img.style.left=(page.x-baseX)+'px';img.style.top=(page.y-baseY)+'px';img.style.width=page.w+'px';img.style.height=page.h+'px';root.append(img);nodes.set(file,img);
    }
   }
   // Keep an old roof image until its replacement has decoded. Never swap in a blank page.
@@ -156,8 +158,10 @@ const RegionBackground=(()=>{
  }
  async function prepare(id,x,y){
   const data=await mapData(id).promise;await regionState(data,stateKey(data,x,y)).promise;
+  if(data.swordPalace&&!window.SwordPalaceMaps.walk(id,x,y))throw Error('劍神宮目的地不在可行走區域。');
   const box=game.getBoundingClientRect(),layout=viewportLayout(box.width,box.height),a=x-data.startX,b=y-data.startY,px=(a+b)*24+24,py=(b-a+data.width)*12,v={width:box.width,height:box.height,anchorY:layout.anchorY,zoom:layout.defaultZoom,px,py,ox:box.width/2-px*layout.defaultZoom,oy:box.height*layout.anchorY-py*layout.defaultZoom},state=stateAt(data,x,y),mask=new Set(state.hidden);
-  await Promise.all(visiblePages(data,v,128).map(page=>image(pageFile(data,page,mask),true).promise));
+  const loaded=await Promise.all(visiblePages(data,v,128).map(page=>image(pageFile(data,page,mask),true).promise));
+  if(data.swordPalace&&(!loaded.length||loaded.some(item=>!item?.ready)))throw Error('劍神宮場景素材尚未完成，未進行傳送。');
   for(const group of state.cover)for(const piece of data.groups[group]||[])image(id+'/'+piece.file);
   return true;
  }

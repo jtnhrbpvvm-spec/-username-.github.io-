@@ -1,0 +1,22 @@
+const {chromium}=require('C:/Users/User/AppData/Local/Python/pythoncore-3.15-64/Lib/site-packages/playwright/driver/package');
+const path=require('path'),fs=require('fs');
+(async()=>{const browser=await chromium.launch({headless:true,executablePath:'C:/Users/User/AppData/Local/ms-playwright/chromium-1254/chrome-win64/chrome.exe'});
+try{
+ const page=await browser.newPage({viewport:{width:1500,height:900},serviceWorkers:'block'});
+ const errs=[],failed=[];page.on('pageerror',e=>{errs.push(e.message);console.log('ERROR',e.message)});page.on('response',r=>{if(r.status()>=400&&failed.length<15)failed.push([r.status(),r.url().slice(-100)])});
+ await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8767')?r.continue():r.abort());
+ await page.goto('http://127.0.0.1:8767/',{waitUntil:'domcontentloaded',timeout:120000});
+ console.log('DOM');
+ await page.waitForFunction(()=>window.JnGameQA?.mobs?.length===2,{timeout:120000});
+ console.log('game',await page.evaluate(()=>({state:GameEntry.state,coords:[worldX,worldY],map:activeMapId,cloud:window.TmCloud?.enabled,mobs:JnGameQA.mobs.map(m=>({name:m.spawn.npc.name,coord:[m.x,m.y]})),view:getRenderedSceneView()})));
+ await page.waitForFunction(()=>JnGameQA.mobs.every(m=>m.lastDrawn?.sheet?.naturalWidth>0),{timeout:60000});
+ await page.waitForTimeout(2000);
+ const dir=path.resolve(__dirname,'../assets/sword-palace-compare/jianninger/compare-muse/game-test-output');fs.mkdirSync(dir,{recursive:true});
+ await page.screenshot({path:path.join(dir,'劍寧兒_遊戲實際畫面.png')});
+ console.log('screenshot saved',dir, 'failed',failed);
+ await page.evaluate(()=>JnGameQA.action('cast'));
+ await page.waitForTimeout(650);
+ await page.screenshot({path:path.join(dir,'劍寧兒_遊戲千里絕冰.png')});
+ console.log('cast',await page.evaluate(()=>JnGameQA.mobs.map(m=>({clip:m.action?.clip,art:m.lastDrawn?.file,fx:!!m.jnEffect}))));
+ console.log('errors=',errs);
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
