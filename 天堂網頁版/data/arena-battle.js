@@ -25,8 +25,9 @@ window.ArenaBattle=(()=>{
  function mark(mob,id,ms){if(Number.isFinite(ms)&&marks.length<40)marks.push([mob.spawn.arena.no,Number(id),Math.round(Math.max(1,Math.min(60000,ms)))]);}
  const SURE_AFTER=5; // 無限大戰打完第 5 關後（第 6 關起）怪物必定命中（使用者 2026-12-26）
  function create(row){
-  const [no,npcId,hp,max,x,y,dir]=row,base=islandMonsterTemplates[npcId];if(!base||!islandMonsterFrames[base.gfx])return null;
-  const power=state.world?Number(state.power)||1:1+.15*Math.max(0,state.stage-1)/4,boss=!!state.world&&no===1;
+  const [no,npcId,hp,max,x,y,dir]=row,original=islandMonsterTemplates[npcId],boss=!!state.world&&no===1;
+  const base=boss&&window.SwordPalaceArena?window.SwordPalaceArena.apply(npcId,original):original;if(!base||!islandMonsterFrames[base.gfx])return null;
+  const power=state.world?Number(state.power)||1:1+.15*Math.max(0,state.stage-1)/4;
   const spawn={spawnId:960000000+no,npcId,mapId:4,zone:state.world?'世界 BOSS':'無限大賽',...(boss?{boss:true}:{}),count:1,group:0,point:[x,y],random:[0,0],bounds:[33491,32721,33519,32748],heading:dir,respawn:[0,0],movement:60,arena:{no,power,sure:!state.world&&state.stage>SURE_AFTER},npc:{...base,hp:max,regeneration:base.regeneration&&{...base.regeneration,hp:0},aggressive:true}};
   const mob=IslandMonsters.addArena(spawn,x,y);mob.serverHp=hp;mob.homeX=33504;mob.homeY=32738;mobs.set(no,mob);if(boss)window.IslandMusic?.intro(base.intro||null,base.introLoop);return mob;
  }

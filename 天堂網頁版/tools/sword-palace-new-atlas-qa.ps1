@@ -47,6 +47,12 @@ function Select-Atlas([string]$Base,[string]$Retry,[int]$Cols,[int]$Rows,[bool]$
 $all=@()
 foreach($id in $chars.Keys) {
   $folder=Join-Path $Root $id; $sheets=@();$frames=@();$issues=@()
+  # Only substitute original failures, with a verified full-size source repair.
+  $repairMap=@{};$repairIndex=Join-Path $folder 'repair-index.json'
+  if(Test-Path -LiteralPath $repairIndex){
+    $index=Get-Content -LiteralPath $repairIndex -Raw -Encoding utf8|ConvertFrom-Json
+    if($index.id -eq $id){foreach($item in $index.repairs){if($item.pass){$repairMap["$($item.direction)/$($item.action)/$($item.frame)"]=$item}}}
+  }
   foreach($pair in $pairs.Keys) {
     $source=Join-Path $folder "normalized/atlas/$pair.png"
     if(!(Test-Path -LiteralPath $source)){$source=Join-Path $folder "atlas/$pair.png"}
@@ -61,13 +67,29 @@ foreach($id in $chars.Keys) {
         $w=[int][math]::Floor(($c+1)*$b.Width/8)-$x;$h=[int][math]::Floor(($r+1)*$b.Height/6)-$y
         $rect=[Drawing.Rectangle]::new($x,$y,$w,$h);$m=[PalaceAtlasQA]::Scan($b,$rect);$area=$w*$h
         $problems=@();if(!$alpha){$problems+='missing-alpha'};if($m[0]/$area -lt .20){$problems+='too-little-transparent-area'};if($m[1]/$area -lt .018){$problems+='empty-or-too-small'};if($m[3] -gt 0){$problems+='content-near-grid-boundary'}
-        $ok=$problems.Count -eq 0;if($ok){$pass++}
-        # Raw QA preview uses original pixels and does not invent or replace failed poses.
+        $ok=$problems.Count -eq 0
+        # Retain original cut tiles, including failed ones, for before/after review.
         $rel="qa-frames/$dir/{0}_{1:D2}.png" -f $action,$n
         $out=Join-Path $folder $rel;New-Item -ItemType Directory -Force -Path (Split-Path $out)|Out-Null
         $tile=$b.Clone($rect,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
         try {$tile.Save($out,[Drawing.Imaging.ImageFormat]::Png)}finally{$tile.Dispose()}
-        $frames+=@{direction=$dir;action=$action;frame=$n;file=$rel;pass=$ok;issues=$problems;bounds=@($m[4],$m[5],$m[6],$m[7]);size=@($w,$h)}
+        $frame=@{direction=$dir;action=$action;frame=$n;file=$rel;pass=$ok;issues=$problems;bounds=@($m[4],$m[5],$m[6],$m[7]);size=@($w,$h)}
+        $key="$dir/$action/$n"
+        if(!$ok -and $repairMap.ContainsKey($key)){
+          $repair=$repairMap[$key];$repairRel="repair-frames/$dir/{0}_{1:D2}.png" -f $action,$n
+          $repairPath=Join-Path $folder $repairRel
+          if($repair.file -eq $repairRel -and $repair.sourceEdgePixels -eq 0 -and $repair.sourceClearRatio -ge .20 -and (Test-Path -LiteralPath $repairPath) -and (Get-FileHash -LiteralPath $repairPath -Algorithm SHA256).Hash -eq $repair.sha256){
+            $rb=[Drawing.Bitmap]::new($repairPath)
+            try{
+              $rm=[PalaceAtlasQA]::Scan($rb,[Drawing.Rectangle]::new(0,0,$rb.Width,$rb.Height));$ra=$rb.Width*$rb.Height
+              if([Drawing.Image]::IsAlphaPixelFormat($rb.PixelFormat) -and $rb.Width -eq 181 -and $rb.Height -eq 181 -and $rm[0]/$ra -ge .20 -and $rm[1]/$ra -ge .018 -and $rm[3] -eq 0){
+                $frame.repair=@{source=$repair.sheet;sourceRect=$repair.sourceRect;sha256=$repair.sha256;originalFile=$rel;originalIssues=$problems}
+                $frame.file=$repairRel;$frame.pass=$true;$frame.issues=@();$frame.bounds=@($rm[4],$rm[5],$rm[6],$rm[7]);$frame.size=@($rb.Width,$rb.Height);$ok=$true
+              }
+            }finally{$rb.Dispose()}
+          }
+        }
+        if($ok){$pass++};$frames+=$frame
       }}
       $sheets+=@{pair=$pair;status='needs-visual-review';frames=48;passed=$pass;size=@($b.Width,$b.Height);alpha=$alpha;source=[io.path]::GetFileName($source)}
     }finally{$b.Dispose()}
@@ -116,6 +138,10 @@ foreach($id in $chars.Keys) {
   $manifest|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $folder 'manifest.json') -Encoding utf8
   $all+=$manifest
 }
+$tianchenManifest=Join-Path $Root 'tianchen/manifest.json'
+# Jian Tianchen is generated as single-direction 4x6 sheets by its own
+# importer. Retain its independently QA-checked manifest when rebuilding.
+if(Test-Path -LiteralPath $tianchenManifest){$all+=Get-Content -LiteralPath $tianchenManifest -Raw -Encoding utf8|ConvertFrom-Json}
 $json=$all|ConvertTo-Json -Depth 9 -Compress
 ('window.PALACE_NEW_ATLAS = '+$json+';')|Set-Content -LiteralPath (Join-Path $Root 'manifest.js') -Encoding utf8
 $all|ForEach-Object{[pscustomobject]@{name=$_.name;body=$_.bodyFrames;pass=$_.passedBody;effect=$_.fxFrames;effectPass=$_.passedFX}}|Format-Table -AutoSize

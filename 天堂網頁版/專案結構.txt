@@ -1071,3 +1071,9 @@ NPC 穿衣服（2026-11-13）：
 - data/map-overview.js 的「大陸全地圖」改用 assets/maps/aden-continent-v2.webp（2000×1125，不進 git，需上傳 Storage 的 assets/maps/）；讀不到時自動退回舊圖 aden-continent.webp，舊圖不可刪。
 - 圖上地名寫錯的部分已照舊圖更正後重寫。這張是示意圖，沒有遊戲座標；目前區域與小地圖仍用 mainland_south 的實際地形縮圖，玩家位置才會正確。
 - 測試 tools/map-overview-continent.test.cjs。
+
+【2026-12-30 亞丁大陸小地圖與目前區域高解析版（v20261230k）】
+- data/mainland-hd-map.js（MainlandHdMap，須在 reference-hud.js、map-overview.js 之前載入）提供圖塊繪製，記憶體最多留 16 塊。reference-hud.js 的 paintMini 與 map-overview.js 的目前區域先畫舊縮圖，再蓋上已載入的圖塊；讀不到時就維持舊縮圖。
+- 圖塊 assets/maps/mainland_hd/<列>_<欄>.webp 共 169 張（每張 768×384＝原始 6144×3072 像素，不進 git，需上傳 Storage 的 assets/maps/mainland_hd/）。
+- 大陸地形改動後執行 python tools/native-map/mainland-hd.py 重新產生（來源 assets/native-world/lite/4）。只有 Map 4 使用，說話之島與地監不變。
+- 測試 tools/mainland-hd-map.test.cjs。

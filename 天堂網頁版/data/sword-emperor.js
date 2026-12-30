@@ -28,8 +28,8 @@
   spell:{name,mp,reuse:0,duration:0,damage,range:radius,target,action:19,gfx:0,gfx2:0}
  });
  // Initial balance proposal: the ultimate becomes available below 60% HP, not every attack.
- const level=180,hp=1200000;
- islandMonsterTemplates[ID]={name:'[BOSS] 劍帝・軒轅無敵',kind:'L1Monster',gfx:ID,level,hp,mp:8000,ac:-125,
+ const level=180,hp=20000000;
+ islandMonsterTemplates[ID]={name:'[BOSS] 劍帝・軒轅無敵',kind:'L1Monster',gfx:ID,level,hp,mp:8000,ac:-200,
   str:90,con:80,dex:70,wis:80,int:90,mr:160,exp:10000,ranged:3,walk:600,attack:1040,cast:2400,
   poison:0,paralysis:0,aggressive:true,agroSosc:true,agroCoi:true,family:'',familyAggro:0,damageReduction:0,
   regeneration:{hp:0,hpMs:3000,mp:500,mpMs:5000},skills:[

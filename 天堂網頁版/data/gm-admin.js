@@ -256,6 +256,15 @@ for(const [name,rows]of [['npc',WORLD_BOSS_LIST.boss],['minionNpc',WORLD_BOSS_LI
  if(name==='minionNpc')worldField(name).add(new Option('不放小怪','0'));
  for(const [id,label,level,hp]of rows)worldField(name).add(new Option(label+'（Lv.'+level+'，血量 '+hp.toLocaleString()+'）',id));
 }
+const swordPalacePending=window.SwordPalaceArena?.pending()||[];
+if(swordPalacePending.length){
+ const group=document.createElement('optgroup');group.label='劍神宮（素材及實戰待驗收）';group.disabled=true;
+ for(const [id,label,level,hp]of swordPalacePending){
+  const p=window.SwordPalaceArena.profiles[id],option=new Option(label+'（Lv.'+level+'，HP '+hp.toLocaleString()+'，MP '+p.mp.toLocaleString()+'，AC '+p.ac+'，MR '+p.mr+'）','pending-'+id);
+  option.disabled=true;group.append(option);
+ }
+ worldField('npc').append(group);
+}
 function worldHint(){const row=worldNames.get(Number(worldField('npc').value));document.querySelector('#world-boss-hint').textContent=row?'原本血量 '+row[3].toLocaleString()+'。這是全服一起扣的血量，建議依參加人數調高。'+(row[0]===990901?'攻擊 1 倍時，中等防禦的玩家大約每下：普攻 170、連環掌 520、降龍掌與陰陽旋風 240、禮物雨 280；變身後再乘：爆衣 1.5、賽亞老人1 2、賽亞老人2 2.5、賽亞老人3 3、終極 5 倍。':''):'';}
 worldField('npc').onchange=()=>{const row=worldNames.get(Number(worldField('npc').value));if(row)worldField('hp').value=row[3];worldHint();};
 worldField('minionNpc').onchange=()=>{const row=worldNames.get(Number(worldField('minionNpc').value));worldField('minionCount').value=row?Math.max(1,Number(worldField('minionCount').value)||10):0;if(row)worldField('minionHp').value=row[3];};
@@ -267,7 +276,7 @@ function numberWorldNext(){
 }
 function worldNextRow(boss){
  const label=(text,input)=>worldNode('label',{textContent:text},input),pick=worldNode('select',{className:'next-npc'}),hp=worldNode('input',{className:'next-hp',type:'number',required:true,min:1,max:1000000000000,step:1}),power=worldNode('input',{className:'next-power',type:'number',required:true,min:.1,max:20,step:.1,value:boss?.power??1});
- for(const o of worldField('npc').options)pick.add(new Option(o.textContent,o.value));
+ for(const o of worldField('npc').options)if(!o.disabled)pick.add(new Option(o.textContent,o.value));
  if(boss)pick.value=boss.npc;const base=()=>worldNames.get(Number(pick.value))?.[3]||1;hp.value=boss?.hp??base();pick.onchange=()=>{hp.value=base();};
  const up=worldNode('button',{type:'button',className:'up',textContent:'往前移'}),drop=worldNode('button',{type:'button',textContent:'移除'});
  const box=worldNode('section',{className:'world-prize world-next'},worldNode('b',{}),label('BOSS',pick),worldNode('div',{className:'world-boss-pair'},label('全服共用血量',hp),label('攻擊力倍率（1＝原本）',power)),worldNode('div',{className:'world-boss-actions'},up,drop));

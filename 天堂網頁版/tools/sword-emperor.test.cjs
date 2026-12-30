@@ -11,7 +11,7 @@ function setup(){
   IslandMonsters:{playEffect(){},playKi(kind,m,x,y,now,ms){c.calls.push([kind,ms]);}},calls:[],damage:0,
   performance:{now:()=>1000},Image:class{constructor(){this.complete=true;this.naturalWidth=1448;}}};
  c.window=c;vm.createContext(c);
- for(const f of ['sword-emperor-art','sword-emperor','sword-emperor-release','world-boss-list','native-combat-rules','boss-combat','island-npc-ai'])vm.runInContext(read('data/'+f+'.js'),c);
+ for(const f of ['sword-palace-arena','sword-emperor-art','sword-emperor','sword-emperor-release','world-boss-list','native-combat-rules','boss-combat','island-npc-ai'])vm.runInContext(read('data/'+f+'.js'),c);
  vm.runInContext('Math.random=()=>0',c);
  return c;
 }
@@ -47,7 +47,11 @@ test('real NPC AI: health gates, range, exact impact timing, damage, MP and cool
 test('release protection, data load order and GM entry metadata',()=>{
  const c=setup();assert.ok(!c.WORLD_BOSS_LIST.boss.some(r=>r[0]===990943));
  c.SWORD_EMPEROR_RELEASE.enabled=true;vm.runInContext(read('data/world-boss-list.js'),c);
- assert.deepEqual(Array.from(c.WORLD_BOSS_LIST.boss.find(r=>r[0]===990943)),[990943,'劍帝・軒轅無敵',180,1200000]);
+ assert.deepEqual(Array.from(c.WORLD_BOSS_LIST.boss.find(r=>r[0]===990943)),[990943,'劍帝・軒轅無敵',180,20000000]);
+ assert.equal(c.SwordPalaceArena.pending().length,5);
+ c.SWORD_EMPEROR_RELEASE.arenaReadyIds=[148338];vm.runInContext(read('data/world-boss-list.js'),c);
+ assert.deepEqual(Array.from(c.WORLD_BOSS_LIST.boss.find(r=>r[0]===148338)),[148338,'劍尊・劍寧兒',110,3000000]);
+ assert.equal(c.WORLD_BOSS_LIST.boss.some(r=>r[0]===148339),false);
  const html=read('index.html'),gm=read('gm.html');
  assert.ok(html.indexOf('data/duel-bosses.js')<html.indexOf('data/sword-emperor-art.js')&&html.indexOf('data/sword-emperor-art.js')<html.indexOf('data/sword-emperor.js'));
  assert.ok(gm.indexOf('data/sword-emperor-release.js')<gm.indexOf('data/world-boss-list.js'));

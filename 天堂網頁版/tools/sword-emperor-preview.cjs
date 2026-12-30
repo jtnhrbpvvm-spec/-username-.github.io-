@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   // Only the network boundary is simulated. All client UI, combat, rendering and sync are original game code.
   const local={id:'sword-emperor-local-only',seat:0,character:window.activeCharacterId,world:true};
   window.Colosseum={...window.Colosseum,battle:local};
-  window.__emperorTest={serverHp:1200000,owner:1,action:null,sent:[],hits:[],frames:[],lastDamage:0};
+  window.__emperorTest={serverHp:20000000,owner:1,action:null,sent:[],hits:[],frames:[],lastDamage:0};
   const q=window.__emperorTest,damage=CharacterActions.damage;
   CharacterActions.damage=function(n,...args){const before=hp,result=damage.call(this,n,...args);q.hits.push({n,before,after:hp,at:movementTime(),clip:ArenaBattle.mobs[0]?.action?.clip,owner:q.owner});return result;};
   const draw=CanvasRenderingContext2D.prototype.drawImage;
@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   window.TmCloud.worldSync=async d=>{
    q.sent.push(structuredClone(d));for(const [no,amount] of d.h||[])if(no===1)q.serverHp=Math.max(0,q.serverHp-amount);
    const next=(d.o||[]).find(o=>o[0]===1);if(next?.[4]&&q.owner===0)q.action=next[4];
-   return {n:d.n,rev:q.sent.length,world:true,power:1,stage:1,phase:'fight',left:900000,seat:0,best:0,mobs:[[1,990943,q.serverHp,1200000,33502,32737,4,q.owner,q.action,null]],players:[{seat:0,name:'劍帝測試',me:true,damage:1200000-q.serverHp}],mail:[]};
+   return {n:d.n,rev:q.sent.length,world:true,power:1,stage:1,phase:'fight',left:900000,seat:0,best:0,mobs:[[1,990943,q.serverHp,20000000,33502,32737,4,q.owner,q.action,null]],players:[{seat:0,name:'劍帝測試',me:true,damage:20000000-q.serverHp}],mail:[]};
   };
   // Disposable test only: enough HP to survive both spells, deterministic first eligible skill.
   maxHp=50000;hp=50000;stats();Math.random=()=>0;
@@ -39,7 +39,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  await page.evaluate(()=>{window.__emperorTest.owner=0;});
  await page.waitForFunction(()=>ArenaBattle.mobs[0]?.own);
  console.log('Boss drawn in actual arena');
- for(const [clip,phase] of [['emperor-array',1200000],['emperor-ultimate',600000]]){
+ for(const [clip,phase] of [['emperor-array',20000000],['emperor-ultimate',10000000]]){
   await page.evaluate(({clip,phase})=>{const q=window.__emperorTest,m=ArenaBattle.mobs[0];q.serverHp=phase;m.hp=phase;m.ready=0;m.windup=null;m.skillUse.clear();m.alert=true;m.angry=true;m.action=null;hp=50000;stats();},{clip,phase});
   await page.waitForFunction(clip=>ArenaBattle.mobs[0]?.action?.clip===clip,clip,{timeout:20000});
   await page.waitForTimeout(700);
@@ -56,7 +56,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
   console.log('Remote actor replay landed',clip);
  }
  // The actual damage API submits outgoing damage to the arena, whose simulated server confirms it.
- await page.evaluate(()=>IslandMonsters.damage(ArenaBattle.mobs[0],1000000));
+ await page.evaluate(()=>IslandMonsters.damage(ArenaBattle.mobs[0],20000000));
  await page.waitForFunction(()=>ArenaBattle.mobs[0]?.hp===0&&window.__emperorTest.serverHp===0,{},{timeout:15000});
  await page.waitForTimeout(450);await page.screenshot({path:path.join(out,'emperor-death.png')});
  const result=await page.evaluate(()=>({hits:window.__emperorTest.hits,worldRequests:window.__emperorTest.sent.length,casts:window.__emperorTest.sent.flatMap(d=>d.o||[]).map(o=>o[4]?.[1]).filter(Boolean),effectFiles:[...new Set(window.__emperorTest.frames.map(f=>f.url.split('/').at(-1)))],serverHp:window.__emperorTest.serverHp}));

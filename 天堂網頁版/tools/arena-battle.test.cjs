@@ -10,9 +10,36 @@ function start(){
   PlayerProgression:{roll:()=>({experience:9,loot:['道具']}),award:m=>awards.push(m.reward)},Colosseum:{battle:{id:'m',seat:0,character:'a'},quit(){},refresh(){}},
   row:[101,7,1000,1000,33505,32730,4,0,null,null],phase:'fight',stage:1,fail:false,
   TmCloud:{arenaSync:async d=>{sentLog.push(structuredClone(d));if(g.fail)throw Error('網路');return structuredClone({n:d.n,rev:5,stage:g.stage,phase:g.phase,left:9000,seat:0,best:0,mobs:[g.row],players:[{seat:0,name:'A',me:true,damage:0}]});}}};
- g.window=g;vm.createContext(g);vm.runInContext('Math.random=()=>roll',Object.assign(g,{roll:.5}));vm.runInContext(read('arena-battle.js'),g);
+ g.window=g;vm.createContext(g);vm.runInContext('Math.random=()=>roll',Object.assign(g,{roll:.5}));vm.runInContext(read('sword-palace-arena.js'),g);vm.runInContext(read('arena-battle.js'),g);
  return {g,sentLog,killed,awards,run:async(ms=400,n=1)=>{for(let i=0;i<n;i++){clock+=ms;tick();await new Promise(r=>setTimeout(r));}}};
 }
+test('劍神宮六位世界 BOSS：採核准數值、原始怪物不變、GM 自訂 HP 優先',async()=>{
+ const expected=[
+  [148338,110,3000000,6000,-150,145],
+  [148339,110,3000000,5000,-150,130],
+  [148340,120,5000000,5000,-170,120],
+  [148341,115,3000000,8000,-170,150],
+  [148345,150,10000000,8000,-180,155],
+  [990943,180,20000000,8000,-200,160]
+ ];
+ for(const [id,level,hp,mp,ac,mr]of expected){
+  const s=start(),{g}=s,sync=g.TmCloud.arenaSync;const original={...g.islandMonsterTemplates[7],level:1,ac:-10,mr:20};
+  g.islandMonsterTemplates[id]=original;
+  g.Colosseum.battle.world=true;g.IslandMonsters.preload=()=>{};
+  g.TmCloud.worldSync=async(...a)=>({...await sync(...a),world:true,power:1});
+  const gmHp=hp+10000;g.row=[1,id,gmHp,gmHp,33505,32730,4,0,null,null];
+  await s.run();const mob=g.ArenaBattle.mobs[0];const npc=mob.spawn.npc;
+  assert.deepEqual([npc.level,npc.hp,npc.mp,npc.ac,npc.mr],[level,gmHp,mp,ac,mr]);
+  assert.equal(mob.hp,gmHp);assert.equal(g.SwordPalaceArena.profiles[id].hp,hp);
+  assert.deepEqual([original.level,original.hp,original.mp,original.ac,original.mr],[1,100,0,-10,20]);
+  assert.equal(npc.skills,original.skills);
+ }
+ const s=start(),{g}=s,sync=g.TmCloud.arenaSync;
+ g.islandMonsterTemplates[148338]={...g.islandMonsterTemplates[7],level:1,ac:-10,mr:20};
+ g.row=[2,148338,100,100,33505,32730,4,0,null,null];g.Colosseum.battle.world=true;g.IslandMonsters.preload=()=>{};
+ g.TmCloud.worldSync=async(...a)=>({...await sync(...a),world:true,power:1});await s.run();
+ assert.equal(g.ArenaBattle.mobs[0].spawn.npc.level,1,'小怪不得套用活動 BOSS 數值');
+});
 test('傷害送後台；失敗用同一序號重送；死亡與經驗只看後台',async()=>{
  const s=start(),{g}=s;await s.run();const mob=g.ArenaBattle.mobs[0];assert.equal(mob.hp,1000);
  g.ArenaBattle.hit(mob,300);g.ArenaBattle.hit(mob,99999);assert.equal(mob.hp,1,'本機不會自行判定死亡');
