@@ -7,11 +7,12 @@ function setup(){
  c.window=c;vm.createContext(c);vm.runInContext(read('data/class-creation-data.js'),c);vm.runInContext(read('data/portrait-film.js'),c);
  return {c,screen,made,image:{classList:cls(),after(){}}};
 }
-test('只有女法師與女龍騎士使用影片，靜態立繪保留給頭像與傭兵',()=>{
+test('只有女法師、女龍騎士與女妖精使用影片，靜態立繪保留給頭像與傭兵',()=>{
  const {c}=setup(),F=c.PortraitFilm,R=c.CreationRules.classes;
  assert.equal(F.file(R.法師,1),'mage-film-f');assert.equal(F.file(R.法師,0),null);assert.equal(R.法師.art[1],'mage-art-f.jpg');
  assert.equal(F.file(R.龍騎士,1),'dragonknight-film-f');assert.equal(F.file(R.龍騎士,0),null);assert.equal(R.龍騎士.art[1],'dragonknight-art-f-v2.jpg');
- for(const [name,rule] of Object.entries(R))if(!['法師','龍騎士'].includes(name))for(const g of [0,1])assert.equal(F.file(rule,g),null);
+ assert.equal(F.file(R.妖精,1),'elf-film-f');assert.equal(F.file(R.妖精,0),null);assert.equal(R.妖精.art[1],'elf-f-black-gold.png');
+ for(const [name,rule] of Object.entries(R))if(!['法師','龍騎士','妖精'].includes(name))for(const g of [0,1])assert.equal(F.file(rule,g),null);
 });
 test('開始播放才蓋掉圖片，重複設定不重載，離開畫面暫停，換職業移除',()=>{
  const {c,screen,made,image}=setup(),F=c.PortraitFilm;
