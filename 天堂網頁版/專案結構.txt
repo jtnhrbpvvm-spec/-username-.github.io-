@@ -1077,3 +1077,8 @@ NPC 穿衣服（2026-11-13）：
 - 圖塊 assets/maps/mainland_hd/<列>_<欄>.webp 共 169 張（每張 768×384＝原始 6144×3072 像素，不進 git，需上傳 Storage 的 assets/maps/mainland_hd/）。
 - 大陸地形改動後執行 python tools/native-map/mainland-hd.py 重新產生（來源 assets/native-world/lite/4）。只有 Map 4 使用，說話之島與地監不變。
 - 測試 tools/mainland-hd-map.test.cjs。
+
+【2026-12-31 大陸全地圖紅箭頭（v20261231a）】
+- data/world-map-marker.js（WorldMapMarker，在 map-overview.js 之前載入）把遊戲座標換算成 aden-continent-v2.webp 上的位置。POINTS 是已知地點的對照表，換地圖圖檔時必須重新對照。
+- 亞丁大陸依座標換算；說話之島、遺忘之島、海賊島依島內比例換算；地監標在地面入口（由 DungeonPortals 往內找）；水晶洞穴、傲慢之塔、劍神宮為固定位置。圖上沒有的地區（底比斯、提卡爾、夢幻之島等）不顯示箭頭，下方文字說明。
+- 箭頭每 0.5 秒更新；退回舊圖時不顯示。測試 tools/world-map-marker.test.cjs。
