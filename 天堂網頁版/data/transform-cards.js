@@ -230,13 +230,14 @@ window.TransformCards = (() => {
     return bottoms[Math.floor(bottoms.length / 2)] - 1;
   }
   function loadAtlas(gfx, ext = 'webp') {
-    if (atlasCache.has(gfx)) return atlasCache.get(gfx);
+    const cached = atlasCache.get(gfx);
+    if (cached && !(cached.failed && performance.now() >= cached.retryAt)) return cached;
     const entry = {ready: false, data: null, url: 'assets/transform-walk/' + gfx + '.' + ext};
     atlasCache.set(gfx, entry);
     const img = new Image();
     Promise.all([transformAtlasIndex[gfx] || fetch('assets/transform-walk/' + gfx + '.json').then(r => r.json()), new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; img.src = entry.url; })])
       .then(([data]) => { entry.data = data; entry.size = img.naturalWidth; entry.ground = atlasGround(data); entry.ready = true; if (window.activeTransformCard?.wk === gfx) refreshCharacter(); })
-      .catch(() => { entry.failed = true; });
+      .catch(() => { entry.failed = true; entry.retryAt = performance.now() + 10000; }); // 失敗後隔 10 秒再試
     return entry;
   }
   // 天堂走路幀本身帶「走一格」的位移；遊戲已經在移動人物，畫面要把這段位移扣掉才不會滑一下再跳回。

@@ -63,16 +63,29 @@ const MonsterActions = (() => {
     for (const dir of Object.keys(directions)) for (const frame of get(gfx, dir, 'walk', weapon) || []) load(frame[0]);
   }
   const duration = frames => frames?.reduce((total, frame) => total + frame[5], 0) || 0;
+  // 下載失敗的圖不能永遠留著（會變成靜止圖滑步）：還要用到時隔 3、6、12…最多 60 秒再試一次
+  const failures = new Map();
+  function failed(file) {
+    const tries = (failures.get(file)?.tries || 0) + 1;
+    failures.set(file, {tries, retryAt: performance.now() + Math.min(60000, 3000 * 2 ** (tries - 1))});
+  }
   function load(file) {
+    if (failures.has(file) && performance.now() >= failures.get(file).retryAt) {
+      failures.get(file).retryAt = Infinity;
+      loaded.delete(file);
+    }
     if (!loaded.has(file)) {
       const image = new Image();
       loaded.set(file, image);
+      image.onload = () => failures.delete(file);
+      image.onerror = () => failed(file);
       if (file !== 'dk-original-11618-0.webp') {
         image.src = asset(file);
         return image;
       }
       // 原始雷光圖集以黑底作加色混合。先轉為透明像素，避免瀏覽器合成時露出黑邊。
       const source = new Image();
+      source.onerror = () => failed(file);
       source.onload = () => {
         const canvas = document.createElement('canvas');
         canvas.width = source.naturalWidth;

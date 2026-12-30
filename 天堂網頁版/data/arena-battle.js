@@ -39,7 +39,7 @@ window.ArenaBattle=(()=>{
   const id=w.list[w.no],next=islandMonsterTemplates[id];hits.delete(1);window.IslandMusic?.intro(null);
   say('擊敗「'+bossName(w.list[w.no-1])+'」！'+Math.ceil(w.next/1000)+' 秒後出現下一隻：'+bossName(id)+'。');window.toast?.('下一隻：'+bossName(id));
   // 倒數時先下載下一隻的圖，出場時不會空白
-  if(next){const frames=Object.values(islandMonsterFrames[next.gfx]||{}).flat();for(const file of new Set(frames.filter(f=>f[9]).map(f=>f[0])))IslandMonsters.warm(file,false,next.gfx);IslandMonsters.preload([...new Set(frames.filter(f=>!f[9]).map(f=>f[0]))].slice(0,12));window.DuelSkills?.preload(next);}
+  if(next){const frames=Object.values(islandMonsterFrames[next.gfx]||{}).flat();for(const file of new Set(frames.filter(f=>f[9]).map(f=>f[0])))IslandMonsters.warm(file,false,next.gfx);IslandMonsters.preload([...new Set(frames.filter(f=>!f[9]).map(f=>f[0]))].slice(0,12));window.DuelSkills?.preload(next);window.SwordEmperorSkills?.preload(next);}
  }
  // 變身型態（範本的 battle，可多階段、依 hp 由高到低排，例如功夫聖誕老人）：血量剩 hp% 以下換外觀。每個人都看後台血量判斷，不需另外同步；變身後不會變回來
  function battleForm(mob,fresh){
@@ -77,6 +77,7 @@ window.ArenaBattle=(()=>{
   // also decode them into the monster sprite cache.
   if(screen)for(const gfx of gfxs)if(NPC_EFFECT_DATA[gfx]?.attribute===8)window.NpcEffectRenderer.preload(gfx,null,false);
   window.DuelSkills?.preload(mob.spawn.npc);
+  window.SwordEmperorSkills?.preload(mob.spawn.npc);
  }
  // 無限大戰掉落表（使用者 2026-12-25）：[道具,機率,最少,最多]。站著的玩家各抽各的；每 4 關的第 4 關是 BOSS。世界 BOSS 不掉
  const DROPS=[

@@ -652,7 +652,7 @@ const IslandMonsters = (() => {
   }
   // 功夫聖誕老人的龍拳／龜派氣功／元氣彈（santa-ki-effects.js）：從 BOSS 畫到目標，畫在人物上層
   function cancelKi(mob){for(let i=effects.length;i--;)if(effects[i].ki&&effects[i].mob===mob)effects.splice(i,1);} // 招式被變身中斷
-  const kiArt=kind=>[window.SantaKi,window.DuelSkills].find(art=>art?.kinds.includes(kind)); // 白龍吐息、暗晶魔爆在 duel-skill-effects.js
+  const kiArt=kind=>[window.SantaKi,window.DuelSkills,window.SwordEmperorSkills].find(art=>art?.kinds.includes(kind)); // 原創 BOSS 獨立技能特效
   function playKi(kind,mob,tx,ty,now,cast){
     const art=kiArt(kind);if(!art||!window.activeCharacterId)return;
     art.roar?.(kind);

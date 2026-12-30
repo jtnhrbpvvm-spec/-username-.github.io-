@@ -1040,3 +1040,7 @@ NPC 穿衣服（2026-11-13）：
 - 左上頭像與傭兵立繪仍用 art 的靜態圖 mage-art-f.jpg。
 - 影片由使用者提供（448×640），已去聲音並把頭尾淡接。assets/entry/mage-film-f.mp4、mage-film-f.jpg 不進 git，需先上傳 Storage 的 tianmo-assets 再推送；待上傳副本 assets/_upload-mage-film/。
 - 測試 tools/portrait-film.test.cjs。
+
+【2026-12-30 變身圖下載失敗自動重試（v20261230f）】
+- 玩家回報「戰將艾莉絲」不會跑：動作資料沒有改過，原因是圖片下載失敗一次後不再重試，畫面停在 transform-anim 的單張靜止圖滑步。
+- monster-actions.js load()：失敗後仍需要時隔 3、6、12…最多 60 秒重試（怪物、其他玩家變身共用）；transform-cards.js loadAtlas()：失敗後隔 10 秒重試。測試 tools/morph-image-retry.test.cjs。
