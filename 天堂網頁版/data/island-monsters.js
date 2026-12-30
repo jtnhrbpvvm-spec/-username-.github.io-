@@ -369,6 +369,10 @@ const IslandMonsters = (() => {
       if(frames){let elapsed=Math.max(0,now-mob.death.start),index=0;while(index<frames.length-1&&elapsed>=frames[index][5])elapsed-=frames[index++][5];return [now>=mob.death.end?(frames.findLast(f=>f[3]>1&&f[4]>1)||frames[index]):frames[index],[0,0]];}
     }
     const action=mob.action&&now<mob.action.end?mob.action:null;
+    // The Emperor's hit-reaction is cosmetic; never interrupts an attack or spell windup.
+    if(!action&&!mob.step&&mob.spawn.npc.gfx===window.SwordEmperorSkills?.id&&now-(mob.emperorHitAt??-Infinity)<400){
+      const hit=clips[prefix+'hit'];if(hit?.length)return [hit[Math.min(hit.length-1,Math.floor((now-mob.emperorHitAt)/100))],[0,0]];
+    }
     const flight=clips[prefix+'fly'];
     if(flight&&(mob.step||!action)){
       const beat=((now+mob.phase)/(flight.length*flight[0][5]))%1;
@@ -655,6 +659,7 @@ const IslandMonsters = (() => {
   const kiArt=kind=>[window.SantaKi,window.DuelSkills,window.SwordEmperorSkills].find(art=>art?.kinds.includes(kind)); // 原創 BOSS 獨立技能特效
   function playKi(kind,mob,tx,ty,now,cast){
     const art=kiArt(kind);if(!art||!window.activeCharacterId)return;
+    if(art===window.SwordEmperorSkills)art.preload(mob.spawn.npc);
     art.roar?.(kind);
     effects.push({ki:kind,mob,x:mob.x,y:mob.y,to:[tx,ty],heading:mob.heading,cast,start:now,duration:art.duration(cast),owner:window.activeCharacterId,map:window.activeMapId||0});
   }
@@ -756,6 +761,7 @@ const IslandMonsters = (() => {
   function supportOk(mob){return !!mob&&!mob.spawn.decoration&&mob.hp>0&&mobs.includes(mob)&&(mob.spawn.mapId||0)===(window.activeMapId||0)&&!mob.fp?.hidden&&!mob.fp?.vanish;}
   function setSupport(mob){if(mob&&!supportOk(mob))mob=null;const changed=support!==mob;support=mob;redrawSoon();if(changed)window.toast?.(mob?'輔助目標：'+(mob.fp?.name||mob.spawn.npc.name)+'（治癒／增益會放在對方身上，按 SELF 切回自己）':'輔助目標：自己');return true;}
   function markDead(mob,at=movementTime(),respawnAt=null){
+    if(mob.spawn.npc.gfx===window.SwordEmperorSkills?.id)cancelKi(mob);
     if(mob.petGrowthAttackers)globalThis.Summons?.growPets?.(mob); // 傭兵、隊友收尾時，寵物也有經驗
     globalThis.ClassBuffs?.clearTarget?.(mob);
     const frames=islandMonsterFrames[mob.spawn.npc.gfx]?.['d'+mob.heading+'/death']||islandMonsterFrames[mob.spawn.npc.gfx]?.['d0/death'];
@@ -775,7 +781,7 @@ const IslandMonsters = (() => {
   function damageNumber(mob,amount,weaponStrike){if(!window.DamageNumbers)return;const t=movementTime(),crit=t<(mob.magicCriticalUntil||0)&&mob.magicCriticalUntil!==mob.critNumberAt;if(crit)mob.critNumberAt=mob.magicCriticalUntil;DamageNumbers.add(mob,amount,weaponStrike?'weaponStrike':crit?'crit':'hit');}
   function damage(mob,amount,{weaponStrike,magic}={}){
     if(!mob?.hp||mob.spawn.decoration||!Number.isFinite(amount)||amount<=0)return;if(mob.enchantVuln?.until>movementTime())amount*=1+mob.enchantVuln.pct/100; /* BOSS 附魔：傑尼斯女王蛛毒易傷 */amount=Math.floor(amount);if(!amount)return;
-    if(mob.spawn.arena){if(window.ArenaBattle?.hit(mob,amount)){IslandCombat.recordAttack?.(mob);damageNumber(mob,amount,weaponStrike);CombatSound.monsterHit(mob);redrawSoon();}return;} // 無限大賽：扣血由後台決定
+    if(mob.spawn.arena){if(window.ArenaBattle?.hit(mob,amount)){if(mob.spawn.npc.gfx===window.SwordEmperorSkills?.id)mob.emperorHitAt=movementTime();IslandCombat.recordAttack?.(mob);damageNumber(mob,amount,weaponStrike);CombatSound.monsterHit(mob);redrawSoon();}return;} // 無限大賽：扣血由後台決定
     if(mob.spawn.peer){if(window.ArenaBattle?.hitPeer(mob,amount,magic))CombatSound.monsterHit(mob);redrawSoon();return;} // 競技場真人：數字等對方實際扣血後顯示
     if(mob.spawn.bot){const before=mob.hp;window.FakePlayers?.hurt(mob,amount);if(mob.hp<before)damageNumber(mob,before-mob.hp,weaponStrike);redrawSoon();return;}
     // 商人、傳送師等 DB 沒有血量的常駐 NPC 不會受傷（強制攻擊只會揮空）；守衛、稻草人等有血量的照常扣血。

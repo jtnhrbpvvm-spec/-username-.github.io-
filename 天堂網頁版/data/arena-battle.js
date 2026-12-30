@@ -195,7 +195,7 @@ window.ArenaBattle=(()=>{
    if(!mob){if(hp<=0)continue;mob=create(row);if(!mob)continue;if(act)mob.playedAct=act[0];mob.seenAct=true;}
    if(!mob.hp)continue;
    keepArt(mob);
-   if(hp<mob.serverHp){const mine=mob.acked||0,others=mob.serverHp-hp-mine;if(others>0){window.DamageNumbers?.add(mob,others,'hit');}}
+   if(hp<mob.serverHp){const mine=mob.acked||0,others=mob.serverHp-hp-mine;if(others>0){if(mob.spawn.npc.gfx===window.SwordEmperorSkills?.id)mob.emperorHitAt=t;window.DamageNumbers?.add(mob,others,'hit');}}
    mob.acked=0;mob.serverHp=hp;mob.spawn.npc.hp=max;const fresh=!mob.met;mob.met=true;
    if(hp<=0){die(mob,r.stage===before?.stage);continue;}
    mob.hp=Math.max(1,hp-pendingHp(no));battleForm(mob,fresh);

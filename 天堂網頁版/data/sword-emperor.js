@@ -10,7 +10,8 @@
  for(const [heading,dir] of directions.entries())for(const [action,ms] of Object.entries(actions)){
   const list=ART.body[dir][action].map(([file,sx,sy,w,h,x,y])=>{
    nativeMonsterFiles.add(file);
-   return [file,-x,-y,w,h,ms,sx,sy,1448,[1,false]];
+   // A native 1x atlas uses its original image coordinates (HD cuts use local coordinates).
+   return [file,-x,-y,w,h,ms,sx,sy,1448];
   });
   clips[`d${heading}/${action}`]=list;
   if(action==='cast')for(const [i,kind] of kinds.entries()){
@@ -39,10 +40,11 @@
  const images=new Map();
  function sheet(kind){
   let entry=images.get(kind);
-  if(!entry){
+  if(!entry||entry.retryAt&&performance.now()>=entry.retryAt){
    const spec=ART.effects[kind===kinds[0]?'array':'ultimate'],image=new Image();image.decoding='async';
-   entry={image,spec};images.set(kind,entry);image.src='assets/skill-effects/'+spec.file;
-   image.onerror=()=>{if(images.get(kind)===entry)images.delete(kind);};
+   entry={image,spec};images.set(kind,entry);
+   image.onerror=()=>{entry.retryAt=performance.now()+30000;};
+   image.src='assets/skill-effects/'+spec.file;
   }
   return entry;
  }
