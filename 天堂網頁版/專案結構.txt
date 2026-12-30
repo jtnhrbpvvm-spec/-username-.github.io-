@@ -1061,3 +1061,13 @@ NPC 穿衣服（2026-11-13）：
 - 兩種來源：帳號封鎖（tm_account_trade_restrictions，系統自動、永久停用網路功能）、角色停用（tm_character_safety.disabled，GM 處置）。
 - 後台：tools/supabase/tianmo-gm-blocked-players.sql，tm_gm_blocked_players() 唯讀、限 GM，可重複執行。未執行時畫面顯示「後台尚未部署」。
 - 測試 tools/gm-blocklist.test.cjs。
+
+【2026-12-30 寵物欄篩選：使用中與 1～6 星（v20261230i）】
+- data/pet-collection.js 的 petFilter（type／used／star）三項可同時套用，再按一次取消，「全部」清除全部篩選；petShown 判斷是否顯示。按鈕括號內是該條件的總隻數。
+- 使用中＝本角色已召喚或已勾選出戰（含冷卻中）。篩選只影響顯示，吸收、晉級的來源仍看全部寵物。
+- 測試 tools/pet-filter.test.cjs。
+
+【2026-12-30 大陸全地圖換新圖（v20261230j）】
+- data/map-overview.js 的「大陸全地圖」改用 assets/maps/aden-continent-v2.webp（2000×1125，不進 git，需上傳 Storage 的 assets/maps/）；讀不到時自動退回舊圖 aden-continent.webp，舊圖不可刪。
+- 圖上地名寫錯的部分已照舊圖更正後重寫。這張是示意圖，沒有遊戲座標；目前區域與小地圖仍用 mainland_south 的實際地形縮圖，玩家位置才會正確。
+- 測試 tools/map-overview-continent.test.cjs。

@@ -183,7 +183,9 @@ window.PetCollection=(()=>{
   const timer=setInterval(()=>{if(owner!==window.activeCharacterId||window.gameFlowState!=='playing')box.close();},500);
   box.addEventListener('close',()=>{clearInterval(timer);box.remove();},{once:true});
  }
- let typeFilter='';
+ // 寵物欄篩選：類型、使用中、星級可同時套用，按「全部」清除
+ const petFilter={type:'',used:false,star:0};
+ const petShown=(filter,pet)=>(!filter.type||pet.type===filter.type)&&(!filter.used||pet.used)&&(!filter.star||pet.star===filter.star);
  function open(){
   if(window.gameFlowState!=='playing'||panel?.open)return;
   const owner=window.activeCharacterId;
@@ -202,7 +204,7 @@ window.PetCollection=(()=>{
    result.textContent=message;result.hidden=false;
    result.scrollIntoView?.({block:'nearest'});
   }
-  const updateButtons=[];
+  const updateButtons=[],filterButtons=[];
   let loading=Boolean(window.TmCloud?.signedIn),shopError='',busy=false;
   const render=()=>{
    updateButtons.length=0;
@@ -218,6 +220,10 @@ window.PetCollection=(()=>{
    // 出戰寵物排最前面：已召喚 → 已勾選出戰（含冷卻中）→ 其他，同組維持原順序
    const rank=p=>active(p.npcId)?0:team.includes(p.npcId)?1:2;
    pets.sort((a,b)=>rank(a)-rank(b));
+   // 使用中＝本角色已召喚或已勾選出戰（含冷卻中）
+   const statsOf=p=>p.shop?MythicPets.stats(p.npcId,p.profile):MonsterPetCollars.stats(p.npcId,p.profile);
+   const summary=pets.map(p=>{const s=statsOf(p);return {type:s.type,star:s.star||0,used:rank(p)<2};});
+   for(const update of filterButtons)update(summary);
    list.replaceChildren();
    if(loading)list.append(el('p','dc-muted','讀取商城寵物中…'));
    if(shopError){
@@ -225,10 +231,10 @@ window.PetCollection=(()=>{
     list.append(el('p','dc-muted',shopError),retry);
    }
    if(!pets.length&&!loading&&!shopError)list.append(el('p','dc-empty','尚未登記寵物。使用背包裡的寵物項圈即可登記。'));
-   for(const pet of pets){
-    const stats=pet.shop?MythicPets.stats(pet.npcId,pet.profile):
-     MonsterPetCollars.stats(pet.npcId,pet.profile);
-    if(typeFilter&&stats.type!==typeFilter)continue;
+   else if(pets.length&&!summary.some(p=>petShown(petFilter,p)))list.append(el('p','dc-empty','沒有符合篩選的寵物。'));
+   for(const [index,pet] of pets.entries()){
+    if(!petShown(petFilter,summary[index]))continue;
+    const stats=statsOf(pet);
     const card=el('article','dc-product'),action=el('button','dc-button');
     action.type='button';
     const updateButton=()=>{
@@ -407,18 +413,24 @@ window.PetCollection=(()=>{
    catch(error){shopError=error.message;}
    finally{loading=false;if(box.open)render();}
   }
-  const filter=el('div','pet-types');
-  for(const [value,text] of [['','全部'],['戰鬥型','戰鬥型'],['補助型','補助型']]){
+  const filter=el('div','pet-types'),starFilter=el('div','pet-types pet-star-types');
+  starFilter.setAttribute('role','group');starFilter.setAttribute('aria-label','依星級篩選');
+  // 再按一次已選的按鈕會取消該項篩選
+  function filterButton(row,text,pressed,match,toggle){
    const button=el('button','dc-button',text);
-   button.type='button';button.setAttribute('aria-pressed',String(typeFilter===value));
-   button.onclick=()=>{
-    typeFilter=value;
-    for(const other of filter.children)other.setAttribute('aria-pressed',String(other===button));
-    render();
-   };
-   filter.append(button);
+   button.type='button';button.onclick=()=>{toggle();render();};
+   filterButtons.push(summary=>{
+    button.setAttribute('aria-pressed',String(pressed()));
+    if(match)button.textContent=text+'（'+summary.filter(match).length+'）';
+   });
+   row.append(button);
   }
-  body.append(result,el('p','dc-notice','最多出戰 3 隻，每隻占用 6 點魅力。勾選出戰會啟用自動召喚，取消勾選會收回該隻寵物。'),filter,list);box.append(heading,body);game.append(box);panel=box;
+  filterButton(filter,'全部',()=>!petFilter.type&&!petFilter.used&&!petFilter.star,null,()=>Object.assign(petFilter,{type:'',used:false,star:0}));
+  filterButton(filter,'使用中',()=>petFilter.used,p=>p.used,()=>{petFilter.used=!petFilter.used;});
+  for(const type of ['戰鬥型','補助型'])filterButton(filter,type,()=>petFilter.type===type,null,()=>{petFilter.type=petFilter.type===type?'':type;});
+  for(let star=1;star<=MonsterPetCollars.maxStar;star++)
+   filterButton(starFilter,star+' 星',()=>petFilter.star===star,p=>p.star===star,()=>{petFilter.star=petFilter.star===star?0:star;});
+  body.append(result,el('p','dc-notice','最多出戰 3 隻，每隻占用 6 點魅力。勾選出戰會啟用自動召喚，取消勾選會收回該隻寵物。'),filter,starFilter,list);box.append(heading,body);game.append(box);panel=box;
   refresh=render;
   const timer=setInterval(()=>{
    if(window.gameFlowState!=='playing'||owner!==window.activeCharacterId){box.close();return;}

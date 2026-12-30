@@ -71,7 +71,8 @@
 .pet-title{position:relative;width:100%;text-align:center}
 .pet-stars{position:absolute;right:0;bottom:100%;color:#ffd23f;font-size:18px;line-height:1;letter-spacing:1px;text-shadow:0 0 6px #ff9d00,0 1px 2px #000}
 .pet-skill{color:#ffd76a;font-size:13px}
-.pet-types{display:flex;gap:8px;margin:0 0 10px}
+.pet-types{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.pet-star-types{gap:6px}.pet-star-types .dc-button{color:#ffd23f}
 .pet-types .dc-button{width:auto}
 .pet-types [aria-pressed="true"]{outline:2px solid #ffd76a}
 .pet-materials{display:grid;gap:6px;max-height:40vh;overflow:auto;margin:6px 0}
