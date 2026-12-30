@@ -77,14 +77,36 @@ foreach($id in $chars.Keys) {
   $fx=Join-Path $folder "normalized/atlas/$effectName.png"
   if(!(Test-Path -LiteralPath $fx)){$fx=Join-Path $folder "atlas/$effectName.png"}
   $fx=Select-Atlas $fx (Join-Path $folder "normalized/atlas/$effectName-retry.png") 4 3 $true
+  $fx=Select-Atlas $fx (Join-Path $folder "normalized/atlas/$effectName-final.png") 4 3 $true
   if(Test-Path -LiteralPath $fx){
     $b=[Drawing.Bitmap]::new($fx)
     try{for($i=0;$i -lt 12;$i++){
       $r=[math]::Floor($i/4);$c=$i%4;$x=[int][math]::Floor($c*$b.Width/4);$y=[int][math]::Floor($r*$b.Height/3)
       $w=[int][math]::Floor(($c+1)*$b.Width/4)-$x;$h=[int][math]::Floor(($r+1)*$b.Height/3)-$y;$rect=[Drawing.Rectangle]::new($x,$y,$w,$h);$m=[PalaceAtlasQA]::Scan($b,$rect)
       $rel="qa-frames/$effectName/effect_{0:D2}.png" -f ($i+1);$out=Join-Path $folder $rel;New-Item -ItemType Directory -Force -Path (Split-Path $out)|Out-Null
-      $tile=$b.Clone($rect,[Drawing.Imaging.PixelFormat]::Format32bppArgb);try{$tile.Save($out,[Drawing.Imaging.ImageFormat]::Png)}finally{$tile.Dispose()}
-      $item=@{frame=$i+1;file=$rel;source=[io.path]::GetFileName($fx);pass=([Drawing.Image]::IsAlphaPixelFormat($b.PixelFormat) -and $m[1] -gt 30 -and $m[0]/($w*$h) -gt .20 -and $m[3] -eq 0)}
+      $tile=$b.Clone($rect,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+      $sourceName=[io.path]::GetFileName($fx)
+      $ok=([Drawing.Image]::IsAlphaPixelFormat($b.PixelFormat) -and $m[1] -gt 30 -and $m[0]/($w*$h) -gt .20 -and $m[3] -eq 0)
+      # Use the complete, separately generated fade-out sprite only for a failed last frame.
+      $end=Join-Path $folder 'normalized/atlas/effect-end.png'
+      if(!$ok -and $id -eq 'xuanyuan' -and $effectName -eq 'effect' -and $i -eq 11 -and (Test-Path -LiteralPath $end)){
+        $eb=[Drawing.Bitmap]::new($end);$candidate=[Drawing.Bitmap]::new($w,$h,[Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        try{
+          $g=[Drawing.Graphics]::FromImage($candidate)
+          try{
+            $g.Clear([Drawing.Color]::Transparent);$g.CompositingMode=[Drawing.Drawing2D.CompositingMode]::SourceCopy;$g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            # Smaller than the penultimate residual effect so the last frame reads as a fade, not a new burst.
+            $scale=.60*[math]::Min($w/$eb.Width,$h/$eb.Height);$dw=[int][math]::Floor($scale*$eb.Width);$dh=[int][math]::Floor($scale*$eb.Height)
+            $g.DrawImage($eb,[Drawing.Rectangle]::new([int][math]::Floor(($w-$dw)/2),[int][math]::Floor(($h-$dh)/2),$dw,$dh))
+          }finally{$g.Dispose()}
+          $cm=[PalaceAtlasQA]::Scan($candidate,[Drawing.Rectangle]::new(0,0,$w,$h));$em=[PalaceAtlasQA]::Scan($eb,[Drawing.Rectangle]::new(0,0,$eb.Width,$eb.Height))
+          if([Drawing.Image]::IsAlphaPixelFormat($eb.PixelFormat) -and $em[3] -eq 0 -and $em[0]/($eb.Width*$eb.Height) -gt .20 -and $cm[1] -gt 30 -and $cm[0]/($w*$h) -gt .20 -and $cm[3] -eq 0){
+            $tile.Dispose();$tile=$candidate;$candidate=$null;$m=$cm;$ok=$true;$sourceName='effect-end.png'
+          }
+        }finally{if($candidate){$candidate.Dispose()};$eb.Dispose()}
+      }
+      try{$tile.Save($out,[Drawing.Imaging.ImageFormat]::Png)}finally{$tile.Dispose()}
+      $item=@{frame=$i+1;file=$rel;source=$sourceName;pass=$ok;visiblePixels=$m[1];edgePixels=$m[3];clearRatio=[math]::Round($m[0]/($w*$h),4)}
       if($effectName -eq 'effect'){$effect+=$item}else{$ultimate+=$item}
     }}finally{$b.Dispose()}
   }

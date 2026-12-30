@@ -4,7 +4,7 @@ function creationRemaining(){if(!creationDraft)return 0;return 75-CreationRules.
 function updateCreation(){
  if(!creationDraft)return;const c=CreationRules.classes[creationDraft.role],total=CreationRules.keys.reduce((s,k)=>s+creationDraft.stats[k],0);
  document.querySelector('#creation-class-title').textContent=creationDraft.role;document.querySelector('#creation-intro').textContent=c.intro;
- const img=document.querySelector('#creation-portrait'),art=c.art?.[creationDraft.gender];img.src='assets/entry/'+(art||c.portraits[creationDraft.gender]);img.classList.toggle('creation-art',!!art);
+ const img=document.querySelector('#creation-portrait'),film=window.PortraitFilm?.file(c,creationDraft.gender),art=film?film+'.jpg':c.art?.[creationDraft.gender];img.src='assets/entry/'+(art||c.portraits[creationDraft.gender]);window.PortraitFilm?.set(img,film);img.classList.toggle('creation-art',!!art);
  document.querySelector('#creation-remaining').textContent=String(creationDraft.rolls);document.querySelector('#creation-total').textContent='能力合計 '+total+' / 75';
  for(const gender of [0,1]){
   const button=document.querySelector(gender?'#creation-female':'#creation-male');

@@ -1034,3 +1034,9 @@ NPC 穿衣服（2026-11-13）：
 【2026-12-30 女法師新立繪（v20261230a）】
 - 使用者提供的圖：assets/entry/mage-art-f.jpg（不進 git，需先上傳 Storage 的 tianmo-assets 再推送；待上傳副本 assets/_upload-mage-art/）。男法師維持 mage-m.png。
 - class-creation-data.js 法師 art:[null,'mage-art-f.jpg']，建角、選角、左上頭像、傭兵立繪共用；reference-hud.js faceCenters 為新圖臉部位置；entry-screens.css 電腦版完整顯示，手機選角填滿格子。
+
+【2026-12-30 女法師動態立繪（v20261230e）】
+- class-creation-data.js 職業可設 film:[男,女]（檔名不含副檔名）；data/portrait-film.js（class-creation-data.js 之後載入）在選角格與建角預覽播放 assets/entry/<film>.mp4，靜音循環，離開畫面就暫停。底圖用同名 .jpg（影片第一格），影片開始播放才換上，擋自動播放或失敗時停在底圖。
+- 左上頭像與傭兵立繪仍用 art 的靜態圖 mage-art-f.jpg。
+- 影片由使用者提供（448×640），已去聲音並把頭尾淡接。assets/entry/mage-film-f.mp4、mage-film-f.jpg 不進 git，需先上傳 Storage 的 tianmo-assets 再推送；待上傳副本 assets/_upload-mage-film/。
+- 測試 tools/portrait-film.test.cjs。
