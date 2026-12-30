@@ -1055,3 +1055,9 @@ NPC 穿衣服（2026-11-13）：
 - class-creation-data.js 妖精 film:[null,'elf-film-f']，播放方式與底圖樣式同女法師、女龍騎士。左上頭像與傭兵立繪仍用 art 的靜態圖 elf-f-black-gold.png，男妖精不變。
 - 影片由使用者提供（448×640），已去聲音並把頭尾淡接。assets/entry/elf-film-f.mp4、elf-film-f.jpg 不進 git，需先上傳 Storage 的 tianmo-assets 再推送；待上傳副本 assets/_upload-elf-film/（把裡面的 entry 資料夾拖進 bucket 的 assets 層）。
 - 測試 tools/portrait-film.test.cjs。
+
+【2026-12-30 GM 封鎖名單】
+- gm.html「封鎖名單」（#blocked-players），程式在 data/gm-admin.js（refreshBlocked／renderBlocked）：開啟抽屜時讀取，新到舊排列，可搜尋角色名稱、ID、原因；「查詢」按鈕帶入查詢玩家。只顯示，不在這裡解除。
+- 兩種來源：帳號封鎖（tm_account_trade_restrictions，系統自動、永久停用網路功能）、角色停用（tm_character_safety.disabled，GM 處置）。
+- 後台：tools/supabase/tianmo-gm-blocked-players.sql，tm_gm_blocked_players() 唯讀、限 GM，可重複執行。未執行時畫面顯示「後台尚未部署」。
+- 測試 tools/gm-blocklist.test.cjs。

@@ -20,6 +20,12 @@
  #online-player-list{list-style:none;margin:.6rem 0 0;padding:0;max-height:18rem;overflow:auto}
  #online-player-list li{padding:.5rem 0;border-top:1px solid #39434e;overflow-wrap:anywhere}
  #online-player-list strong{color:#f2d186}
+ #blocked-player-status:empty{display:none}
+ #blocked-players .gm-drawer-body{display:grid;gap:.7rem}
+ #blocked-player-list{list-style:none;margin:0;padding:0;max-height:32rem;overflow:auto}
+ #blocked-player-list li{display:grid;gap:.25rem;padding:.7rem 0;border-top:1px solid #39434e;overflow-wrap:anywhere}
+ #blocked-player-list b{color:#f2d186}#blocked-player-list small{color:#b8c0c9}
+ .blocked-actions{display:flex;flex-wrap:wrap;gap:.5rem}.blocked-actions button{min-height:44px}
  #funding fieldset,.funding-list{display:grid;gap:.6rem;min-width:0;border:none;padding:0}
  .funding-list div{display:grid;grid-template-columns:1fr 35% auto;gap:.3rem}
  #funding input,#funding textarea,#funding-form{min-width:0}
@@ -89,6 +95,16 @@
     <p id="online-player-status" role="status"></p>
     <button id="refresh-online-players" type="button">重新整理</button>
     <ul id="online-player-list"></ul>
+   </div>
+  </details>
+  <details id="blocked-players" class="gm-drawer" name="gm-tools">
+   <summary>封鎖名單 <span id="blocked-player-count"></span></summary>
+   <div class="gm-drawer-body">
+    <small>「帳號封鎖」由系統偵測到超過上限的資料時自動執行，永久停用該帳號所有角色的網路功能。「角色停用」由 GM 處置，可在「查詢玩家與裝備」解鎖。</small>
+    <label>搜尋<input id="blocked-player-filter" type="search" autocomplete="off" placeholder="角色名稱、角色 ID 或原因"></label>
+    <p id="blocked-player-status" role="status"></p>
+    <button id="refresh-blocked-players" type="button">重新整理</button>
+    <ul id="blocked-player-list"></ul>
    </div>
   </details>
   <details class="gm-drawer" name="gm-tools">
@@ -225,5 +241,5 @@
 <script src="data/world-boss-list.js?v=3"></script>
 <script src="data/invasion-client-transport.js?v=1"></script>
 <script src="data/gm-invasion-settings.js?v=2"></script>
-<script src="data/gm-admin.js?v=world-chain1-world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1-invasion2" defer></script>
+<script src="data/gm-admin.js?v=world-chain1-world-notify1-gift-enchant1-world-minutes1-world-boss2-defense1-gear-details1-stone-preview1-gift-id1-funds1-character-vitals1-character-safety1-gm-delivery1-online-safety1-broadcast-status1-mail-claim1-account-check-in2-online-players1-equipment-labels1-drawers1-diamond-mail1-quantity2-allitems1-talisman1-santa-power1-cardpack2-arena-boss-only1-invasion-settings1-invasion2-blocklist1" defer></script>
 </html>

@@ -126,6 +126,65 @@ async function refreshOnlinePlayers(){
 onlineDrawer.addEventListener('toggle',refreshOnlinePlayers);
 onlineRefresh.onclick=refreshOnlinePlayers;
 setInterval(()=>{if(!document.hidden)refreshOnlinePlayers();},30000);
+// 封鎖名單（tools/supabase/tianmo-gm-blocked-players.sql，唯讀）
+const blockedDrawer=document.querySelector('#blocked-players'),blockedList=document.querySelector('#blocked-player-list');
+const blockedCount=document.querySelector('#blocked-player-count'),blockedStatus=document.querySelector('#blocked-player-status');
+const blockedRefresh=document.querySelector('#refresh-blocked-players'),blockedFilter=document.querySelector('#blocked-player-filter');
+let blockedRequest=0,blockedRows=null;
+function blockedEntries(data){
+ const who=c=>(c.name||'（角色已刪除）')+(c.role?'｜'+c.role:'')+'｜ID '+(c.id??c.characterId);
+ return [
+  ...data.accounts.map(a=>({type:'帳號封鎖',by:a.auto?'系統自動':'GM',at:a.at,reason:a.reason,
+   lines:a.characters.length?a.characters.map(c=>who(c)+(c.id===a.characterId?'（觸發封鎖的角色）':'')):[who({characterId:a.characterId})],
+   name:(a.characters.find(c=>c.id===a.characterId)||a.characters[0])?.name})),
+  ...data.characters.map(c=>({type:'角色停用',by:'GM',at:c.at,reason:c.reason,lines:[who(c)],name:c.name}))
+ ].sort((a,b)=>new Date(b.at)-new Date(a.at));
+}
+function renderBlocked(){
+ if(!blockedRows)return;
+ const word=blockedFilter.value.normalize('NFKC').trim().toLowerCase();
+ const shown=blockedRows.filter(r=>!word||[r.type,r.reason,...r.lines].join('\n').normalize('NFKC').toLowerCase().includes(word));
+ blockedList.replaceChildren(...shown.map(r=>{
+  const line=document.createElement('li'),type=document.createElement('b'),info=document.createElement('small');
+  type.textContent=r.type+'（'+r.by+'）';
+  info.textContent='原因　'+r.reason+'\n時間　'+new Date(r.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'});
+  info.style.whiteSpace='pre-line';
+  line.append(type,...r.lines.map(text=>{const div=document.createElement('div');div.textContent=text;return div;}),info);
+  if(r.name){
+   const actions=document.createElement('div'),find=document.createElement('button');
+   actions.className='blocked-actions';find.type='button';find.textContent='查詢「'+r.name+'」';
+   find.onclick=()=>{search.elements.namedItem('name').value=r.name;search.closest('details').open=true;search.requestSubmit();};
+   actions.append(find);line.append(actions);
+  }
+  return line;
+ }));
+ const accounts=blockedRows.filter(r=>r.type==='帳號封鎖').length;
+ blockedCount.textContent='（'+blockedRows.length+'）';
+ blockedStatus.textContent=!blockedRows.length?'目前沒有封鎖的玩家。':
+  '帳號封鎖 '+accounts+' 筆｜角色停用 '+(blockedRows.length-accounts)+' 筆'+(word?'｜符合搜尋 '+shown.length+' 筆':'');
+}
+function resetBlocked(){
+ blockedRequest++;blockedRows=null;blockedRefresh.disabled=false;blockedFilter.value='';
+ blockedList.replaceChildren();blockedCount.textContent=blockedStatus.textContent='';
+}
+async function refreshBlocked(){
+ if(!token||!blockedDrawer.open||blockedRefresh.disabled)return;
+ const id=++blockedRequest;
+ blockedRefresh.disabled=true;blockedStatus.textContent='讀取封鎖名單…';
+ try{
+  const data=await rpc('tm_gm_blocked_players',{});
+  if(id!==blockedRequest)return;
+  blockedRows=blockedEntries(data);renderBlocked();
+ }catch(error){
+  if(id!==blockedRequest)return;
+  blockedRows=null;blockedCount.textContent='';blockedList.replaceChildren();
+  blockedStatus.textContent=/tm_gm_blocked_players/.test(error.message)?'封鎖名單後台尚未部署，請執行 tianmo-gm-blocked-players.sql。':
+   error.message==='TM_GM_REQUIRED'?'此帳號沒有 GM 權限。':error.message;
+ }finally{if(id===blockedRequest)blockedRefresh.disabled=false;}
+}
+blockedDrawer.addEventListener('toggle',refreshBlocked);
+blockedRefresh.onclick=refreshBlocked;
+blockedFilter.oninput=renderBlocked;
 function showError(error) {
  statusLine.textContent = error.message==='TM_GM_REQUIRED'?'此帳號沒有 GM 權限。':error.message;
 }
@@ -343,6 +402,7 @@ function logout() {
  resetFunding();
  resetWorldBoss();
  resetPackSale();
+ resetBlocked();
  invasionGM?.reset();
  token='';
  onlineRequest++;onlineRefresh.disabled=false;

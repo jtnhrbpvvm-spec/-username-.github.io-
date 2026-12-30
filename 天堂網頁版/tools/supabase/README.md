@@ -126,3 +126,7 @@ select public.tm_credit_wallet(
 ## 連續世界 BOSS
 
 重新執行 [tianmo-world-boss.sql](tianmo-world-boss.sql)，成功回報 `TM_WORLD_BOSS_V5`，可重複執行，既有設定、場次與排行保留。未執行時，GM 新增的接續 BOSS 不會存進去，只會出第 1 隻，畫面會提示。
+
+## GM 封鎖名單
+
+在 `tianmo-online-account-safety.sql` 之後執行 [tianmo-gm-blocked-players.sql](tianmo-gm-blocked-players.sql)，成功回報 `TM_GM_BLOCKED_PLAYERS_V1`，可重複執行，只讀取資料，不更動封鎖狀態。未執行時，GM 頁「封鎖名單」會顯示後台尚未部署。
