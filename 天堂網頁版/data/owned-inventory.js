@@ -105,16 +105,18 @@ window.OwnedInventory=(()=>{
   if(window.TmCloud?.gmMailClaiming&&!effect.gmMailClaim)return false;
   if(effect.warehouse&&window.TmCloud?.giftWarehouseSyncing){toast('正在接收 GM 禮物，請稍後再操作倉庫。');return false;}
   if(window.gameFlowState!=='playing'||!owner||owner!==window.activeCharacterId)return false;next=normalizeEquipment(next);const autoResult=effect.skipAutoSell?null:window.AutoSell?.processRows(next);if(autoResult?.error){toast(autoResult.error);return false;}if(autoResult)next=autoResult.rows;const error=validate(next,job,level(),Math.max(inventoryCapacity,entries.length));if(error){toast(error);return false}
-  const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldElixirs=window.activeElixirStats,oldAttributes=window.playerAttributes,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;
+  const old=entries,oldStorage=warehouse,oldCollection=collection,oldSkills=skillState,oldElixirs=window.activeElixirStats,oldAttributes=window.playerAttributes,oldAllocations=window.activeStatAllocations,oldGrowth=window.activeVitalGrowth,oldBuffs=window.activePotionBuffs,oldX=worldX,oldY=worldY,oldHp=hp,oldMp=mp,oldMode=CharacterActions.weapon;
   const oldCards=window.MonsterCards?.state,nextCards=effect.monsterCards;
   entries=clone(next);if(nextCards)MonsterCards.install(nextCards);collection=effect.collection??collection;warehouse=effect.warehouse?normalizeEquipment(effect.warehouse):warehouse;skillState=effect.skills??skillState;window.activePotionBuffs=effect.potionBuffs??window.activePotionBuffs;hp=effect.hp??hp;mp=effect.mp??mp;
-  if(effect.elixirStats){
-    window.activeElixirStats=effect.elixirStats;
-    window.playerAttributes=PlayerGrowth.attributesWithPoints(window.initialPlayerAttributes,[...window.activeStatAllocations,...effect.elixirStats]);
+  if(effect.elixirStats||effect.statAllocations){
+    window.activeStatAllocations=effect.statAllocations??window.activeStatAllocations;
+    window.activeElixirStats=effect.elixirStats??window.activeElixirStats;
+    window.playerAttributes=PlayerGrowth.attributesWithPoints(window.initialPlayerAttributes,[...window.activeStatAllocations,...window.activeElixirStats]);
   }
+  if(effect.vitalGrowth){window.activeVitalGrowth=effect.vitalGrowth;DBGameRules.syncVitals();}
   if(effect.position){worldX=effect.position.x;worldY=effect.position.y;}
   const mode=visualMode(entries);if(mode!==oldMode||CharacterActions.dead!==(hp<=0))CharacterActions.reset(mode);
-  if(!window.GameEntry?.saveActive(effect.checkIn)){entries=old;if(oldCards)MonsterCards.install(oldCards);warehouse=oldStorage;collection=oldCollection;skillState=oldSkills;window.activeElixirStats=oldElixirs;window.playerAttributes=oldAttributes;window.activePotionBuffs=oldBuffs;hp=oldHp;mp=oldMp;worldX=oldX;worldY=oldY;if(CharacterActions.weapon!==oldMode||CharacterActions.dead!==(oldHp<=0))CharacterActions.reset(oldMode);sync();toast('儲存失敗，物品與狀態未變更。');return false}
+  if(!window.GameEntry?.saveActive(effect.checkIn)){entries=old;if(oldCards)MonsterCards.install(oldCards);warehouse=oldStorage;collection=oldCollection;skillState=oldSkills;window.activeElixirStats=oldElixirs;window.playerAttributes=oldAttributes;window.activeStatAllocations=oldAllocations;window.activePotionBuffs=oldBuffs;if(effect.vitalGrowth){window.activeVitalGrowth=oldGrowth;DBGameRules.syncVitals();}hp=oldHp;mp=oldMp;worldX=oldX;worldY=oldY;if(CharacterActions.weapon!==oldMode||CharacterActions.dead!==(oldHp<=0))CharacterActions.reset(oldMode);sync();toast('儲存失敗，物品與狀態未變更。');return false}
   if(!effect.warehouse&&!effect.offline){
    const delta=(entries.find(e=>e.key===money)?.count||0)-(old.find(e=>e.key===money)?.count||0);
    if(delta||autoResult?.total)window.AssistSystem?.recordCoins?.(delta,autoResult?.total||0);
@@ -515,6 +517,7 @@ window.OwnedInventory=(()=>{
   }
   if(e.weaponBlessing==='damaged'){toast('裝備已毀損，無法再使用。');return false;}
   const blessingUse=window.WeaponBlessing?.use(uid);if(blessingUse!==undefined&&blessingUse!==null)return blessingUse;
+  const candleUse=window.MemoryReset?.use(e.key);if(candleUse!==undefined&&candleUse!==null)return candleUse; // 回憶蠟燭任務（data/memory-reset.js）
   const elixir=elixirAttributes[config(e)?.handler];
   if(elixir)return useElixir(e,elixir);
   if(window.PlayerSkills?.isBook(e.key))return PlayerSkills.learn(uid);

@@ -90,6 +90,21 @@ const PlayerGrowth = (() => {
     }
     return grow(initial,character.role,character.stats,character.id,target,points);
   }
+  // 回憶蠟燭重新配點（memory-reset.js）：檢查點數剛好用完，再排成存檔格式。體質、精神先計入成長，結果與配點順序無關。
+  const planOrder=['con','wis','str','dex','int','cha'];
+  function plan(levelCounts,elixirCounts){
+    const level=window.activeCharacterLevel||1,used=(window.activeElixirStats||[]).map(point=>point.level).sort((a,b)=>a-b);
+    const list=counts=>planOrder.flatMap(key=>Array(counts[key]).fill(key)),valid=n=>Number.isInteger(n)&&n>=0;
+    if(!planOrder.every(key=>valid(levelCounts[key])&&valid(elixirCounts[key])&&(!levelCounts[key]||window.initialPlayerAttributes[key]+levelCounts[key]<=allocationLimit)))return null;
+    const allocated=list(levelCounts),elixir=list(elixirCounts);
+    if(allocated.length!==earned(level)||elixir.length!==used.length)return null;
+    return {statAllocations:allocated.map((key,index)=>({key,level:51+index})),elixirStats:elixir.map((key,index)=>({key,level:used[index]}))};
+  }
+  function rebuild({statAllocations,elixirStats}){
+    const stats=window.initialPlayerAttributes;
+    const {level,maxHp,maxMp}=fromCharacter({id:window.activeCharacterId,role:job,stats,statAllocations,elixirStats,vitalGrowth:window.activeVitalGrowth},CreationRules.vitals(job,stats),window.activeCharacterLevel);
+    return {level,maxHp,maxMp};
+  }
   function advance(target){
     const old=window.activeVitalGrowth||{level:1,maxHp,maxMp};
     const next=grow(old,job,window.playerAttributes||{},window.activeCharacterId,target);
@@ -99,6 +114,6 @@ const PlayerGrowth = (() => {
     maxHp=next.maxHp+hpGear;maxMp=next.maxMp+mpGear;
     window.activeVitalGrowth=next;
   }
-  return {fromCharacter,advance,allocations,elixirs,elixirLimit,allocationLimit,statLimit,canAllocate,attributesWithPoints,available,allocate,statNames};
+  return {fromCharacter,advance,allocations,elixirs,elixirLimit,allocationLimit,statLimit,canAllocate,attributesWithPoints,available,earned,plan,rebuild,allocate,statNames};
 })();
 window.PlayerGrowth=PlayerGrowth;

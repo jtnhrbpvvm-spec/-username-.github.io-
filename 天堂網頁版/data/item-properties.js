@@ -52,6 +52,7 @@
   if(item.kind==='etcitem'&&!(options.effects?.length)){
    const h=options.rule?.handler||'',definition=options.handler;let m;
    if(/^power\.Panacea(?:Str|Con|Dex|Int|Wis|Cha)$/.test(h))add('使用效果','對應能力永久 +1（最多服用 10 瓶；自行配點最高 35，加上萬能藥最高 45）');
+   if([49142,49144].includes(item.id))add('使用效果','接取任務「重新來過」，5 分鐘內在大陸找到露露可重新分配能力點數；配點完成時才消耗 1 個');
    if((m=h.match(/^event\.(S?)Exp(\d+)(?:\s+(\d+))?/))){const pct=item.name.match(/(\d+)%/),times=item.name.match(/(\d+(?:\.\d+)?)倍/),rate=pct?Number(pct[1])/100:times?Number(times[1]):Number(m[2])/10;add('經驗倍率',rate+' 倍');add('持續時間',(Number(m[3])||(m[1]?1800:600))+' 秒');}
    else if((m=h.match(/^hp\.UserAddHp\s+(\d+)\s+(\d+)/)))add('使用效果','回復 HP '+m[1]+'～'+m[2]);
    else if(definition?.kind==='hpGaussian')add('使用效果','回復 HP 約 '+definition.base+'（有浮動）');

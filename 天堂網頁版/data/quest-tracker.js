@@ -69,6 +69,8 @@ const QuestTracker=(()=>{
   const ids=new Set(window.LevelQuests?.active()||[]);if(!ids.size||typeof LEVEL_QUESTS==='undefined')return [];
   return LEVEL_QUESTS.filter(q=>ids.has(q.id)).map(q=>({name:q.name,lines:q.targets.map(t=>{const n=Math.min(have(t.item),t.count);return {text:mobs(t.mobs)+' → '+itemName(t.item)+' '+n+'/'+t.count,done:n>=t.count};}),open:()=>window.LevelQuests?.open()}));
  }
+ // 回憶蠟燭任務（data/memory-reset.js）
+ function memoryQuest(){const q=window.MemoryReset?.quest;return q?[{name:q.name,lines:[{text:'尋找露露：'+q.where},{text:'剩餘 '+q.text}],open:()=>{}}]:[];}
  function mercQuest(){
   const now=Date.now(),jobs=window.Mercenary?.missions||[];
   const list=jobs.map((job,i)=>{
@@ -106,13 +108,13 @@ const QuestTracker=(()=>{
   if(!id){root.hidden=true;return;}
   const usesWallet=formal();
   if(usesWallet&&expanded&&!document.hidden&&Date.now()>=walletPollAt)refreshWallet();
-  const daily=usesWallet?walletQuests():dailyQuests(),lv=levelQuests(),merc=mercQuest();
+  const daily=usesWallet?walletQuests():dailyQuests(),lv=levelQuests(),merc=mercQuest(),memory=memoryQuest();
   const completed=walletStatus?.completedSlots.length;
-  const key=JSON.stringify([usesWallet,completed,daily.map(q=>[q.name,q.lines]),lv.map(q=>[q.name,q.lines]),merc.map(q=>[q.name,q.lines])]);
-  root.hidden=!usesWallet&&!daily.length&&!lv.length&&!merc.length;
+  const key=JSON.stringify([usesWallet,completed,daily.map(q=>[q.name,q.lines]),lv.map(q=>[q.name,q.lines]),merc.map(q=>[q.name,q.lines]),memory.map(q=>[q.name,q.lines])]);
+  root.hidden=!usesWallet&&!daily.length&&!lv.length&&!merc.length&&!memory.length;
   if(root.hidden)return;
   position();if(key===sig)return;sig=key;
-  const scroll=content.scrollTop,parts=[];
+  const scroll=content.scrollTop,parts=memory.length?[section('限時任務',memory)]:[];
   if(usesWallet){
    const title=completed===undefined?'每日任務（等待雲端進度）':'每日任務（'+completed+'/10）';
    parts.push(section(title,daily));

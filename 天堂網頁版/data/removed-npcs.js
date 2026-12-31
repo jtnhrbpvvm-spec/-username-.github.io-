@@ -2,5 +2,6 @@
 // 2026-11-19 使用者：不開放釣魚小童（釣魚池入場 NPC，npcId 80082／80083）→ 一併從地圖拿掉。
 //  原始資料 island-monster-data.js 不動，這裡在載入後把這些 npcId 的出生點刪掉。要加回來就從清單拿掉。
 //  載入順序：island-monster-data.js 之後、任何讀 islandMonsterSpawns 的系統之前。
-(()=>{const REMOVED=new Set([200213,200214,200215,200216,80082,80083]);
+// 2026-12-31 使用者：露露（71264）改由回憶蠟燭任務隨機出現（memory-reset.js），不再固定站在古魯丁。
+(()=>{const REMOVED=new Set([200213,200214,200215,200216,80082,80083,71264]);
  for(let i=islandMonsterSpawns.length-1;i>=0;i--)if(REMOVED.has(+islandMonsterSpawns[i].npcId))islandMonsterSpawns.splice(i,1);})();
