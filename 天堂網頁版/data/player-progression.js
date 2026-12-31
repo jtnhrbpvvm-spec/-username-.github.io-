@@ -67,8 +67,9 @@ const PlayerProgression = (() => {
     const map=mob.spawn.mapId??window.activeMapId??0;
     if(map>=101&&map<=110&&drop.id>=40397&&drop.id<=40400&&drop.chance>0)
       return {baseChance:50000,chance:weekendActive?80000:50000};
+    const base=window.SkillBookDrops?.chance(drop)??drop.chance; // 怪物與地圖兩份掉落表都套用
     const multiplier=drop.fixedRate||drop.id===40308?1:rates.RateDropItems*(weekendActive?rates.WeekendRateDropItems:1);
-    return {baseChance:drop.chance,chance:Math.min(1000000,drop.chance*multiplier)};
+    return {baseChance:base,chance:Math.min(1000000,base*multiplier)};
   }
   function dropInfo(mob){
     const result=[],weekendActive=rates.weekend&&weekend();

@@ -182,10 +182,9 @@ const AssistSystem=(()=>{
  }
  const pctOf=(v,m)=>m?v*100/m:0;
  const meetsAssistHp=threshold=>threshold===0||pctOf(hp,maxHp)>=threshold;
- const dragonDebuffs=[183,188,193];
  const attackSkills=ids=>ids.filter(id=>PlayerSkills.supports(id)&&(
   !/治癒|恢復/.test(playerSkillData.skills[id].name)&&!ClassBuffs.handles(id)||
-  [132,187,207,218,229].includes(id)||dragonDebuffs.includes(id)));
+  [132,187,207,218,229].includes(id)));
  const dragonHpSkill=id=>job==='龍騎士'&&id>=181&&id<=195&&
   playerSkillData.skills[id]?.mp===0&&playerSkillData.skills[id].hp>0;
  const meetsAssistMp=(id,threshold)=>dragonHpSkill(id)||pctOf(mp,maxMp)>=threshold;
@@ -199,7 +198,7 @@ const AssistSystem=(()=>{
   return [...choices.filter(id=>ids.includes(id)),...attackSkills(ids.filter(id=>!oilSkill(id)))];
  }
  function castAssistSkill(id,automatic=false){
-  if(dragonDebuffs.includes(id)&&ClassBuffs.targetDebuffActive(IslandMonsters.target,id))return false;
+  if(ClassBuffs.isPassive(id))return false; // 舊設定可能仍選著已改為被動的技能
   if(dragonHpSkill(id)&&hp<=playerSkillData.skills[id].hp)return false;
   if(!oilSkill(id))return PlayerSkills.cast(id,{automatic});
   return IslandCombat.mode==='auto'&&ClassBuffs.parasolAutoReady(id)&&PlayerSkills.cast(id,{automatic:true});

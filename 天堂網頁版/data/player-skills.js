@@ -24,6 +24,7 @@ const PlayerSkills = (() => {
     if((window.activeCharacterLevel||1)<minimum)return errors('學習「'+skills[book.skill].name+'」需要 '+minimum+' 級。');
     if(learned().ids.includes(book.skill))return errors('已經學會這項技能。');
     if(book.element&&learned().element!==book.element)return errors('需要選擇'+book.element+'屬性才能學習。');
+    if(book.requires&&!learned().ids.includes(book.requires))return errors('需要先學會「'+skills[book.requires].name+'」。');
     if(characterMovementBlocked()||movementAnimating())return false;
     const ok=OwnedInventory.learnSkill(uid,book.skill);
     if(ok){signature='';syncQuickSlots();}
@@ -44,7 +45,8 @@ const PlayerSkills = (() => {
       [oil.step]:'對自己施放。',
       [oil.decoy]:'直接施放，分身會出現在身旁。',
       [oil.lightfoot]:'學會後持傘時自動生效。',
-      [oil.shieldMastery]:'學會後，施放張傘護身時自動生效。'
+      [oil.shieldMastery]:'學會後，施放張傘護身時自動生效。',
+      [oil.unparalleled]:'學會後持傘時自動生效。'
     };
     const [describedEffect,describedUsage]=playerSkillDescriptions[id]||[];
     const usage=oilUsage[id]||describedUsage||(skill.target==='attack'&&skill.range>0?'選取 '+skill.range+' 格內的目標。':'');
@@ -126,6 +128,7 @@ const PlayerSkills = (() => {
       for(const victim of targets){if(!victim?.hp||victim.spawn.ally||victim!==mob&&victim.spawn.resident||victim.spawn.bot&&!window.FakePlayers?.canAttack(victim)||!IslandCombat.clearShot(worldX,worldY,victim.x,victim.y))continue;
        const hitResult=victim===mob?result:PlayerAbilityRules.magicAmount(skill,victim);
        window.ClassBuffs?.consumeErase?.(victim);
+       window.ClassBuffs?.attackPassives?.(victim);
        if(victim!==mob)IslandMonsters.playEffect(skill.gfx,victim.x,victim.y,now);
        if(!hitResult.hit){
         victim.rangedMissUntil=now+650;

@@ -11,6 +11,7 @@ for(const [key,rule] of Object.entries(items)){
 // 油傘女的傘不在伺服器目錄裡，另外放行；新手贈送的青楓油傘(980010)不能交易。
 const parasols=require('../data/oil-parasol-rules.js').weapons.filter(w=>!w.sourceRules.cant_delete).map(w=>w.id);
 (groups['weapon:single']??=[]).push(...parasols);
+(groups['etcitem:stack']??=[]).push(980054); // 油傘秘笈（千磯無雙）
 const rows=[];
 for(const [group,ids] of Object.entries(groups)){
  const [kind,mode]=group.split(':');

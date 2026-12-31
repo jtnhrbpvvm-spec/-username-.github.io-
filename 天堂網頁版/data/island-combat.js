@@ -344,6 +344,8 @@ const IslandCombat=(()=>{
     }
     if(pending?.bow&&movementTime()>=pending.at&&!bowTargetVisible(pending.mob))pending=null;
     if(pending&&movementTime()>=pending.at){
+      window.ClassBuffs?.attackPassives?.(pending.mob); // 被動減益不看命中
+      window.ClassBuffs?.unparalleled?.();
       if(pending.landed&&(!pending.mob.spawn.bot||window.FakePlayers?.canAttack(pending.mob))){
         const {mob,damage,offhand,weaponStrike,weapon,profile,physicalDamage,dollAreaProcs}=pending;
         const beforeHp=mob.hp;

@@ -38,7 +38,7 @@ const ClassBuffs=(()=>{
   //  暗影閃避 閃避+5、暗影之牙 dmg+5、力量提升 str+2、敏捷提升 dex+2、迴避提升 閃避+5
   169:{ac:-3},170:{mpr:3},171:{},174:{bowHit:6},175:{},176:{dmg:2},
   98:{},99:{ac:-3},101:{speed:'haste'},102:{},104:{},105:{},106:{dodge:5},107:{dmg:5},109:{stats:{str:2}},110:{stats:{dex:2}},111:{dodge:5},
-  [oil.shield]:{},[oil.step]:{stats:{dex:3},dodge:4},
+  [oil.shield]:{},[oil.ward]:{},[oil.warGod]:{},[oil.step]:{stats:{dex:3},dodge:4},
  };
  // Monster debuffs: mobDmg (less damage dealt), stun／sleep, silence, root, slow, dot.
  const TARGET={
@@ -50,7 +50,7 @@ const ClassBuffs=(()=>{
  const ATTACK={108:1,187:1,207:1,229:1,[oil.slash]:1,[oil.counter]:1};
  const illusionCubes=new Set([205,210,215,220]);
  const AREA={205:1,210:1,215:1,220:1,225:1};
- const PASSIVE={233:1,234:1,235:1,236:1,237:1,238:1,239:1,[oil.lightfoot]:1,[oil.shieldMastery]:1};
+ const PASSIVE={233:1,234:1,235:1,236:1,237:1,238:1,239:1,[oil.lightfoot]:1,[oil.shieldMastery]:1,[oil.unparalleled]:1};
  const oilArea={[oil.sweep]:{limit:3,scale:.7},[oil.riposte]:{limit:3,scale:.7},[oil.twinSweep]:{limit:5,scale:.85}};
  function attackArea(id){
   if(oilArea[id])return {radius:1,self:true,parasol:true};
@@ -70,6 +70,9 @@ const ClassBuffs=(()=>{
  delete SELF[119];delete SELF[194];delete SELF[213];delete SELF[218];PASSIVE[119]=1;
  Object.assign(TARGET,{20:{blind:1},40:{blind:1},27:{weaponBreak:1},71:{decay:1},113:{focus:1},133:{elementDown:50},153:{erase:1},183:{ac:10},188:{dodge:-5},193:{stats:{str:-3,int:-3}},217:{stats:{str:-1,con:-1,dex:-1,wis:-1,int:-1}}});
  delete UTIL[27];delete UTIL[71];delete UTIL[153];UTIL[13]=UTIL[194]=UTIL[213]='detect';UTIL[165]='resurrect';ATTACK[218]=1;ATTACK[132]=1;AREA[63]=1;
+ // 使用者 2026-12-31：這 7 招改為被動。學會後每次攻擊有 3% 機率觸發，不看命中、不判定抗性，BOSS 相同。效果仍寫在 TARGET。
+ const ATTACK_PASSIVES=[112,133,153,183,188,193,217],ATTACK_PASSIVE_RATE=.03;
+ for(const id of ATTACK_PASSIVES)PASSIVE[id]=1;
  const handles=id=>!!(SELF[id]||TARGET[id]||AREA_TARGET[id]||ATTACK[id]||AREA[id]||PASSIVE[id]||UTIL[id]||oilArea[id]||id===oil.decoy);
  let invisible=false;
  const active=()=>[...buffs.keys()].filter(on).map(id=>SELF[id]||{});
@@ -103,8 +106,40 @@ const ClassBuffs=(()=>{
    if(change<0)oilShield=Math.max(0,oilShield+change);
    oilShieldDollBonus=bonus;
   }
+  oilShield=Math.min(oilShield,shieldCap()); // 鎮國無雙結束後回到原本上限
   return oilShield;
  }
+ const shieldCap=()=>oilShieldMax*(on(oil.ward)?2:1);
+ const extendShield=until=>buffs.set(oil.shield,Math.max(buffs.get(oil.shield)||0,until));
+ function raiseShield(profile,t){
+  const mastery=hasShieldMastery(),current=shieldLeft();
+  oilShieldDollBonus=dollShieldBonus();
+  oilShieldMax=oilShieldCapacity(profile,oilShieldDollBonus);
+  oilShield=Math.max(current,oilShieldMax);
+  oilShieldBroken=false;
+  extendShield(t+(mastery?10000:sk(oil.shield).duration*1000));
+  IslandMonsters.playParasol('shield',worldX,worldY,t,{follow:'player'});
+ }
+ // 千磯無雙：每次攻擊或受到傷害時各判定一次。鎮國生效中不重複觸發，避免護盾疊倍；軍神每 20 秒最多觸發一次。
+ const unparalleledReady=()=>OwnedInventory.equippedWeaponType==='parasol'&&owner===window.activeCharacterId&&job==='油傘女'&&!CharacterActions.dead&&hp>0&&knows(oil.unparalleled)&&knows(oil.shield);
+ function unparalleled(){
+  if(!unparalleledReady())return;
+  const t=now();
+  if(Math.random()<.05){
+   if(shieldLeft()>0)extendShield(t+(hasShieldMastery()?10000:sk(oil.shield).duration*1000));
+   else raiseShield(PlayerClassStats.read(),t);
+  }
+  if(!on(oil.ward)&&shieldLeft()>0&&oilShield>=oilShieldMax*.8&&Math.random()<.03){
+   buffs.set(oil.ward,t+10000);oilShield*=2;extendShield(t+10000);
+   window.logMessage?.('鎮國無雙發動，護盾提升到 '+oilShield+' 點。');
+  }
+  if(t>=(cooldowns.get(oil.warGod)||0)&&hp<maxHp*.5&&Math.random()<.03){
+   if(!(shieldLeft()>0))raiseShield(PlayerClassStats.read(),t);
+   buffs.set(oil.warGod,t+5000);cooldowns.set(oil.warGod,t+20000);oilShield=shieldCap();extendShield(t+5000);
+   window.logMessage?.('軍神無雙發動，5 秒內不受傷害。');
+  }
+ }
+ const warGodDamage=()=>on(oil.warGod)?shieldLeft():0;
  const hasShieldMastery=()=>level()>=32&&knows(oil.shieldMastery);
  function oilShieldCapacity(profile,bonus){
   return OilParasolRules.shieldCapacity(profile.level,profile.attributes.wis,profile.weapon,hasShieldMastery())+bonus;
@@ -113,7 +148,7 @@ const ClassBuffs=(()=>{
   const bonus=dollShieldBonus();
   if(window.gameFlowState!=='playing'||CharacterActions.dead||job!=='油傘女'||(!knows(oil.shield)&&!bonus&&!on(oil.shield)))return null;
   const current=shieldLeft();
-  if(current>0)return {current,max:oilShieldMax};
+  if(current>0)return {current,max:shieldCap()};
   if(OwnedInventory.equippedWeaponType!=='parasol')return null;
   return {current:0,max:oilShieldCapacity(PlayerClassStats.read(),bonus)};
  }
@@ -123,7 +158,7 @@ const ClassBuffs=(()=>{
   const current=shieldLeft(),t=now();
   oilShieldDollBonus=dollShieldBonus();
   oilShieldMax=oilShieldCapacity(PlayerClassStats.read(),oilShieldDollBonus);
-  oilShield=Math.min(oilShieldMax,current+amount);
+  oilShield=Math.min(shieldCap(),current+amount);
   oilShieldBroken=false;
   buffs.set(oil.shield,Math.max(buffs.get(oil.shield)||0,t+10000));
   IslandMonsters.playParasol('recharge',worldX,worldY,t,{follow:'player'});
@@ -137,7 +172,7 @@ const ClassBuffs=(()=>{
    const current=shieldLeft(),t=now();
    oilShieldDollBonus=bonus;
    oilShieldMax=oilShieldCapacity(PlayerClassStats.read(),bonus);
-   oilShield=Math.min(oilShieldMax,current+restored);
+   oilShield=Math.min(shieldCap(),current+restored);
    oilShieldBroken=false;
    buffs.set(oil.shield,Math.max(buffs.get(oil.shield)||0,t+10000));
    if(!current)IslandMonsters.playParasol('recharge',worldX,worldY,t,{follow:'player'});
@@ -158,11 +193,15 @@ const ClassBuffs=(()=>{
   IslandMonsters.playParasol('recharge',worldX,worldY,t,{follow:'player'});
  }
  function absorbOilParasolDamage(damage,{incoming=true}={}){
+  if(incoming&&damage>0){
+   if(!on(oil.warGod))unparalleled();
+   if(on(oil.warGod))return 0;
+  }
   const absorbed=Math.min(damage,shieldLeft()||0);
   if(!absorbed)return damage;
   oilShield-=absorbed;
   if(!oilShield){
-   buffs.delete(oil.shield);
+   buffs.delete(oil.shield);buffs.delete(oil.ward);
    oilShieldBroken=incoming;
   }
   if(incoming)IslandMonsters.playParasol(oilShield?'shieldHit':'shieldBreak',worldX,worldY,now(),{follow:'player'});
@@ -196,7 +235,7 @@ const ClassBuffs=(()=>{
  function maxMpBonus(){return spiritActive()?Math.trunc(base().maxMp/5):0;}
  // Extra damage on a melee／bow hit.
  function onHit(mob,ranged){
-  let add=0;invisible=false;mob.allyTarget=null;
+  let add=warGodDamage();invisible=false;mob.allyTarget=null;
   if(!ranged&&on(182)){add+=10;buffs.delete(182);}
   // L1AttackPc: 附加劇毒近戰命中後以 10% 機率觸發，每 3 秒 5 點。
   if(!ranged&&on(98)&&Math.random()<.1){const t=now();dots.push({mob,until:t+9000,next:t+3000,every:3000,dmg:5});}
@@ -288,13 +327,16 @@ const ClassBuffs=(()=>{
   IslandMonsters.playParasol('hit',mob.x,mob.y,t,{follow:mob});
   const base=OilParasolRules.baseDamage(profile.weapon,mob)+4+profile.meleeBonus;
   const before=mob.hp;
-  const total=Math.max(1,Math.floor(base*scale)+extra);IslandMonsters.damage(mob,window.MonsterCards?.outgoing(mob,total)??total);
+  const total=Math.max(1,Math.floor(base*scale)+extra+warGodDamage());IslandMonsters.damage(mob,window.MonsterCards?.outgoing(mob,total)??total);
   if(dollShieldBonus()&&mob.hp<before)rechargeOilShield(profile.weapon,before-mob.hp);
  }
  function applyTarget(mob,id,dur,t){
   if(mob.spawn.bot&&!window.FakePlayers?.canAttack(mob))return;
   const hit=PlayerAbilityRules.statusHits({...sk(id),id},mob);if(id!==153)consumeErase(mob);
   if(!hit){mob.rangedMissUntil=t+650;window.IslandNpcAi?.provoke(mob,[]);return false;}
+  applyDebuff(mob,id,dur,t);
+ }
+ function applyDebuff(mob,id,dur,t){
   const e=TARGET[id]||AREA_TARGET[id];mark(mob,id,dur||1000);
   if(e.weaponBreak)breakWeapon(mob);
   if(e.elementDown)debuffs.get(mob).element=({'地':'earth','火':'fire','水':'water','風':'wind'}[OwnedInventory.skills.element]||'earth');
@@ -306,6 +348,17 @@ const ClassBuffs=(()=>{
    stun(mob,dur);
   }
   if(e.dot)dots.push({mob,until:t+dur,next:t+e.dot[1],every:e.dot[1],dmg:e.dot[0]});
+ }
+ // 普攻、攻擊技能或攻擊魔法出手時呼叫，每個目標各判定一次。
+ function attackPassives(mob){
+  if(!mob?.hp||mob.spawn.ally||mob.spawn.peer||mob.spawn.resident&&!(mob.spawn.npc.hp>0)||mob.spawn.bot&&!window.FakePlayers?.canAttack(mob))return;
+  const t=now();
+  for(const id of ATTACK_PASSIVES){
+   if(!knows(id)||id===133&&!OwnedInventory.skills.element||Math.random()>=ATTACK_PASSIVE_RATE)continue;
+   const skill=sk(id),dur=skill.duration*1000;
+   applyDebuff(mob,id,Math.max(dur,(debuffs.get(mob)?.[id]||0)-t),t);
+   if(skill.gfx)IslandMonsters.playEffect(skill.gfx,mob.x,mob.y,t);
+  }
  }
  function utility(id,skill,{pay,stoneTier,onStone}={}){
   const kind=UTIL[id];
@@ -357,7 +410,7 @@ const ClassBuffs=(()=>{
   if(parasolProfile&&(job!=='油傘女'||!knows(id)||!OilParasolRules.isWeapon(parasolProfile.weapon)))return reject('油傘女技能需要裝備傘類武器。');
   if(owner!==window.activeCharacterId){reset();owner=window.activeCharacterId;}
 
-  if(PASSIVE[id])return say('「'+skill.name+'」是被動技能，學會後自動生效。');
+  if(PASSIVE[id])return options.automatic?false:say('「'+skill.name+'」是被動技能，學會後自動生效。');
   if(window.SkillUtilities?.handles(id))return SkillUtilities.cast(id,skill,options);
   if(UTIL[id]){if(CharacterActions.dead||window.gameFlowState!=='playing'||CharacterActions.skillBlocked()||!TransformCards.canCast||now()<(cooldowns.get(id)||0))return false;return utility(id,skill,options);}
   const pay=options.pay;
@@ -420,6 +473,7 @@ const ClassBuffs=(()=>{
   }
   if(id===218){const missing=Math.max(0,maxHp-hp),damage=Math.floor(missing/5);if(damage>0)IslandMonsters.damage(mob,damage);}
   if(id===oil.step)IslandMonsters.playParasol('step',worldX,worldY,t,{follow:'player'});
+  if(id===oil.slash||id===oil.counter||parasolMobs)unparalleled();
   if(id===oil.slash||id===oil.counter){
    IslandMonsters.playParasol(id===oil.slash?'slash':'counter',worldX,worldY,t,{toward:{x:mob.x,y:mob.y}});
    parasolHit(parasolProfile,mob,id===oil.counter&&shieldLeft()?1.25:1,t);
@@ -434,16 +488,12 @@ const ClassBuffs=(()=>{
    for(const target of parasolMobs)parasolHit(parasolProfile,target,area.scale,t,extra);
   }
   if(id===oil.shield){
-   const mastery=hasShieldMastery();
-   oilShieldDollBonus=dollShieldBonus();
-   oilShield=oilShieldMax=oilShieldCapacity(parasolProfile,oilShieldDollBonus);
-   oilShieldBroken=false;
-   if(mastery)buffs.set(id,t+10000);
-   IslandMonsters.playParasol('shield',worldX,worldY,t,{follow:'player'});
+   raiseShield(parasolProfile,t);
    logMessage(skill.name+'可吸收 '+oilShield+' 點傷害。');
   }
   if(TARGET[id])applyTarget(mob,id,dur,t);
   if(AREA_TARGET[id])for(const m of IslandMonsters.around(worldX,worldY,skill.area||3)){if(!IslandCombat.clearShot(worldX,worldY,m.x,m.y))continue;applyTarget(m,id,dur,t);IslandMonsters.playEffect(skill.gfx,m.x,m.y,t);}
+  if(ATTACK[id])attackPassives(mob);
   // 會心一擊（黑妖）：一次重擊＝武器最大傷害×2＋近戰加成
   if((id===108||id===187||id===229)&&!PlayerRangedRules.meleeHits(PlayerClassStats.read(),mob)){mob.rangedMissUntil=t+650;window.IslandNpcAi?.provoke(mob,[]);return true;}
   if(id===108){const p=PlayerClassStats.read(),max=Math.max(1,p.weapon?.damage[0]||2);IslandMonsters.damage(mob,max*2+p.meleeBonus);}
@@ -453,7 +503,7 @@ const ClassBuffs=(()=>{
   // 2026-11-17 戰士裝雙斧（右手 weapon2）時連副手斧一起丟：另外 90% 機率再上一層持續傷害，數值一半
   if(id===229&&OwnedInventory.items.some(e=>e.slot==='weapon2')&&Math.random()<.9){dots.push({mob,until:t+dur,next:t+1000,every:1000,dmg:Math.max(1,Math.trunc((Math.trunc(level()/2)+6)/2))});IslandMonsters.playEffect(skill.gfx,mob.x,mob.y,t+150);}
   if(id===63||cube){cubes=cubes.filter(c=>c.id!==id);cubes.push({id,mapId:window.activeMapId||0,x:worldX,y:worldY,until:t+dur,next:t+4000,dmg:skill.damage[0]||10,r:skill.area||3});}
-  if(id===225)for(const m of IslandMonsters.around(worldX,worldY,skill.area||3))if(IslandCombat.clearShot(worldX,worldY,m.x,m.y)){IslandMonsters.damage(m,50);window.IslandNpcAi?.provoke?.(m,[]);}
+  if(id===225)for(const m of IslandMonsters.around(worldX,worldY,skill.area||3))if(IslandCombat.clearShot(worldX,worldY,m.x,m.y)){attackPassives(m);IslandMonsters.damage(m,50);window.IslandNpcAi?.provoke?.(m,[]);}
   if(AREA[id]&&!cube)for(const m of IslandMonsters.around(worldX,worldY,skill.area||3))IslandMonsters.playEffect(skill.gfx,m.x,m.y,t);
   return true;
  }
@@ -537,6 +587,8 @@ const ClassBuffs=(()=>{
  function reset(){document.querySelector('.game')?.classList.remove('spell-daylight');const hadVitals=on(226)||on(79);buffs.clear();cooldowns.clear();oilShield=oilShieldMax=oilShieldRechargeAt=0;oilShieldBroken=false;cubes=[];dots=[];invisible=false;focused=null;debuffs=new WeakMap();
   if(barrierSet&&window.playerItemState){playerItemState.absoluteBarrier=false;}barrierSet=false;if(hadVitals)vitals();}
  function detailDescription(id){
+  if(OilParasolRules.buffs[id])return OilParasolRules.buffs[id].description;
+  if(id===oil.unparalleled)return sk(id).description;
   const e=SELF[id]||{},values=[];
   const labels={ac:'防禦 AC',dmg:'近距離傷害',bow:'遠距離傷害',hit:'近距離命中',bowHit:'遠距離命中',dodge:'迴避',mpr:'魔力回復',mr:'魔法防禦',sp:'魔攻'};
   for(const [key,label] of Object.entries(labels))if(e[key])values.push(label+(e[key]>0?' +':' ')+e[key]);
@@ -568,8 +620,9 @@ const ClassBuffs=(()=>{
   // 到期那一刻的最後一跳也要算（9 秒每 3 秒＝3 跳）
   for(const h of dots)if(t>=h.next&&h.next<=h.until&&h.mob.hp){h.next+=h.every;IslandMonsters.damage(h.mob,window.TransformCombat?.statusDamage(h.dmg)??h.dmg);}
   dots=dots.filter(h=>h.next<=h.until&&h.mob.hp);
-  const ids=[...buffs.keys()].filter(on);const key=ids.join(',');
-  if(key!==barKey){barKey=key;bar.replaceChildren(...ids.map(id=>{const img=document.createElement('img');img.alt=img.title=sk(id).name;img.dataset.buffDescription=detailDescription(id);img.src=interfaceCatalog.skills.find(s=>s.id===id)?.icon||'';return img;}));}
+  const ids=[...buffs.keys()].filter(on);if(unparalleledReady())ids.unshift(oil.unparalleled); // 常駐圖示
+  const key=ids.join(',');
+  if(key!==barKey){barKey=key;bar.replaceChildren(...ids.map(id=>{const img=document.createElement('img');const oilBuff=OilParasolRules.buffs[id];img.alt=img.title=(oilBuff||sk(id)).name;img.dataset.buffDescription=detailDescription(id);img.src=oilBuff?.icon||interfaceCatalog.skills.find(s=>s.id===id)?.icon||'';return img;}));}
   bar.hidden=!ids.length;
   window.NativePotions?.layout?.();
  }
@@ -578,5 +631,5 @@ const ClassBuffs=(()=>{
   if(owner!==window.activeCharacterId||CharacterActions.dead)return [];
   return cubes.filter(c=>illusionCubes.has(c.id)&&c.mapId===(window.activeMapId||0)&&t<c.until);
  }
- return {exclusiveWith,partyRemaining,receiveParty,dispelBoss(){for(const id of buffs.keys())if(SELF[id]&&!PASSIVE[id])buffs.delete(id);clearHaste();},visibleIllusionCubes,targetDebuffActive,supportTarget,allyHasted,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,restoreParasolShield,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ return {exclusiveWith,partyRemaining,receiveParty,dispelBoss(){for(const id of buffs.keys())if(SELF[id]&&!PASSIVE[id])buffs.delete(id);clearHaste();},visibleIllusionCubes,targetDebuffActive,supportTarget,allyHasted,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,attackPassives,unparalleled,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,restoreParasolShield,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;
