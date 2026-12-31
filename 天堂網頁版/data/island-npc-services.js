@@ -5,7 +5,7 @@ const IslandNpcServices = (() => {
   const content = document.querySelector('#panelContent');
   const catalog = new Map(INTERFACE_CATALOG.items.map(item=>[item.id,item]));
   const etcCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='etcitem').map(item=>[item.id,item]));
-  const beltCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='armor'&&item.type==='belt').map(item=>[item.id,item]));
+  const beltCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='armor'&&(item.type==='belt'||item.id===600368)).map(item=>[item.id,item]));
   const dollCatalog = new Map(INTERFACE_CATALOG.items.filter(item=>item.kind==='etcitem'&&DOLL_RESALE_PRICES.has(item.id)).map(item=>[item.id,item]));
   const button = (label,action) => {
     const control = uiElement('button','classic-use',label);

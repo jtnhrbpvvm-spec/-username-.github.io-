@@ -21,7 +21,9 @@ window.ShopEconomy=(()=>{
    delete AUTO_SELL_DATA.prices[key];
    continue;
   }
-  if(kind==='armor'&&type==='belt'){
+  const moonPrayer=key==='armor:600368'; // 月亮女神的祈禱：可刪除，商店收購價與腰帶相同
+  if(moonPrayer&&item.sourceRules)delete item.sourceRules.cant_delete;
+  if(kind==='armor'&&type==='belt'||moonPrayer){
    beltResale.set(id,6000);
    AUTO_SELL_DATA.prices[key]=6000;
    continue;
