@@ -118,7 +118,7 @@ begin
   point_level:=(point->>'level')::int;
   if point_level not between 50 and char_level then continue; end if;
   point_level:=greatest(point_level,51+jsonb_array_length(allocations));
-  if point_level>char_level or (attrs->>k)::int>=35 then continue; end if;
+  if point_level>char_level or (attrs->>k)::int-(select count(*) from jsonb_array_elements(elixirs) e where e->>'key'=k)>=35 then continue; end if;
   attrs:=jsonb_set(attrs,array[k],to_jsonb((attrs->>k)::int+1));
   allocations:=allocations||jsonb_build_array(jsonb_build_object('key',k,'level',point_level));
  end loop;
