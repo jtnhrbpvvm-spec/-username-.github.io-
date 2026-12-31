@@ -13,7 +13,7 @@ function setup(rpc){
 const sample={accounts:[{characterId:'a1',reason:'強化值超過 +15',at:'2026-12-01T00:00:00Z',auto:true,characters:[{id:'a0',name:'分身',role:'騎士'},{id:'a1',name:'甲',role:'法師'}]}],
  characters:[{characterId:'b1',reason:'外掛',at:'2026-12-02T00:00:00Z',name:'乙',role:'妖精'},{characterId:'z',reason:'測試',at:'2026-11-01T00:00:00Z',name:null,role:null}]};
 test('兩種封鎖合併、新到舊、可搜尋並帶入查詢',async()=>{
- const {c,n,fields,drawer,load}=setup(async()=>sample);await load();
+ const {c,n,fields,drawer,load}=setup(async name=>name==='tm_gm_removed_characters'?[]:structuredClone(sample));await load();
  const rows=n('blocked-player-list').children;assert.equal(rows.length,3);
  assert.match(rows[0].children[0].textContent,/角色停用/);assert.match(rows[1].children[0].textContent,/帳號封鎖（系統自動）/);
  assert.match(rows[1].children[2].textContent,/甲.*觸發封鎖/);assert.match(rows[2].children[1].textContent,/角色已刪除/);
@@ -24,11 +24,21 @@ test('兩種封鎖合併、新到舊、可搜尋並帶入查詢',async()=>{
  hit[0].children.at(-1).children[0].onclick();assert.equal(fields.value,'甲');assert(drawer.open&&c.submitted);
 });
 test('空名單、後台未部署與登出後的遲到回應',async()=>{
- let s=setup(async()=>({accounts:[],characters:[]}));await s.load();assert.match(s.n('blocked-player-status').textContent,/沒有封鎖/);
+ let s=setup(async name=>name==='tm_gm_removed_characters'?[]:{accounts:[],characters:[]});await s.load();assert.match(s.n('blocked-player-status').textContent,/沒有封鎖/);
  s=setup(async()=>{throw Error('Could not find the function public.tm_gm_blocked_players');});await s.load();
  assert.match(s.n('blocked-player-status').textContent,/尚未部署/);assert.equal(s.n('refresh-blocked-players').disabled,false);
  let done;s=setup(()=>new Promise(r=>done=r));const p=s.load();vm.runInContext('resetBlocked()',s.c);done(sample);await p;
  assert.equal(s.n('blocked-player-list').children.length,0);assert.equal(s.n('blocked-player-count').textContent,'');
+});
+test('系統刪除的角色列在名單並可恢復；後台未部署時其他名單照常',async()=>{
+ const calls=[],row={id:'r1',characterId:'q1',name:'丁',role:'戰士',violations:[{key:'armor:340000',enchant:9,rules:[1,2]}],damage:1234567,at:'2026-12-03T00:00:00Z',restoredAt:null};
+ let s=setup(async(name,args)=>{calls.push([name,args]);return name==='tm_gm_removed_characters'?[row]:name==='tm_gm_restore_character'?{name:'丁',removedItems:1}:structuredClone(sample);});
+ s.c.window={confirm:()=>true};s.c.gearCatalog=new Map([['armor:340000',{name:'六芒星護身符'}]]);await s.load();
+ const line=s.n('blocked-player-list').children[0];assert.match(line.children[0].textContent,/角色刪除（系統自動）/);assert.match(line.children[1].textContent,/丁/);assert.match(line.children[2].textContent,/1,234,567/);
+ assert.match(line.children[3].textContent,/\+9 六芒星護身符（不能強化卻有強化值、沒有取得方式的裝備）/);assert.match(s.n('blocked-player-status').textContent,/角色刪除 1 筆/);
+ await line.children[4].children[0].onclick();assert.equal(JSON.stringify(calls.find(c=>c[0]==='tm_gm_restore_character')[1]),'{"p_id":"r1"}');assert.match(s.n('blocked-player-status').textContent,/已恢復角色「丁」/);
+ s=setup(async name=>{if(name==='tm_gm_removed_characters')throw Error('Could not find the function public.tm_gm_removed_characters');return structuredClone(sample);});await s.load();
+ assert.equal(s.n('blocked-player-list').children.length,3);
 });
 test('後台只回傳封鎖中的資料，且需 GM 權限',async()=>{
  const {PGlite}=require('@electric-sql/pglite'),db=new PGlite(),u=crypto.randomUUID(),v=crypto.randomUUID();

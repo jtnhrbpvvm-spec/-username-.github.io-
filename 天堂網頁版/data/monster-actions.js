@@ -1,6 +1,19 @@
 const MonsterActions = (() => {
   const directions = {NW: 0, N: 1, NE: 2, E: 3, SE: 4, S: 5, SW: 6, W: 7};
   const loaded = new Map();
+  // Lucifer's giant atlases are used only by its compact canvas layers. Keep
+  // a small working set instead of pinning all 24 decoded sheets.
+  const luciferAtlas = file => /^(?:wuhun-more-16734-|wuhun-body-more-(?:8-16951|128-16952)-|wuhun-blend-more-(?:8-16967|128-16968|8-16969|128-16970)-)/.test(file);
+  const luciferCacheLimit = 12, compactPainted = new WeakMap(), luciferRecentlyUsed = new Map();
+  function touchLucifer(file,image) {
+    if (!luciferAtlas(file)) return;
+    luciferRecentlyUsed.delete(file); luciferRecentlyUsed.set(file,image);
+    if(luciferRecentlyUsed.size<=luciferCacheLimit)return;
+    for(const [key,img] of luciferRecentlyUsed){
+      if(luciferRecentlyUsed.size<=luciferCacheLimit)break;
+      if(key!==file&&img.complete){loaded.delete(key);luciferRecentlyUsed.delete(key);}
+    }
+  }
   const walkVectors = {NW: [-24,-12], N: [0,-24], NE: [24,-12], E: [48,0], SE: [24,12], S: [0,24], SW: [-24,12], W: [-48,0]};
   const walkCorrections = new WeakMap();
   function walkOffset(frames, heading, index, legacy = false) {
@@ -77,6 +90,7 @@ const MonsterActions = (() => {
     if (!loaded.has(file)) {
       const image = new Image();
       loaded.set(file, image);
+      touchLucifer(file,image);
       image.onload = () => failures.delete(file);
       image.onerror = () => failed(file);
       if (file !== 'dk-original-11618-0.webp') {
@@ -106,7 +120,9 @@ const MonsterActions = (() => {
       };
       source.src=asset(file);
     }
-    return loaded.get(file);
+    const image=loaded.get(file);
+    touchLucifer(file,image);
+    return image;
   }
   function pose(now) {
     const action = characterActionState;
@@ -125,6 +141,23 @@ const MonsterActions = (() => {
     const image = load(file);
     if (!image.complete || !image.naturalWidth) return false;
     const style = element.style;
+    if(element.dataset?.compactAtlas==='1'){
+      // Paint only the cropped native frame; do not create giant CSS background
+      // layers or repaint the same sprite on every game render tick.
+      const prev=compactPainted.get(element);
+      if(!prev||prev.frame!==frame||prev.src!==image.src){
+        if(element.width!==w)element.width=w;
+        if(element.height!==h)element.height=h;
+        const ctx=element.getContext('2d');if(!ctx)return false;
+        ctx.clearRect(0,0,w,h);ctx.drawImage(image,sx||0,sy||0,w,h,0,0,w,h);
+        compactPainted.set(element,{frame,src:image.src});
+      }
+      const set=(key,value)=>{if(style[key]!==value)style[key]=value;};
+      set('width',w*scale+'px');set('height',h*scale+'px');
+      set('left',x*scale+'px');set('top',y*scale+'px');
+      if(element.hidden)element.hidden=false;
+      return true;
+    }
     style.backgroundImage = 'url("' + image.src + '")';
     style.backgroundPosition = (-(sx || 0) * scale) + 'px ' + (-(sy || 0) * scale) + 'px';
     style.backgroundSize = (atlasWidth || image.naturalWidth) * scale + 'px auto';
@@ -140,6 +173,8 @@ const MonsterActions = (() => {
   function paintComposite(layers, overlays, left, top, scale, gfx) {
     if (!overlays) return;
     layers.extras.hidden = false;
+    const compact=gfx===22020&&layers.extras.dataset.compactAtlas==='1';
+    let shadowPainted=false;
     let index = 0;
     for (const [attribute, frame] of overlays) {
       // 這兩張死亡騎士的乘色遮罩在網頁上會把本體外緣塗成黑色。
@@ -150,7 +185,8 @@ const MonsterActions = (() => {
       if (attribute !== 'shadow') {
         layer = layers.extras.children[index++];
         if (!layer) {
-          layer = document.createElement('div');
+          layer = document.createElement(compact?'canvas':'div');
+          if(compact)layer.dataset.compactAtlas='1';
           layer.className = 'transform-atlas';
           layers.extras.append(layer);
         }
@@ -164,15 +200,18 @@ const MonsterActions = (() => {
         groundOffset = groundRing ? 12 : 0;
         layer.style.mixBlendMode = attribute === 8 ? 'screen' : attribute === 128 && !wuhunMatte ? 'multiply' : 'normal';
       }
-      layer.hidden = true;
-      paintSprite(layer, frame, left + frame[1], top + frame[2] + groundOffset, scale);
+      if(!compact)layer.hidden = true;
+      const drawn=paintSprite(layer, frame, left + frame[1], top + frame[2] + groundOffset, scale);
+      if(compact){if(!drawn)layer.hidden=true;if(attribute==='shadow')shadowPainted=drawn;}
     }
+    if(compact&&!shadowPainted)layers.shadow.hidden=true;
     for (; index < layers.extras.children.length; index++) layers.extras.children[index].hidden = true;
   }
   function draw(element, gfx, heading, animation, scale, weapon, layers) {
     const frames = get(gfx, heading, animation.clip, weapon);
     if (!frames?.length) return false;
-    for (const frame of frames) load(frame[0]);
+    const compact=element.dataset?.compactAtlas==='1';
+    if(!compact)for (const frame of frames) load(frame[0]);
     const total = duration(frames);
     const time = animation.phase != null ? animation.phase * total
       : animation.clip === 'idle' ? animation.time % total : Math.min(animation.time, total);
@@ -182,12 +221,21 @@ const MonsterActions = (() => {
     const [file, x, y, , , , sx, sy] = frame;
     const [dx, dy] = animation.clip === 'walk' ? walkOffset(frames, heading, index) : [0, 0];
     const left = x - dx, top = y - dy;
-    if (!paintSprite(element, frame, left, top, scale)) return false;
+    if (!paintSprite(element, frame, left, top, scale)) return compact&&compactPainted.has(element);
+    // Warm only the next visible frame and its overlays, not every direction or
+    // the entire casting sequence. This keeps loading spread over the animation.
+    if(compact){
+      const next=frames[index+1]||(animation.clip==='idle'?frames[0]:null);
+      if(next){load(next[0]);const address=[next[0],next[6],next[7]].join(':');
+        for(const [,overlay] of deathKnightOriginalLayers[gfx]?.[address]||[])load(overlay[0]);}
+    }
     if (layers) element.style.zIndex = gfx === 12681 || /^wuhun-(auto|more)-/.test(frame[0]) ? '1' : '';
-    if (layers) layers.shadow.hidden = layers.light.hidden = layers.extras.hidden = true;
+    if (layers&&!compact) layers.shadow.hidden = layers.light.hidden = layers.extras.hidden = true;
     const address = [file, sx, sy].join(':');
     if (layers && !file.startsWith('extra-poly-') && deathKnightOriginalLayers[gfx]) {
-      paintComposite(layers, deathKnightOriginalLayers[gfx][address], left, top, scale, gfx);
+      const overlays=deathKnightOriginalLayers[gfx][address];
+      if(compact&&!overlays){layers.shadow.hidden=layers.extras.hidden=true;}
+      else paintComposite(layers, overlays, left, top, scale, gfx);
     } else if (layers && !file.startsWith('extra-poly-') && gfx === 3784) {
       for (const name of ['shadow', 'light']) {
         const layer = layers[name];
@@ -199,6 +247,7 @@ const MonsterActions = (() => {
   }
   return {
     draw, pose, equippedWeapon, warmWeapon, walkOffset, paintSprite, groundAnchor,
+    releaseLuciferAtlases(){for(const file of luciferRecentlyUsed.keys())loaded.delete(file);luciferRecentlyUsed.clear();},
     preloadFrames(frames) { for (const frame of frames) load(frame[0]); },
     preload(gfx, heading, clips) { for (const clip of clips) for (const frame of get(gfx, heading, clip) || []) load(frame[0]); },
     has: gfx => !!monsterActionIndex[gfx],

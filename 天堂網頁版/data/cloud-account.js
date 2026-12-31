@@ -68,6 +68,25 @@ const TmCloud=(()=>{
   if(window.gameFlowState==='playing')window.toast?.(offlineOnlyMessage);
   else selectionMessage(offlineOnlyMessage);
  }
+ // 角色因異常裝備被系統刪除（tools/supabase/tianmo-gear-guard.sql）：雲端已沒有這隻角色，讀回名冊並退回選角
+ let droppingRemoved=false;
+ async function dropRemoved(actor){
+  if(droppingRemoved)return;droppingRemoved=true;
+  try{
+   const removed=await rpc('tm_my_removed_characters',{}),key=accountKey();
+   const lost=CharacterStore.load(key).filter(row=>row&&removed.some(r=>r.id===row.id));
+   if(!lost.length||user!==actor)return;
+   const active=window.gameFlowState==='playing'&&lost.some(row=>row.id===window.activeCharacterId);
+   install(await rpc('tm_load_roster'));
+   pending=null;assetBaseline=null;for(const row of lost){progressQueue.delete(row.id);forcedProgress.delete(row.id);}
+   if(active&&entryAccount===key){
+    window.DiamondCommerce?.close();window.Mercenary?.close();
+    entrySelectedSlot=-1;setEntryScreen('selection');updateEntrySelection();
+   }
+   selectionMessage('角色「'+lost.map(row=>row.name).join('、')+'」因持有異常裝備，已被系統刪除。如有疑問請聯絡 GM。');
+  }catch(error){if(error.code!=='PGRST202')console.warn('無法更新角色名冊。',error.message);}
+  finally{droppingRemoved=false;}
+ }
  async function rpc(name,args){
   const actor=user;
   const {data,error}=await (await sdk()).rpc(name,args);
@@ -75,6 +94,7 @@ const TmCloud=(()=>{
    enterOfflineOnly();
    throw Error('TM_ACCOUNT_OFFLINE_ONLY');
   }
+  if(actor&&user===actor&&error?.message==='TM_CHARACTER')await dropRemoved(actor);
   if(error)throw error;
   return data;
  }

@@ -43,7 +43,9 @@ const WuhunAutoCast = (() => {
       if (cast.sequence.length) {
         phantom.cast = {...cast,started:now};
         phantom.nextCast = now + cast.total + restDelay;
-        for (const track of cast.effects) MonsterActions.preloadFrames(track.frames);
+        // Lucifer's compact renderer streams the current effect frame. Avoid
+        // decoding all of its large effect sheets in one burst.
+        if(phantom.gfx!==22020)for (const track of cast.effects) MonsterActions.preloadFrames(track.frames);
       } else phantom.nextCast = now + restDelay;
     }
     const cast = phantom.cast;

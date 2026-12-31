@@ -130,3 +130,9 @@ select public.tm_credit_wallet(
 ## GM 封鎖名單
 
 在 `tianmo-online-account-safety.sql` 之後執行 [tianmo-gm-blocked-players.sql](tianmo-gm-blocked-players.sql)，成功回報 `TM_GM_BLOCKED_PLAYERS_V1`，可重複執行，只讀取資料，不更動封鎖狀態。未執行時，GM 頁「封鎖名單」會顯示後台尚未部署。
+
+## 異常裝備刪除角色與世界 BOSS 同 IP 上限
+
+在 `tianmo-world-boss.sql`、`tianmo-gm-inbox.sql`、`tianmo-merc-contracts.sql` 之後執行 [tianmo-gear-guard.sql](tianmo-gear-guard.sql)，成功回報 `TM_GEAR_GUARD_V1`，可重複執行。玩家對世界 BOSS 造成傷害時檢查帳號所有角色，背包有異常裝備的角色直接刪除，備份 30 天，GM 可在「封鎖名單」恢復。同一 IP 同時最多 2 個帳號在場內。
+
+**新增、移除裝備的取得方式或改安定值後，必須執行 `node tools/build-gear-rules.cjs` 並重新執行本檔，否則會誤刪持有該裝備的角色。** 緊急停用：`drop trigger tm_world_damage_check on public.tm_world_damage;`

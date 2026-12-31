@@ -812,11 +812,19 @@ window.TdjSystems = (() => {
   function drawPhantom(now) {
     if (!phantom || document.hidden || window.gameFlowState !== 'playing') return;
     const {sprite, fallback, gfx, layers, group, fx} = phantom;
+    const playerPose=MonsterActions.pose(now), compact=gfx===22020;
     const scale = characterRenderScale();
+    // Native Lucifer frames run at 6–8 fps; 24 visual updates per second
+    // are enough even for the faster casting gesture, without slowing movement.
+    if(compact){
+      const key=characterHeading+'/'+playerPose.clip+'/'+scale;
+      if(phantom.lastPaintKey===key&&now>=phantom.lastPaintAt&&now-phantom.lastPaintAt<1000/24)return;
+      phantom.lastPaintAt=now;phantom.lastPaintKey=key;
+    }
     const phoenix = gfx === 22003;
     const [offsetX, offsetY] = phoenix ? [22, 9] : [7, 5];
     group.style.transform = 'translate(' + offsetX * scale + 'px,' + offsetY * scale + 'px) scale(' + (phoenix ? .58 : .9) + ')';
-    const {pose, effects} = WuhunAutoCast.update(phantom, now, MonsterActions.pose(now), !document.hidden && document.querySelector('#panel').hidden);
+    const {pose, effects} = WuhunAutoCast.update(phantom, now, playerPose, !document.hidden && document.querySelector('#panel').hidden);
     const drawn = MonsterActions.draw(sprite, gfx, pose.heading || characterHeading, pose, scale, null, layers)
       || MonsterActions.draw(sprite, gfx, characterHeading, {clip: 'idle', time: now}, scale, null, layers);
     sprite.hidden = !drawn;
@@ -826,7 +834,8 @@ window.TdjSystems = (() => {
     orderedEffects.forEach(([attribute, frame], i) => {
       let node = fx.children[i];
       if (!node) {
-        node = document.createElement('div');
+        node = document.createElement(compact?'canvas':'div');
+        if(compact)node.dataset.compactAtlas='1';
         node.className = 'transform-atlas tdj-phantom-fx';
         fx.append(node);
       }
@@ -839,6 +848,7 @@ window.TdjSystems = (() => {
   function render() {
     const previousPhantom = phantom;
     const previousDoll = dollFollower;
+    if(previousPhantom?.gfx===22020&&(previousPhantom.owner!==owner||window.gameFlowState!=='playing'||lightEffects.matches||wuhunById.get(+state?.wuhun?.active)?.skin!==22020))MonsterActions.releaseLuciferAtlases();
     phantom = dollFollower = null;
     back.replaceChildren(); front.replaceChildren(); ringLayer = ringFrontLayer = null;
     const lightweight=lightEffects.matches;
@@ -869,20 +879,23 @@ window.TdjSystems = (() => {
         img.src = src;
       } else { fallback = aura(); back.append(fallback); }
       if (!lightweight && MonsterActions.has(w.skin)) {
-        const sprite = document.createElement('div');
+        const compact=w.skin===22020;
+        const sprite = document.createElement(compact?'canvas':'div');
+        if(compact)sprite.dataset.compactAtlas='1';
         sprite.className = 'tdj-phantom tdj-phantom-animated';
         sprite.style.setProperty('--tdj-aura', color);
         sprite.hidden = true;
         const group = document.createElement('div'), fx = document.createElement('div');
         group.className = 'tdj-phantom-group' + (w.skin === 22003 ? ' phoenix-phantom' : '');
-        const layers = {shadow: document.createElement('div'), light: document.createElement('div'), extras: document.createElement('div')};
+        const layers = {shadow: document.createElement(compact?'canvas':'div'), light: document.createElement(compact?'canvas':'div'), extras: document.createElement('div')};
+        if(compact)for(const layer of Object.values(layers))layer.dataset.compactAtlas='1';
         layers.shadow.className = layers.light.className = 'transform-atlas';
         layers.shadow.hidden = layers.light.hidden = layers.extras.hidden = true;
         group.append(layers.shadow, sprite, layers.light, layers.extras);
         back.append(group, fx);
         const activeCast = previousPhantom?.owner === owner && previousPhantom.gfx === w.skin ? previousPhantom : null;
         phantom = {sprite, fallback, gfx: w.skin, owner, layers, group, fx, cast: activeCast?.cast, nextCast: activeCast?.nextCast};
-        MonsterActions.preload(w.skin, characterHeading, ['skill', 'bossCastGesture', 'bossCastStart', 'bossCastLoop', 'bossCastEnd']);
+        if(!compact)MonsterActions.preload(w.skin, characterHeading, ['skill', 'bossCastGesture', 'bossCastStart', 'bossCastLoop', 'bossCastEnd']);
         drawPhantom(movementTime());
       }
     }

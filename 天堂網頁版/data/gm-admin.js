@@ -131,13 +131,17 @@ const blockedDrawer=document.querySelector('#blocked-players'),blockedList=docum
 const blockedCount=document.querySelector('#blocked-player-count'),blockedStatus=document.querySelector('#blocked-player-status');
 const blockedRefresh=document.querySelector('#refresh-blocked-players'),blockedFilter=document.querySelector('#blocked-player-filter');
 let blockedRequest=0,blockedRows=null;
+const gearRules={1:'不能強化卻有強化值',2:'沒有取得方式的裝備',3:'強化值超過上限'};
+const gearViolation=v=>(v.enchant?'+'+v.enchant+' ':'')+(gearCatalog.get(v.key)?.name||v.key)+'（'+v.rules.map(n=>gearRules[n]).join('、')+'）';
 function blockedEntries(data){
  const who=c=>(c.name||'（角色已刪除）')+(c.role?'｜'+c.role:'')+'｜ID '+(c.id??c.characterId);
  return [
   ...data.accounts.map(a=>({type:'帳號封鎖',by:a.auto?'系統自動':'GM',at:a.at,reason:a.reason,
    lines:a.characters.length?a.characters.map(c=>who(c)+(c.id===a.characterId?'（觸發封鎖的角色）':'')):[who({characterId:a.characterId})],
    name:(a.characters.find(c=>c.id===a.characterId)||a.characters[0])?.name})),
-  ...data.characters.map(c=>({type:'角色停用',by:'GM',at:c.at,reason:c.reason,lines:[who(c)],name:c.name}))
+  ...data.characters.map(c=>({type:'角色停用',by:'GM',at:c.at,reason:c.reason,lines:[who(c)],name:c.name})),
+  ...(data.removed||[]).map(c=>({type:'角色刪除',by:'系統自動',at:c.at,reason:'異常裝備 '+c.violations.length+' 件：'+c.violations.slice(0,8).map(gearViolation).join('、')+(c.violations.length>8?'…':''),
+   lines:[who(c)+(c.restoredAt?'（已恢復）':''),'世界 BOSS 傷害 '+Number(c.damage||0).toLocaleString()],restore:c.restoredAt?null:c}))
  ].sort((a,b)=>new Date(b.at)-new Date(a.at));
 }
 function renderBlocked(){
@@ -150,6 +154,11 @@ function renderBlocked(){
   info.textContent='原因　'+r.reason+'\n時間　'+new Date(r.at).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'});
   info.style.whiteSpace='pre-line';
   line.append(type,...r.lines.map(text=>{const div=document.createElement('div');div.textContent=text;return div;}),info);
+  if(r.restore){
+   const actions=document.createElement('div'),back=document.createElement('button');
+   actions.className='blocked-actions';back.type='button';back.textContent='恢復角色';back.onclick=()=>restoreRemoved(r.restore,back);
+   actions.append(back);line.append(actions);
+  }
   if(r.name){
    const actions=document.createElement('div'),find=document.createElement('button');
    actions.className='blocked-actions';find.type='button';find.textContent='查詢「'+r.name+'」';
@@ -158,10 +167,17 @@ function renderBlocked(){
   }
   return line;
  }));
- const accounts=blockedRows.filter(r=>r.type==='帳號封鎖').length;
+ const count=type=>blockedRows.filter(r=>r.type===type).length;
  blockedCount.textContent='（'+blockedRows.length+'）';
  blockedStatus.textContent=!blockedRows.length?'目前沒有封鎖的玩家。':
-  '帳號封鎖 '+accounts+' 筆｜角色停用 '+(blockedRows.length-accounts)+' 筆'+(word?'｜符合搜尋 '+shown.length+' 筆':'');
+  '帳號封鎖 '+count('帳號封鎖')+' 筆｜角色停用 '+count('角色停用')+' 筆｜角色刪除 '+count('角色刪除')+' 筆'+(word?'｜符合搜尋 '+shown.length+' 筆':'');
+}
+// 異常裝備自動刪除的角色（tools/supabase/tianmo-gear-guard.sql），保留 30 天
+async function restoreRemoved(row,button){
+ if(!window.confirm('確定要恢復角色「'+row.name+'」？'+row.violations.length+' 件異常裝備不會放回。'))return;
+ button.disabled=true;
+ try{const r=await rpc('tm_gm_restore_character',{p_id:row.id});await refreshBlocked();blockedStatus.textContent='已恢復角色「'+r.name+'」，移除異常裝備 '+r.removedItems+' 件。玩家重新登入後就能使用。';}
+ catch(error){button.disabled=false;blockedStatus.textContent={TM_RESTORE_FULL:'該帳號 4 個角色欄位都滿了，請玩家先空出一格。',TM_RESTORE_NAME:'該帳號已有同名角色，無法恢復。',TM_RESTORE_GONE:'這筆備份已恢復或已過期。'}[error.message]||error.message;}
 }
 function resetBlocked(){
  blockedRequest++;blockedRows=null;blockedRefresh.disabled=false;blockedFilter.value='';
@@ -173,6 +189,8 @@ async function refreshBlocked(){
  blockedRefresh.disabled=true;blockedStatus.textContent='讀取封鎖名單…';
  try{
   const data=await rpc('tm_gm_blocked_players',{});
+  if(id!==blockedRequest)return;
+  try{data.removed=await rpc('tm_gm_removed_characters',{});}catch(error){if(!/tm_gm_removed_characters/.test(error.message))throw error;} // 後台未部署時只少這一類
   if(id!==blockedRequest)return;
   blockedRows=blockedEntries(data);renderBlocked();
  }catch(error){

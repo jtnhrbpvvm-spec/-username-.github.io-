@@ -1082,3 +1082,12 @@ NPC 穿衣服（2026-11-13）：
 - data/world-map-marker.js（WorldMapMarker，在 map-overview.js 之前載入）把遊戲座標換算成 aden-continent-v2.webp 上的位置。POINTS 是已知地點的對照表，換地圖圖檔時必須重新對照。
 - 亞丁大陸依座標換算；說話之島、遺忘之島、海賊島依島內比例換算；地監標在地面入口（由 DungeonPortals 往內找）；水晶洞穴、傲慢之塔、劍神宮為固定位置。圖上沒有的地區（底比斯、提卡爾、夢幻之島等）不顯示箭頭，下方文字說明。
 - 箭頭每 0.5 秒更新；退回舊圖時不顯示。測試 tools/world-map-marker.test.cjs。
+
+【2027-01-01 異常裝備刪除角色、世界 BOSS 同 IP 上限（v20270101a）】
+- 後台：tools/supabase/tianmo-gear-guard.sql（TM_GEAR_GUARD_V1）。tm_world_damage 有傷害時觸發檢查，每人最多每 60 秒一次；查帳號所有角色的背包，共用倉庫不查。
+- 規則：1 安定值「無法強化」卻有強化值（耶誕鈴鐺除外）2 沒有任何取得方式 3 強化值超過 +15（耶誕鈴鐺 +9）。GM 帳號、GM 發送過的裝備除外；清單沒有的新裝備不會被判異常。
+- 清單由 tools/build-gear-rules.cjs 依掉落、商店、寶箱、製作、等級任務、新手裝備計算。改裝備來源或安定值後必須重跑並重新執行 SQL，否則會誤刪。
+- 刪除時備份到 tm_removed_characters（30 天），名冊與存檔版本各 +1；玩家裝置的舊存檔不能再登記同一角色。玩家端收到 TM_CHARACTER 後由 cloud-account.js 的 dropRemoved 讀回名冊並退回選角。
+- GM「封鎖名單」顯示「角色刪除」並可恢復，異常裝備不放回。
+- 世界 BOSS 同 IP：tm_world_fighters.ip，同時最多 2 個帳號（所有房間合計），第 3 個回報 TM_WORLD_IP。查不到 IP 時不擋。
+- 測試 tools/gear-guard.test.cjs。

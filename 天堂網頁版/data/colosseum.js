@@ -16,7 +16,7 @@ window.Colosseum=(()=>{
  const isInside=(map,x,y)=>map===4&&x>=bounds[0]&&y>=bounds[1]&&x<=bounds[2]&&y<=bounds[3];
  const inside=()=>!!playing()&&isInside(window.activeMapId||0,Math.round(worldX),Math.round(worldY));
  const errors={TM_ARENA_CODE:'找不到這個隊伍，請確認 4 位數房號。',TM_ARENA_FULL:'這個隊伍已滿 4 人。',TM_ARENA_QUEUED:'這個隊伍正在配對，請隊長先取消配對。',
-  TM_ARENA_LEADER:'只有隊長可以開始配對。',TM_ARENA_DAILY:'今天的次數已用完，每天 0 點重置（台灣時間）。',TM_ARENA_BUSY:'目前無法報名，請先離開上一場。',TM_ARENA_GONE:'這一場已結束。',TM_WORLD_CLOSED:'世界 BOSS 目前沒有開放。',TM_WORLD_DAILY:'今天的世界 BOSS 次數已用完，每天 0 點重置（台灣時間）。',TM_WORLD_TEAM:'請先取消無限大戰的配對並離開隊伍。',TM_CHARACTER_DISABLED:'此角色已停用，請聯絡 GM。'};
+  TM_ARENA_LEADER:'只有隊長可以開始配對。',TM_ARENA_DAILY:'今天的次數已用完，每天 0 點重置（台灣時間）。',TM_ARENA_BUSY:'目前無法報名，請先離開上一場。',TM_ARENA_GONE:'這一場已結束。',TM_WORLD_CLOSED:'世界 BOSS 目前沒有開放。',TM_WORLD_DAILY:'今天的世界 BOSS 次數已用完，每天 0 點重置（台灣時間）。',TM_WORLD_IP:'同一個網路（IP）最多 2 個帳號同時進入世界 BOSS。',TM_WORLD_TEAM:'請先取消無限大戰的配對並離開隊伍。',TM_CHARACTER_DISABLED:'此角色已停用，請聯絡 GM。'};
  const errorText=e=>errors[Object.keys(errors).find(k=>String(e?.message).includes(k))]||(e?.code==='PGRST202'?'競技場報名尚未開放。':'連線失敗，請再試一次。');
 
  let owner=null,state=null,received=0,pollAt=0,flight=null,moving=false,retryAt=0,since=0,entered=false,dialog=null,notice='',pill=null,version=0;
