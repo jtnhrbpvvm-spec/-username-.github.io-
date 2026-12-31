@@ -189,17 +189,17 @@ const OfflineIdle=(()=>{
   };
  }
  const sampleDuration=record=>record.sampleWindow?Math.min(QUALIFY_MS,record.ms):record.ms;
- function dailySampleCount(record){
-  let count=0;
+ // 樣本中計入每日任務的擊殺，依怪物分列
+ function dailySample(record){
+  const kills=[];
   for(const [id,entry] of Object.entries(record.npcs||{})){
-   if(Number.isFinite(entry.dailyCount)&&entry.dailyCount>=0&&entry.dailyCount<=entry.count){
-    count+=entry.dailyCount;
-    continue;
-   }
-   const spawn=typeof islandMonsterSpawns!=='undefined'?islandMonsterSpawns.find(s=>s.mapId===record.mapId&&s.npcId===+id):null;
-   if(window.DailyQuests?.countsAsKill(spawn||{npcId:+id}))count+=entry.count;
+   const spawn=typeof islandMonsterSpawns!=='undefined'?islandMonsterSpawns.find(s=>(s.mapId??0)===record.mapId&&s.npcId===+id):null;
+   const known=Number.isFinite(entry.dailyCount)&&entry.dailyCount>=0&&entry.dailyCount<=entry.count;
+   const count=known?entry.dailyCount:window.DailyQuests?.countsAsKill(spawn||{npcId:+id})?entry.count:0;
+   const npc=spawn?.npc||(typeof islandMonsterTemplates!=='undefined'?islandMonsterTemplates[id]:null)||{};
+   if(count>0)kills.push({spawn:{npcId:+id,mapId:record.mapId,npc},count});
   }
-  return count;
+  return kills;
  }
  function suppliesFor(record,ms,duration){
   const rows=(OwnedInventory.items||[]).filter(row=>!row.slot).map(row=>({...row,available:row.count}));
@@ -237,7 +237,7 @@ const OfflineIdle=(()=>{
     supplies.set(group,{name:arrow?'箭矢':items.get(key)?.name||key,count:0,inventory,
      reason:healing&&!healingOffers.has(healing)?(shopHealing.some(o=>healingName(o.key)===healing)?'未啟用自動補貨':'商店無此藥水'):'',
      available:inventory.reduce((sum,row)=>sum+row.available,0),offer:arrow?arrowOffer:healing?healingOffers.get(healing):offers.get(key),
-     essential:arrow||!!healing});
+     healing:!!healing,food:items.get(key)?.type==='food',essential:arrow||!!healing});
    }
    supplies.get(group).count+=count;
   }
@@ -272,13 +272,16 @@ const OfflineIdle=(()=>{
   const shortage=huntingMs===ms?'':huntingMs<stockedMs?'天幣不足以購買補給':
    required.filter(({count,available,offer})=>!offer&&Math.floor(available*duration/count)===stockedMs)
     .map(({name,reason})=>name+'不足'+(reason?'（'+reason+'）':'')).join('、');
-  let arrowCount=0,arrowSum=0;
+  let arrowCount=0,arrowSum=0,potions=0,foods=0;
   function addArrows(key,n){
    arrowCount+=n;
    arrowSum+=n*(window.PlayerRangedRules?.arrowMean(key)||0);
   }
-  for(const [group,{inventory,count,available,offer}] of supplies){
+  for(const [group,{inventory,count,available,offer,healing,food}] of supplies){
    const used=Math.floor(count*huntingMs/duration+1e-8);
+   const taken=healing&&offer?used:Math.min(available,used);
+   if(healing)potions+=taken;
+   if(food)foods+=taken;
    if(group==='arrow'&&offer&&used>available)addArrows(offer.key,used-available);
    let remaining=Math.min(available,used);
    for(const row of inventory){
@@ -306,7 +309,7 @@ const OfflineIdle=(()=>{
    expRate:latest.potion.rate,expIcon:latest.row.item?.icon||''}:undefined;
   const consume=[...spent].map(([uid,count])=>({uid,count}));
   const names=consume.map(({uid,count})=>({name:rows.find(row=>row.uid===uid).item?.name||uid,count}));
-  return {huntingMs,segments,consume,names,potionBuffs,restock,shortage,arrowMean:arrowCount?arrowSum/arrowCount:null};
+  return {huntingMs,segments,consume,names,potionBuffs,restock,shortage,potions,foods,arrowMean:arrowCount?arrowSum/arrowCount:null};
  }
  // The sample already includes online arrow damage. Only model the difference
  // when arrows consumed from the bag or restock have a different average bonus.
@@ -335,7 +338,8 @@ const OfflineIdle=(()=>{
   const areaShare=Object.fromEntries(Object.entries(record.npcs||{}).filter(([,n])=>n.xmas>0&&n.count>0).map(([id,n])=>[id,Math.min(1,n.xmas/n.count)]));
   record=adjustParasolSample(adjustArrowSample(record,supplies.arrowMean));
   const kills=duration>0?Math.floor(record.kills*huntingMs/duration):0;
-  const dailyKills=duration>0?Math.min(kills,Math.floor(dailySampleCount(record)*huntingMs/duration)):0;
+  const daily=duration>0?dailySample(record).map(row=>({...row,count:row.count*huntingMs/duration})):[];
+  const dailyKills=Math.min(kills,Math.floor(daily.reduce((sum,row)=>sum+row.count,0)+1e-6));
   const pool=Object.entries(record.npcs||{}).filter(([,n])=>n.count>0).map(([id,n])=>({count:n.count,share:areaShare[id],mob:offlineMonster(record,+id,n)})),total=pool.reduce((s,n)=>s+n.count,0);
   let experience=0;const loot=new Map();
   let segment=0;
@@ -358,7 +362,17 @@ const OfflineIdle=(()=>{
    const gain=Math.min(count,MonsterPetCollars.maxXpOf(TdjSystems.petProfile(id))-(TdjSystems.petProfile(id)?.xp||0));
    if(gain>0)gains.push({id,gain});
   }
-  return {support:window.PartySupport?.replay(record,huntingMs),gains,shopKills,kills,dailyKills,experience,loot:[...loot.values()],...supplies};
+  return {support:window.PartySupport?.replay(record,huntingMs),gains,shopKills,kills,daily,dailyKills,experience,loot:[...loot.values()],...supplies};
+ }
+ // 結算後補每日任務進度；start＝離線狩獵開始時間
+ function creditDaily(record,result,got,start){
+  const quests=window.DailyQuests;
+  if(result.kills>0){
+   quests?.offlineTraining?.(record.mapId,result.huntingMs,start);
+   quests?.offlineHunt?.({mapId:record.mapId,kills:result.daily,potions:result.potions,foods:result.foods,ms:result.huntingMs,start});
+  }
+  if(result.dailyKills>0)quests?.bump('kill',result.dailyKills);
+  quests?.recordHuntGold(got.loot);
  }
  function grant(result){
   const stack=key=>ITEM_USE_RULES.definitions[key]?.stackable;
@@ -414,9 +428,7 @@ const OfflineIdle=(()=>{
   pending=false;
   if(!got){panel('離線掛機獎勵',[uiElement('p','','獎勵尚未領取，請確認背包與存檔後再試。'),btn('重試',()=>claim(id,resume))]);return}
   save(resume?{...record,serverTime:now,potion:{left:Math.max(0,(Number(window.activePotionBuffs?.exp)||0)-Date.now()),rate:Number(window.activePotionBuffs?.expRate)||1}}:null);
-  if(result.kills>0)window.DailyQuests?.offlineTraining?.(record.mapId,result.huntingMs,record.serverTime);
-  if(result.dailyKills>0)window.DailyQuests?.bump('kill',result.dailyKills);
-  window.DailyQuests?.recordHuntGold(got.loot);
+  creditDaily(record,result,got,record.serverTime);
   const lines=[uiElement('p','','掛機地圖：'+record.name),uiElement('p','','離線時間：'+fmt(ms)+(gap>MAX_MS?'（最多計算 12 小時）':'')),uiElement('p','','擊殺：'+result.kills.toLocaleString()+' 隻（依掛機時每分鐘 '+(record.kills/sampleDuration(record)*60000).toFixed(1)+' 隻）'),uiElement('p','','經驗 +'+result.experience.toLocaleString()+(window.activeCharacterLevel>before?'　升至 Lv. '+window.activeCharacterLevel:''))];
   if(got.loot.length)lines.push(uiElement('p','','道具：'+got.loot.map(d=>d.name+' × '+d.count.toLocaleString()).join('、')));else if(!result.loot.length)lines.push(uiElement('p','','道具：沒有掉落'));
   if(got.dropped)lines.push(uiElement('p','','背包放不下，有 '+got.dropped+' 種道具沒有領到。'));
@@ -463,9 +475,7 @@ const OfflineIdle=(()=>{
      panel('離線掛機獎勵',[uiElement('p','','收益已保留，請整理背包或確認存檔後再試。'),btn('重試',()=>claimCloud(id,resume))]);
      return;
     }
-    if(reward.kills>0)window.DailyQuests?.offlineTraining?.(record.mapId,reward.huntingMs,Date.now()-ms);
-    if(reward.dailyKills>0)window.DailyQuests?.bump('kill',reward.dailyKills);
-    window.DailyQuests?.recordHuntGold(got.loot);
+    creditDaily(record,reward,got,Date.now()-ms);
     panel('離線掛機獎勵',[
      uiElement('p','','掛機地圖：'+(WorldMaps.name(record.mapId)||'地圖 '+record.mapId)),
      uiElement('p','','離線時間：'+fmt(ms)),

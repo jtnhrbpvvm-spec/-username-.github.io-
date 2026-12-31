@@ -108,10 +108,29 @@ const DailyQuests=(()=>{
   const zone=trainingZone(map);
   if(zone&&Number.isFinite(seconds)&&seconds>=1)bump('training',Math.floor(seconds),t=>t.zone===zone);
  }
+ const lastReset=()=>Math.floor((Date.now()+dayOffset)/86400000)*86400000-dayOffset;
  function offlineTraining(map,ms,start=Date.now()-ms){
   lastHunt=null;
-  const reset=Math.floor((Date.now()+dayOffset)/86400000)*86400000-dayOffset;
-  train(map,(Math.min(start+ms,Date.now())-Math.max(start,reset))/1000);
+  train(map,(Math.min(start+ms,Date.now())-Math.max(start,lastReset()))/1000);
+ }
+ // 離線狩獵結算：依實際打到的怪物、用掉的補給與有效時間補進度，條件與線上相同。
+ // kills＝[{spawn,count}]，count 是依掛機樣本換算的隻數，可能有小數，加總後才取整。
+ function offlineHunt({mapId,kills=[],potions=0,foods=0,ms=0,start=Date.now()-ms}){
+  if(!ensure())return;
+  const total=match=>Math.floor(kills.reduce((sum,row)=>sum+(match(row.spawn)?row.count:0),0)+1e-6);
+  if(!excludedMap(mapId)){
+   for(const task of state.tasks){
+    if(task.type!=='hunt'||task.done||(task.mainland&&mapId!==4))continue;
+    const count=total(spawn=>matchesHunt(task.target,spawn));
+    if(count>0)bump('hunt',count,t=>t===task);
+   }
+   const count=mapId!==0&&mapId!==4?total(()=>true):0;
+   if(count>0)bump('dungeon',count);
+  }
+  if(potions>0)bump('potion',potions);
+  if(foods>0)bump('food',foods);
+  const minutes=Math.floor((Math.min(start+ms,Date.now())-Math.max(start,lastReset()))/60000);
+  if(minutes>0&&window.TdjSystems?.dolls?.active)bump('doll',minutes);
  }
  function noteHunt(map){
   if(!trainingZone(map)||map!==window.activeMapId||!ensure())return;
@@ -266,6 +285,6 @@ const DailyQuests=(()=>{
   if(owner!==id||!state){const c=window.GameEntry?.characters.find(x=>x?.id===id);return c?.daily&&typeof c.daily==='object'?c.daily:undefined;}
   return state.day?JSON.parse(JSON.stringify(state)):undefined;
  }
- return {currentDaily,mergeDaily,resetSession,offlineTraining,recordHuntGold,get snapshot(){return snapshot();},takeDiamonds(){const n=pendingDiamonds;pendingDiamonds=0;return n;},
+ return {currentDaily,mergeDaily,resetSession,offlineTraining,offlineHunt,recordHuntGold,get snapshot(){return snapshot();},takeDiamonds(){const n=pendingDiamonds;pendingDiamonds=0;return n;},
   list:()=>ensure()?state.tasks.map(t=>({...t})):[],get chest(){return !!state?.chest;},bump,countsAsKill};
 })();window.DailyQuests=DailyQuests;

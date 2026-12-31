@@ -68,6 +68,33 @@ test('舊任務替換不洗掉其他進度，跨清晨五點只計重置後時�
  assert.equal(c.DailyQuests.list()[0].progress,300);assert.equal(c.DailyQuests.takeDiamonds(),0);
 });
 
+test('離線狩獵補上指定怪物、地監、藥水、食物與娃娃進度，規則與線上相同',()=>{
+ const c=game(),day=(c.role('x'),c.DailyQuests.snapshot.day);
+ const wolf={npcId:7,npc:{kind:'L1Monster',level:5,name:'狼人'}},orc={npcId:8,npc:{kind:'L1Monster',level:5,name:'妖魔'}};
+ c.islandMonsterSpawns=[{...wolf,mapId:4},{...orc,mapId:4}];
+ c.islandMonsterTemplates={7:wolf.npc,8:orc.npc,9:wolf.npc};
+ const start=id=>{
+  const tasks=[{type:'hunt',target:7,count:30,mainland:true},{type:'hunt',target:8,count:30,mainland:true},{type:'dungeon',count:30},
+   {type:'potion',count:10},{type:'food',count:3},{type:'doll',count:30}].map((t,i)=>({id:i,label:t.type,progress:0,done:false,...t}));
+  c.GameEntry.characters.push({id,daily:{day,tasks,claimed:0}});c.role(id);
+ };
+ const progress=()=>Array.from(c.DailyQuests.list(),t=>t.progress);
+ const at=mapId=>[{spawn:{...wolf,mapId},count:10.6},{spawn:{npcId:9,npc:wolf.npc,mapId},count:5.6},{spawn:{...orc,mapId},count:31}];
+ start('land');
+ c.DailyQuests.offlineHunt({mapId:4,kills:at(4),potions:4,foods:2,ms:1200000});
+ assert.deepEqual(progress(),[16,30,0,4,2,0]);
+ assert.equal(c.DailyQuests.takeDiamonds(),10);
+ c.DailyQuests.offlineHunt({mapId:4,kills:at(4),ms:0});
+ assert.deepEqual(progress(),[30,30,0,4,2,0]);
+ assert.equal(c.DailyQuests.takeDiamonds(),10);
+ start('cave');c.TdjSystems={dolls:{active:'55000'}};
+ c.DailyQuests.offlineHunt({mapId:7,kills:at(7),ms:1200000});
+ assert.deepEqual(progress(),[0,0,30,0,0,20]);
+ start('tower');
+ c.DailyQuests.offlineHunt({mapId:101,kills:at(101),ms:600000,start:new Date(2026,11,16,4,55).getTime()});
+ assert.deepEqual(progress(),[0,0,0,0,0,5]);
+});
+
 test('低等不派高等怪物或未開放區域，任務不足仍維持十項',()=>{
  const c=game();
  c.islandMonsterSpawns=[1,2,51].map(level=>({npcId:level,mapId:4,npc:{kind:'L1Monster',level,name:'怪'+level}}));

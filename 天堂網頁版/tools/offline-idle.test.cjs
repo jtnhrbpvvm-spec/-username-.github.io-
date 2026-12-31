@@ -34,12 +34,12 @@ test('離線補給耗盡會縮短狩獵，開啟自動經驗藥水才從同一�
  assert.deepEqual(Array.from(transaction.consume,entry=>[entry.uid,entry.count]),[['arrow',10],['exp',1]]);
 });
 function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
- const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],retries=[],rolled=[],granted=[],daily=[];
+ const now=Date.parse('2026-12-06T12:00:00+08:00'),storage=new Map(),timers=[],claims=[],retries=[],rolled=[],granted=[],daily=[],hunts=[];
  let elapsed=0;
  const node=()=>({append(){},replaceChildren(){},setAttribute(){},classList:{add(){},remove(){}},querySelector:()=>node()});
  const c={activeCharacterId:'hero',activeCharacterLevel:72,activeMapId:record?.mapId??303,gameFlowState:'playing',worldX:0,worldY:0,
   CharacterActions:{dead:false},IslandCombat:{mode:'auto'},WorldMaps:{name:()=> '夢幻之島'},performance:{now:()=>elapsed},
-  DailyQuests:{recordHuntGold(){},countsAsKill:spawn=>spawn.npc?.kind==='L1Monster'&&!spawn.boss,bump:(...args)=>daily.push(args)},
+  DailyQuests:{recordHuntGold(){},countsAsKill:spawn=>spawn.npc?.kind==='L1Monster'&&!spawn.boss,bump:(...args)=>daily.push(args),offlineHunt:row=>hunts.push(row)},
   IslandMonsters:{dreamIslandLevelRange:(map,boss)=>map===303?(boss?[70,70]:[6,70]):undefined},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   document:{addEventListener(){},querySelector:()=>node()},uiElement:()=>node(),cancelPointerGesture(){},updateReferenceHud(){},toast(){},
@@ -58,9 +58,21 @@ function fixture(record,{random=[],real=false,offlineMinutes=1}={}){
  const original=c.PlayerProgression.roll;c.PlayerProgression.roll=mob=>{rolled.push(mob);return original(mob);};
  vm.runInContext(read('offline-idle.js'),c,{filename:'offline-idle.js'});
  if(record)storage.set('offlineIdle:hero',JSON.stringify({...record,serverTime:now-offlineMinutes*60000}));
- timers[0]();return {c,rolled,granted,daily,retry:()=>retries.shift()(),setElapsed:ms=>{elapsed=ms;},tick:timers[0],claim:()=>claims[0]()};
+ timers[0]();return {c,rolled,granted,daily,hunts,retry:()=>retries.shift()(),setElapsed:ms=>{elapsed=ms;},tick:timers[0],claim:()=>claims[0]()};
 }
 const record=(levels,extra={})=>({mapId:303,name:'夢幻之島',kills:1,ms:60000,npcs:{45549:{count:1,exp:1,...(levels?{levels}:{})}},...extra});
+
+test('離線用掉的治癒藥水與食物交給每日任務，背包不夠時只算實際用量',async()=>{
+ const f=fixture(record(null,{sampleWindow:true,ms:300000,kills:5,npcs:{45549:{count:5,dailyCount:5,exp:1}},
+  supplies:{'etcitem:40010':2,'etcitem:40056':1}}),{offlineMinutes:30});
+ f.c.INTERFACE_CATALOG={items:[{kind:'etcitem',id:40010,type:'potion',name:'治癒藥水'},{kind:'etcitem',id:40056,type:'food',name:'肉'}]};
+ f.c.ITEM_USE_RULES.definitions={'etcitem:40010':{stackable:true},'etcitem:40056':{stackable:true}};
+ f.c.NativePotions={isHealing:key=>key==='etcitem:40010'};
+ f.c.OwnedInventory.items=[{uid:'p',key:'etcitem:40010',count:20},{uid:'m',key:'etcitem:40056',count:4}];
+ await f.claim();
+ assert.equal(f.hunts[0].potions,12);
+ assert.equal(f.hunts[0].foods,4);
+});
 
 test('太快重登時會自動重查，等待期間不開始新的掛機紀錄',async()=>{
  const f=fixture(),actions=[];
@@ -109,6 +121,10 @@ test('離線半小時按五分鐘樣本的六倍結算，累計任務只加一�
  await f.claim();await f.claim();
  assert.equal(f.rolled.length,126);
  assert.deepEqual(f.daily,[['kill',120]]);
+ assert.equal(f.hunts.length,1);
+ const [hunt]=f.hunts;
+ assert.equal(hunt.mapId,303);assert.equal(hunt.ms,1800000);
+ assert.deepEqual(Array.from(hunt.kills,row=>[row.spawn.npcId,row.spawn.npc.name,row.count]),[[45549,'閃電球',120]]);
  assert.equal(f.granted.length,1);
 });
 
