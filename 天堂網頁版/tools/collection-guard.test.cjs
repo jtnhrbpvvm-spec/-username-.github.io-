@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {sql,catalog}=require('./build-collection-guard.cjs');
-test('22 組配對的伺服器目錄與遊戲一致',()=>{
- assert.equal(catalog.sets.length,22);
- assert.equal(catalog.sets.reduce((n,s)=>n+(s[2].ac||0),0),-97);
+test('23 組配對的伺服器目錄與遊戲一致',()=>{
+ assert.equal(catalog.sets.length,23);
+ assert.equal(catalog.sets.reduce((n,s)=>n+(s[2].ac||0),0),-102);
  assert.equal(fs.readFileSync(__dirname+'/supabase/tianmo-collection-guard.sql','utf8').replaceAll('\r',''),sql.replaceAll('\r',''));
 });
 test('開圖扣件、共用、拒絕直接注入及傭兵重算',async()=>{
@@ -62,7 +62,7 @@ test('開圖扣件、共用、拒絕直接注入及傭兵重算',async()=>{
  await setCollection([...new Set(catalog.sets.flatMap(set=>set[1]))]);
  const calc=async()=> (await db.query("update tm_merc_listings set snapshot=snapshot returning snapshot")).rows[0].snapshot;
  const all=await calc();
- assert.equal(all.combat.ac,10-Math.trunc(42/6)-16-97); // 基礎敏捷 7 加收藏 6，敏捷 13 的除數為 6。
+ assert.equal(all.combat.ac,10-Math.trunc(42/6)-16-102); // 基礎敏捷 7 加收藏 6，敏捷 13 的除數為 6。
  await setCollection(['weapon:980010']);
  await db.exec('alter table tm_beta_account_assets enable trigger tm_check_collection_update');
  await assert.rejects(calc(),/TM_MERC_COLLECTION_REVIEW/);

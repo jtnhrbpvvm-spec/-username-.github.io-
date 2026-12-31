@@ -35,6 +35,14 @@ test('普通套裝仍可穿戴啟動，圖鑑全開且同時穿戴不重複加�
   assert.equal(f.c.sets.read(f.api.items).mp,50);f.api.activate(rows,[],undefined,['armor:20012','armor:20111']);assert.equal(f.c.sets.read(f.api.items).mp,50);
   f.api.activate([],[],undefined,['armor:20012','armor:20111']);assert.equal(f.c.sets.read([]).mp,50);
 });
+test('墮落套裝四件開圖才生效，不分職業，少一件沒有加成',()=>{
+  const f=fixture(),keys=['armor:20076','armor:20152','armor:20186','armor:20216'];
+  const read=()=>plain(f.c.sets.read([]));
+  f.c.OwnedInventory={hasCollection:key=>keys.slice(0,3).includes(key)};
+  assert.deepEqual(read(),{ac:0,hpr:0,mpr:0,active:[]});
+  f.c.OwnedInventory={hasCollection:key=>keys.includes(key)};
+  assert.deepEqual(read(),{ac:-5,hpr:15,mpr:10,active:['墮落套裝'],hp:200,mp:100});
+});
 test('角色存檔一次保存道具與圖鑑，重登呼叫會帶回收藏欄位',()=>{
   const f=fixture();f.api.activate([f.row('a','weapon:1')]);assert(f.api.collect('a'));
   Object.assign(f.c,{entryLoggedIn:true,entryAccount:'test',entryCharacters:[{id:'hero',name:'勇者'},null,null,null],CharacterStore:{save(account,characters){return plain(characters)}}});
@@ -118,11 +126,11 @@ test('單品圖鑑只列可取得、持有或已開圖的裝備，排除打洞�
  vm.runInContext(read('equipment-collection.js'),f.c);
  const tabs=()=>{const sidebar=node(),detail=node();f.c.renderEquipmentCollection(sidebar,node(),node(),detail,node(),[]);assert(detail.children.some(n=>n.textContent==='單品開圖不增加能力。'));return sidebar.children.map(b=>b.textContent).slice(0,3);};
  // 防具：耳環兩階、攤位、製作成品、失敗殘留物；沒有來源的裝備與打洞器不列。
- assert.deepEqual(tabs(),['武器區（1）','防具區（5）','套裝配對（22）']);
+ assert.deepEqual(tabs(),['武器區（1）','防具區（5）','套裝配對（23）']);
  const before=plain(f.c.profile.read());
  f.api.activate([f.row('old','armor:20001')],[],undefined,['weapon:1','armor:20090']);
  assert.deepEqual(plain(f.c.profile.read()),before);
- assert.deepEqual(tabs(),['武器區（1）','防具區（7）','套裝配對（22）']);
+ assert.deepEqual(tabs(),['武器區（1）','防具區（7）','套裝配對（23）']);
 });
 
 test('伺服器未安裝開圖函式時改用本機開圖，等待期間變更的道具不誤扣',async()=>{

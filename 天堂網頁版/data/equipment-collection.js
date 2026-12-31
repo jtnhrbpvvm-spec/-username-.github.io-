@@ -1,5 +1,5 @@
 // 單品圖鑑只列出目前遊戲內有取得管道的武器與防具，並保留角色持有及已開圖的舊道具。
-// 開圖只作收藏，能力加成只來自 EquipmentSets 的 22 組配對。
+// 開圖只作收藏，能力加成只來自 EquipmentSets 的 23 組配對。
 let equipmentCatalogSources;
 function obtainableEquipmentIds(){
   if(equipmentCatalogSources)return equipmentCatalogSources;
