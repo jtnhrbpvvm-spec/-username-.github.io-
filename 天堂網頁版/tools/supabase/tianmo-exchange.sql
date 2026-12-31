@@ -140,6 +140,7 @@ language sql immutable set search_path='' as $$
  ('weapon',410191,410214,false),
  ('weapon',410315,410326,false),
  ('weapon',410335,410335,false),
+ ('weapon',980020,980039,false),
  ('armor',20001,20004,false),
  ('armor',20006,20025,false),
  ('armor',20027,20027,false),

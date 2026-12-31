@@ -8,6 +8,9 @@ for(const [key,rule] of Object.entries(items)){
  if(!['weapon','armor','etcitem'].includes(kind)||!/^\d+$/.test(id))throw Error(key);
  (groups[kind+':'+((kind==='etcitem'||/^armor:3700[1-5]$/.test(key))&&rule.stackable?'stack':'single')]??=[]).push(Number(id));
 }
+// 油傘女的傘不在伺服器目錄裡，另外放行；新手贈送的青楓油傘(980010)不能交易。
+const parasols=require('../data/oil-parasol-rules.js').weapons.filter(w=>!w.sourceRules.cant_delete).map(w=>w.id);
+(groups['weapon:single']??=[]).push(...parasols);
 const rows=[];
 for(const [group,ids] of Object.entries(groups)){
  const [kind,mode]=group.split(':');
