@@ -581,6 +581,16 @@ const Summons=(()=>{
   const skill=window.BossCombat?.is(mob)&&!window.ClassBuffs?.silenced(mob)?IslandNpcAi.pickSkill(mob,gap,t,range,true):null;
   if((skill||gap<=range)&&IslandCombat.clearShot(mob.x,mob.y,a.x,a.y)){
    const dx=Math.sign(a.x-mob.x),dy=Math.sign(a.y-mob.y);const h=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([x,y])=>x===dx&&y===dy);if(h>=0)mob.heading=h;
+   const swordRules=window.BossCombat?.sword;
+   if(swordRules?.normal(mob,skill)){
+    const duration=IslandNpcAi.beginAttack(mob,skill,t),sword=mob.action.sword,ownerId=window.activeCharacterId,map=window.activeMapId,life=mob.swordLife||0;
+    mob.ready=t+duration*(window.ClassBuffs?.slowed(mob)?1.33:1);
+    const valid=()=>mob.hp&&a.hp&&window.activeCharacterId===ownerId&&window.activeMapId===map&&(mob.swordLife||0)===life&&allies.some(x=>x.mob===a)&&IslandMonsters.hasMob(mob)&&(!a.spawn.shadow||activeShadow()===a)&&dist(a.x,a.y,mob.x,mob.y)<= (skill?IslandNpcAi.castRange(mob,skill,range):range)&&IslandCombat.clearShot(mob.x,mob.y,a.x,a.y);
+    setTimeout(()=>{if(!valid())return;if(swordRules.combo(mob,skill,sword,duration,n=>hurt(a,n,{trueDamage:true}),valid))return;
+     const r=NativeCombatRules.physical(window.ClassBuffs?.targetNpc?.(mob)||npc,{ac:a.spawn.npc.ac||0,dodge:0,reduction:0,role:''},Math.random,skill,!!window.BossCombat?.sure(mob));
+     if(r.hit&&r.damage>0)hurt(a,swordRules.damage(mob,skill,BossCombat.scale(mob,skill,r.damage),sword));
+    },swordRules.hitDelay(duration,sword,skill?.hit||.45));return true;
+   }
    if(skill){
     const duration=IslandNpcAi.beginAttack(mob,skill,t);
     mob.ready=t+duration*(window.ClassBuffs?.slowed(mob)?1.33:1);
@@ -603,10 +613,10 @@ const Summons=(()=>{
   if(!window.ClassBuffs?.rooted(mob))moveToward(mob,a.x,a.y,t,stepToward);
   return true;
  }
- function hurt(mob,amount){
-  if(window.PetSkills?.evades(mob))return;
-  amount=window.ClassBuffs?.allyIn?.(mob,amount)??amount;
-  if(mob.petStats)amount=window.PetSkills?.guarded(amount)??amount;
+ function hurt(mob,amount,{trueDamage=false}={}){
+  if(!trueDamage){if(window.PetSkills?.evades(mob))return;
+   amount=window.ClassBuffs?.allyIn?.(mob,amount)??amount;
+   if(mob.petStats)amount=window.PetSkills?.guarded(amount)??amount;}
   if(!(amount>0))return;
   mob.hp=Math.max(0,mob.hp-amount);window.CombatSound?.monsterHit?.(mob);
   if(!mob.hp){IslandMonsters.playEffect(169,mob.x,mob.y,now());window.toast?.((mob.petName||mob.spawn.npc.name)+' 倒下了。');killed(mob);}

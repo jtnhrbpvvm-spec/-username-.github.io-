@@ -252,9 +252,9 @@ const worldLive=document.querySelector('#world-boss-live'),worldStatus=document.
 const worldField=name=>worldForm.elements.namedItem(name);
 const worldNames=new Map([...WORLD_BOSS_LIST.boss,...WORLD_BOSS_LIST.minion].map(row=>[row[0],row]));
 let worldRevision=null,worldRequest=0,worldBusy=false,worldActive=false;
-for(const [name,rows]of [['npc',WORLD_BOSS_LIST.boss],['minionNpc',WORLD_BOSS_LIST.minion]]){
+ for(const [name,rows]of [['npc',WORLD_BOSS_LIST.boss],['minionNpc',WORLD_BOSS_LIST.minion]]){
  if(name==='minionNpc')worldField(name).add(new Option('不放小怪','0'));
- for(const [id,label,level,hp]of rows)worldField(name).add(new Option(label+'（Lv.'+level+'，血量 '+hp.toLocaleString()+'）',id));
+  for(const [id,label,level,hp]of rows)worldField(name).add(new Option(label+'（Lv.'+level+'，血量 '+hp.toLocaleString()+'）',id));
 }
 const swordPalacePending=window.SwordPalaceArena?.pending()||[];
 if(swordPalacePending.length){
@@ -265,7 +265,7 @@ if(swordPalacePending.length){
  }
  worldField('npc').append(group);
 }
-function worldHint(){const row=worldNames.get(Number(worldField('npc').value));document.querySelector('#world-boss-hint').textContent=row?'原本血量 '+row[3].toLocaleString()+'。這是全服一起扣的血量，建議依參加人數調高。'+(row[0]===990901?'攻擊 1 倍時，中等防禦的玩家大約每下：普攻 170、連環掌 520、降龍掌與陰陽旋風 240、禮物雨 280；變身後再乘：爆衣 1.5、賽亞老人1 2、賽亞老人2 2.5、賽亞老人3 3、終極 5 倍。':''):'';}
+ function worldHint(){const row=worldNames.get(Number(worldField('npc').value)),p=row&&window.SwordPalaceArena?.profiles[row[0]];document.querySelector('#world-boss-hint').textContent=row?'原本血量 '+row[3].toLocaleString()+'。這是全服一起扣的血量，建議依參加人數調高。'+(p?' NPC '+row[0]+'、MP '+p.mp.toLocaleString()+'、防禦 '+p.ac+'、魔防 '+p.mr+'。'+(!window.SwordPalaceArena.verified(row[0])?'正式伺服器素材尚待上傳驗證。':''):'')+(row[0]===990901?'攻擊 1 倍時，中等防禦的玩家大約每下：普攻 170、連環掌 520、降龍掌與陰陽旋風 240、禮物雨 280；變身後再乘：爆衣 1.5、賽亞老人1 2、賽亞老人2 2.5、賽亞老人3 3、終極 5 倍。':''):'';}
 worldField('npc').onchange=()=>{const row=worldNames.get(Number(worldField('npc').value));if(row)worldField('hp').value=row[3];worldHint();};
 worldField('minionNpc').onchange=()=>{const row=worldNames.get(Number(worldField('minionNpc').value));worldField('minionCount').value=row?Math.max(1,Number(worldField('minionCount').value)||10):0;if(row)worldField('minionHp').value=row[3];};
 // 接續 BOSS（使用者 2026-12-27）：第 1 隻用上面的欄位，這裡是第 2 隻起，最多共 10 隻

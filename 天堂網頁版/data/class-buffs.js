@@ -137,7 +137,7 @@ const ClassBuffs=(()=>{
    buffs.set(oil.ward,t+10000);oilShield*=2;extendShield(t+10000);
    window.logMessage?.('鎮國無雙發動，護盾提升到 '+oilShield+' 點。');
   }
-  if(t>=(cooldowns.get(oil.warGod)||0)&&hp<maxHp*.5&&Math.random()<.03){
+  if(t>=(cooldowns.get(oil.warGod)||0)&&hp<maxHp*.7&&Math.random()<.03){
    if(!(shieldLeft()>0))raiseShield(PlayerClassStats.read(),t);
    buffs.set(oil.warGod,t+5000);cooldowns.set(oil.warGod,t+20000);oilShield=shieldCap();extendShield(t+5000);
    window.logMessage?.('軍神無雙發動，5 秒內不受傷害。');
@@ -653,5 +653,5 @@ const ClassBuffs=(()=>{
   if(owner!==window.activeCharacterId||CharacterActions.dead)return [];
   return cubes.filter(c=>illusionCubes.has(c.id)&&c.mapId===(window.activeMapId||0)&&t<c.until);
  }
- return {attackBuff,exclusiveWith,partyRemaining,receiveParty,dispelBoss(){for(const id of buffs.keys())if(SELF[id]&&(!PASSIVE[id]||attackBuffs.skills[id]))buffs.delete(id);clearHaste();},visibleIllusionCubes,targetDebuffActive,supportTarget,allyHasted,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,attackPassives,unparalleled,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,restoreParasolShield,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ return {attackBuff,exclusiveWith,partyRemaining,receiveParty,dispelBoss(){for(const id of buffs.keys())if(SELF[id]&&(!PASSIVE[id]||attackBuffs.skills[id]))buffs.delete(id);clearHaste();},visibleIllusionCubes,targetDebuffActive,supportTarget,allyHasted,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,attackPassives,unparalleled,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,restoreParasolShield,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,trueDamageImmune:()=>on(78)||on(oil.warGod),active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;

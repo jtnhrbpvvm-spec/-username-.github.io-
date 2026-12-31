@@ -171,3 +171,59 @@ test('每次可打時間可延長到 24 小時，中途離開再進場接續剩�
  await world(1,'leave');await world(1,'enter');r=await sync(1);assert.ok(r.left<=60*6e4);assert.equal((await world(1,'status')).daily.used,1);
  }finally{await db.close();}
 });
+
+test('劍神宮正式六 NPC：22 名玩家跨兩房、完整六波共用血量、連擊封包交接、戰後只寄一次獎勵',async()=>{
+ const s=await start(),{gm,world,sync,raw,flush,db,seq}=s;
+ const bosses=[[148338,3000000],[148339,3000000],[148340,5000000],[148341,3000000],[148345,10000000],[990943,20000000]];
+ const players=Array.from({length:22},(_,i)=>i+1),totals=new Map(players.map(n=>[n,0]));
+ const boss=r=>r.mobs.find(m=>m[0]===1),mine=r=>r.players.find(p=>p.me);
+ const counts=async()=>(await db.query('select count(*)::int n,coalesce(sum(quantity),0)::int q from tm_gm_warehouse_deliveries')).rows[0];
+ async function hit(n,d){const r=await sync(n,{h:[[1,d]]});totals.set(n,totals.get(n)+d);assert.equal(mine(r).damage,totals.get(n));return r;}
+ try{
+  let r=await gm('open',{...base,npc:bosses[0][0],hp:bosses[0][1],power:1,minionNpc:0,minionCount:0,minutes:120,daily:3,points:50,prize:{all:[['raffle_tickets',2]],tiers:[]},next:bosses.slice(1).map(([npc,hp])=>({npc,hp,power:1}))});
+  assert.deepEqual(r.wave.list,bosses.map(b=>b[0]));assert.equal(r.wave.total,6);
+  const rooms=[];for(const n of players)rooms.push((await world(n,'enter')).room);
+  assert.equal(new Set(rooms.slice(0,20).map(x=>x.id)).size,1);
+  assert.notEqual(rooms[20].id,rooms[0].id);assert.equal(rooms[21].id,rooms[20].id);
+  for(const n of players)await sync(n);
+  assert.equal((await sync(1)).players.length,20);assert.equal((await sync(21)).players.length,2);
+  for(const [i,[npc,hp]]of bosses.entries()){
+   if(i){await db.exec("update tm_world_boss set next_at=now()-interval '1 second' where next_at is not null");}
+   for(const n of [1,21]){r=await sync(n);assert.equal(r.wave.no,i+1);assert.deepEqual(boss(r).slice(0,4),[1,npc,hp,hp]);assert.equal(boss(r)[8],null);}
+   let spent=0;
+   if(i===0){
+    // Only the active owner can update the normal swing / combo packet.
+    r=await hit(1,100);spent+=100;assert.equal(boss(r)[7],0);
+    const first=[101,'attack',null,33502,32728,[100,3]];
+    await sync(1,{o:[[1,33502,32728,4,first]]});assert.deepEqual(boss(await sync(2))[8],first);
+    r=await hit(2,200);spent+=200;assert.equal(boss(r)[7],1);
+    const second=[102,'attack',null,33502,32728,[101,6]];
+    await sync(2,{o:[[1,33502,32728,4,second]]});assert.deepEqual(boss(await sync(1))[8],second);
+    await sync(1,{o:[[1,33502,32728,4,[103,'attack',null,33502,32728,[999,6]]]]});
+    assert.deepEqual(boss(await sync(2))[8],second,'non-owner cannot replace the synced combo');
+    // A retry with the same sequence cannot add damage.
+    await raw(2,{n:seq[2],s:1,p:{x:33500,y:32738,hp:5,max:9},h:[[1,200]]});
+    assert.equal(mine(await sync(2)).damage,totals.get(2));
+   }
+   const share=Math.floor((hp-spent)/22);let left=hp-spent;
+   for(const n of players){
+    // Room 1 and room 2 contribute against the single database-owned HP pool.
+    if(n===21){await flush();await sync(1);await flush();assert.equal(boss(await sync(21))[2],left);}
+    const d=n===22?left:share;left-=d;r=await hit(n,d);
+   }
+   await flush();r=await sync(22);
+   assert.equal(boss(r)[2],0);assert.equal(r.alive.includes(1),false);
+   if(i<5){assert.equal(r.phase,'fight');assert.ok(r.wave.next>0);assert.deepEqual(await counts(),{n:0,q:0});assert.equal((await world(1,'status')).state,'open');}
+   else{assert.equal(r.phase,'end');assert.equal(r.reason,'killed');assert.equal(r.wave.no,6);}
+   console.log('  NPC '+npc+' complete, HP '+hp+'; 22 player contributions, wave '+(i+1)+'/6');
+  }
+  assert.equal([...totals.values()].reduce((a,b)=>a+b,0),44000000);
+  const ranked=(await db.query('select user_id,damage::int d,paid from tm_world_damage where damage>0')).rows;
+  assert.equal(ranked.length,22);for(const row of ranked){assert.equal(row.d,totals.get(Number(row.user_id.slice(-2))));assert.equal(row.paid,50);}
+  assert.deepEqual(await counts(),{n:22,q:44});
+  for(const n of players){await flush();r=await sync(n);assert.equal(r.reason,'killed');assert.equal(r.paid,50);}
+  await db.exec('select tm_world_award(round,live,changed_by) from tm_world_boss');
+  assert.deepEqual(await counts(),{n:22,q:44});
+  assert.equal(Number((await db.query('select sum(points) p from tm_merc_points')).rows[0].p),1100);
+ }finally{await db.close();}
+});

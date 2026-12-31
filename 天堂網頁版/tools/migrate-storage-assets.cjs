@@ -37,12 +37,14 @@ async function main(){
  const pirate=process.argv[3]==='--pirate-island';
  const swordPalace=process.argv[3]==='--sword-palace';
  const swordEmperor=process.argv[3]==='--sword-emperor';
- const special=pirate||swordPalace||swordEmperor;
+ const swordPalaceBosses=process.argv[3]==='--sword-palace-bosses';
+ const special=pirate||swordPalace||swordEmperor||swordPalaceBosses;
  const tracked=special?[]:execFileSync('git',['ls-files','-z','--','assets/'],{cwd:root,maxBuffer:32*1024*1024})
   .toString('utf8').split('\0').filter(Boolean);
  const palaceFiles=[...Array.from({length:8},(_,i)=>'assets/region-background/'+(4001+i)+'/sword-palace.webp'),'assets/region-background/4001/sword-palace-overview.webp'];
- const emperorFiles=[...['se-s','e-ne','n-nw','w-sw'].map(d=>'assets/native-monsters/sword-emperor-v1-'+d+'.png'),...['array','ultimate'].map(d=>'assets/skill-effects/sword-emperor-v1-'+d+'.png')];
- const all=pirate?await pirateAssets():swordPalace?palaceFiles:swordEmperor?emperorFiles:tracked.length>2?tracked:readdirSync(path.join(root,'assets'),{recursive:true,withFileTypes:true})
+ const emperorFiles=[...['se-s','e-ne','n-nw','w-sw'].map(d=>'assets/native-monsters/sword-emperor-v1-'+d+'.png'),...['array','ultimate'].map(d=>'assets/skill-effects/sword-emperor-v1-'+d+'.png'),...['void-title','void-1','void-2','heaven-title','heaven'].map(d=>'assets/skill-effects/sword-emperor-v1-'+d+'.webp')];
+ const bossFiles=['jianninger','yinfeng','huangfu','situ','tianchen'].flatMap(name=>['up-left','up','up-right','right','down-right','down','down-left','left'].map(d=>'assets/native-monsters/sword-palace-'+name+'-v1-'+d+'.png')).concat(emperorFiles,'assets/skill-effects/sword-palace-aura-v1.webp','assets/skill-effects/sword-palace-aura-gold-v1.webp','assets/skill-effects/sword-palace-aura-dual-v1.webp','assets/skill-effects/sword-palace-aura-emperor-v1.webp');
+ const all=pirate?await pirateAssets():swordPalace?palaceFiles:swordEmperor?emperorFiles:swordPalaceBosses?bossFiles:tracked.length>2?tracked:readdirSync(path.join(root,'assets'),{recursive:true,withFileTypes:true})
   .filter(entry=>entry.isFile()).map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).split(path.sep).join('/'));
  const eligible=all.filter(file=>Object.hasOwn(types,path.extname(file).toLowerCase()));
  const selected=process.argv.slice(special?4:3);

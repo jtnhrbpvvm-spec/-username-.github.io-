@@ -37,7 +37,7 @@ window.ArenaBattle=(()=>{
   const w=r.wave,old=before?.wave;if(!r.world||!w||!old)return;
   if(w.no!==old.no){const m=mobs.get(1);if(m){IslandMonsters.removeAlly(m);mobs.delete(1);}hits.delete(1);marks=marks.filter(x=>x[0]!==1);moved.delete(1);if(r.phase==='fight'){say('第 '+w.no+' 隻 BOSS「'+bossName(w.list[w.no-1])+'」出現！');window.toast?.('第 '+w.no+'／'+w.total+' 隻　'+bossName(w.list[w.no-1]));}}
   if(w.next==null||old.next!=null&&w.no===old.no||r.phase!=='fight')return;
-  const id=w.list[w.no],next=islandMonsterTemplates[id];hits.delete(1);window.IslandMusic?.intro(null);
+  const id=w.list[w.no],original=islandMonsterTemplates[id],next=window.SwordPalaceArena?.apply(id,original)||original;hits.delete(1);window.IslandMusic?.intro(null);
   say('擊敗「'+bossName(w.list[w.no-1])+'」！'+Math.ceil(w.next/1000)+' 秒後出現下一隻：'+bossName(id)+'。');window.toast?.('下一隻：'+bossName(id));
   // 倒數時先下載下一隻的圖，出場時不會空白
   if(next){const frames=Object.values(islandMonsterFrames[next.gfx]||{}).flat();for(const file of new Set(frames.filter(f=>f[9]).map(f=>f[0])))IslandMonsters.warm(file,false,next.gfx);IslandMonsters.preload([...new Set(frames.filter(f=>!f[9]).map(f=>f[0]))].slice(0,12));window.DuelSkills?.preload(next);window.SwordEmperorSkills?.preload(next);}
@@ -171,20 +171,22 @@ window.ArenaBattle=(()=>{
  }
  const steps=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
  function play(mob,act,now){
-  const [id,clip,order,tx,ty]=act;if(mob.playedAct===id)return;const first=mob.playedAct===undefined;mob.playedAct=id;if(first&&!mob.seenAct)return;
-  const skill=mob.spawn.npc.skills.find(k=>k.order===order)||null,duration=skill?.ms||(clip==='cast'?mob.spawn.npc.cast:0)||mob.spawn.npc.attack||1000;
-  mob.action={clip:['attack','cast','special'].includes(clip)||clip===skill?.clip?clip:'attack',start:now,end:now+duration};CombatSound.monsterAttack(mob,skill,duration);
+   const [id,clip,order,tx,ty,swordPacket]=act;if(mob.playedAct===id)return;const first=mob.playedAct===undefined;mob.playedAct=id;if(first&&!mob.seenAct)return;
+   const skill=mob.spawn.npc.skills.find(k=>k.order===order)||null,sword=window.BossCombat?.sword?.read(mob,skill,swordPacket,true),base=skill?.ms||(clip==='cast'?mob.spawn.npc.cast:0)||mob.spawn.npc.attack||1000;
+   const duration=window.BossCombat?.sword?.duration(sword&&skill&&BossCombat.rage(mob)?base*.8:base,sword)??base;
+   mob.action={clip:['attack','cast','special'].includes(clip)||clip===skill?.clip?clip:'attack',start:now,end:now+duration,...(sword?{sword,swordDuration:duration}:{})};CombatSound.monsterAttack(mob,skill,duration);
   if(skill?.ki&&Number.isFinite(tx)&&Number.isFinite(ty))IslandMonsters.playKi(skill.ki,mob,tx,ty,now,duration);
   const world=!!window.BossCombat?.world?.(mob);
   if(!skill&&!(world&&mob.action.clip==='attack')||!Number.isFinite(tx)||!Number.isFinite(ty))return;
   const token=game;
-  setTimeout(()=>{
+  // 多段技能逐段結算；其他招式維持一次命中
+  for(const at of skill?.hits||[null])setTimeout(()=>{
    if(token!==game||!mob.hp)return;const self=skill?.spell?.target==='none',cx=self?mob.x:tx,cy=self?mob.y:ty,t=movementTime();
    IslandMonsters.playEffect(skill?skill.gfx||skill.spell?.gfx:BossCombat.WAVE,cx,cy,t,{heading:skill?mob.heading:0});
    // BOSS 範圍技：站在範圍內的每位玩家各自承受傷害；世界 BOSS 的普通攻擊也會擴散，而且障礙物擋不住
    const radius=window.BossCombat?.is(mob)&&!(skill&&BossCombat.special(skill))?BossCombat.radius(skill,mob):0;
-   if(radius&&!CharacterActions.dead&&Math.max(Math.abs(worldX-cx),Math.abs(worldY-cy))<=radius&&(BossCombat.sure?.(mob)||IslandCombat.clearShot(mob.x,mob.y,worldX,worldY)))IslandNpcAi.strike(mob,skill,t,true);
-  },duration*(skill?.hit||.45));
+    if(radius&&!CharacterActions.dead&&Math.max(Math.abs(worldX-cx),Math.abs(worldY-cy))<=radius&&(BossCombat.sure?.(mob)||IslandCombat.clearShot(mob.x,mob.y,worldX,worldY)))IslandNpcAi.strike(mob,skill,t,true,sword,duration);
+   },at!==null?duration*at:window.BossCombat?.sword?.hitDelay(duration,sword,skill?.hit||.45)??duration*(skill?.hit||.45));
  }
  function receive(r){
   const before=state,t=movementTime(),seen=new Set();state=r;got=performance.now();lastOk=got;lostNote=false;
@@ -200,7 +202,8 @@ window.ArenaBattle=(()=>{
    mob.acked=0;mob.serverHp=hp;mob.spawn.npc.hp=max;const fresh=!mob.met;mob.met=true;
    if(hp<=0){die(mob,r.stage===before?.stage);continue;}
    mob.hp=Math.max(1,hp-pendingHp(no));battleForm(mob,fresh);
-   const own=owner===r.seat;
+    if(act)window.BossCombat?.sword?.read(mob,mob.spawn.npc.skills.find(k=>k.order===act[2])||null,act[5]);
+    const own=owner===r.seat;
    if(own!==mob.own){mob.own=own;mob.windup=null;mob.allyTarget=null;if(own){mob.sentKey=null;mob.alert=true;mob.ready=Math.max(mob.ready||0,t+300);}}
    if(!own){mob.net=[x,y,dir];if(act){if(act[0]!==mob.playedAct&&!mob.step)mob.heading=dir;play(mob,act,t);}} // 先轉向再出招，否則會用上一次的面向
    else if(act&&mob.sentAct===undefined)mob.playedAct=act[0];
@@ -238,7 +241,7 @@ window.ArenaBattle=(()=>{
   if(mob.own&&state?.phase==='fight'){
    if(performance.now()-lastOk>3000){if(mob.step&&now>=mob.step.end){mob.x=mob.step.x;mob.y=mob.step.y;mob.step=null;}mob.windup=null;return;} // 斷線時停止，避免各看各的
    const action=mob.action;think(mob,now);
-   if(mob.action&&mob.action!==action){const a=mob.allyTarget;mob.sentAct=mob.playedAct=game.seat*1e6+(++actId);mob.lastAct=[mob.sentAct,mob.action.clip,mob.action.order??null,Math.round(a?.x??worldX),Math.round(a?.y??worldY)];moved.set(mob.spawn.arena.no,mob);}
+    if(mob.action&&mob.action!==action){const a=mob.allyTarget;mob.sentAct=mob.playedAct=game.seat*1e6+(++actId);mob.lastAct=[mob.sentAct,mob.action.clip,mob.action.order??null,Math.round(a?.x??worldX),Math.round(a?.y??worldY)];const sword=window.BossCombat?.sword?.packet(mob,mob.action);if(sword)mob.lastAct.push(sword);moved.set(mob.spawn.arena.no,mob);}
    const [x,y]=mob.step?[mob.step.x,mob.step.y]:[mob.x,mob.y],key=x+','+y+','+mob.heading;if(key!==mob.sentKey){mob.sentKey=key;moved.set(mob.spawn.arena.no,mob);}
    return;
   }

@@ -30,9 +30,11 @@ test('鎮國無雙：護盾 80% 以上才判定，加倍 10 秒且不重複疊�
  g.tick(9000);g.roll(.01);g.tick(1001);assert.deepEqual({...g.status()},{current:cap,max:cap});
  const h=setup();h.roll(.01,.0299);assert.equal(h.b.absorbOilParasolDamage(cap*2+7),7);assert.equal(h.b.active(oil.ward),false);
 });
-test('軍神無雙：HP 低於 50% 觸發，護盾全滿、5 秒不受傷、攻擊追加護盾值，可與鎮國並存',()=>{
- const f=setup();f.c.hp=500;f.roll(.99,0,0);assert.equal(f.b.active(oil.warGod),false);
- f.c.hp=499;f.roll(.99,.0299);assert.equal(f.status().current,cap);
+test('軍神無雙：HP 低於 70% 觸發，護盾全滿、5 秒不受傷、攻擊追加護盾值，可與鎮國並存',()=>{
+ const f=setup();f.c.hp=701;f.roll(.99,0,0);assert.equal(f.b.active(oil.warGod),false);
+ f.c.hp=700;f.roll(.99,0,0);assert.equal(f.b.active(oil.warGod),false);
+ f.c.hp=699;f.roll(.99,.03);assert.equal(f.b.active(oil.warGod),false);
+ f.roll(.99,.0299);assert.equal(f.status().current,cap);
  assert.equal(f.b.absorbOilParasolDamage(99999),0);assert.equal(f.status().current,cap);assert.equal(f.b.onHit(f.mob,false),cap);
  f.tick(5001);f.roll(.99,.99,0);f.roll(.99,.99,0,0,0);assert.equal(f.b.active(oil.warGod),false);f.b.absorbOilParasolDamage(0);
  assert.equal(f.b.onHit(f.mob,false),0);assert.equal(f.b.absorbOilParasolDamage(10),0);assert.equal(f.status().current,cap-10);
@@ -40,7 +42,7 @@ test('軍神無雙：HP 低於 50% 觸發，護盾全滿、5 秒不受傷、攻�
  const g=setup();g.c.hp=1;g.roll(.01,.01,.01);assert.equal(g.status().current,cap*2);assert.equal(g.b.onHit(g.mob,false),cap*2);g.tick();assert.deepEqual(g.icons(),['千磯無雙','張傘護身','鎮國無雙','軍神無雙']);
 });
 test('受傷也會判定並擋下當次傷害；沒學張傘、沒拿傘或其他職業無效',()=>{
- const f=setup();f.c.hp=100;f.rolls=[.99,0];assert.equal(f.b.absorbOilParasolDamage(500),0);assert(f.b.active(oil.warGod));
+ const f=setup();f.c.hp=650;f.rolls=[.99,0];assert.equal(f.b.absorbOilParasolDamage(500),0);assert(f.b.active(oil.warGod));
  for(const change of [c=>{c.OwnedInventory.skills.ids=[];},c=>{c.OwnedInventory.skills.ids=[oil.shield];},c=>{c.OwnedInventory.skills.ids=[oil.unparalleled];},c=>{c.OwnedInventory.equippedWeaponType='sword';},c=>{c.job='騎士';}]){const g=setup();change(g.c);g.c.hp=100;g.roll(0,0,0);assert.equal(g.b.active(oil.shield),false);assert.equal(g.b.active(oil.warGod),false);}
  assert(f.b.isPassive(oil.unparalleled));assert.equal(f.b.cast(oil.unparalleled,{automatic:true}),false);
 });

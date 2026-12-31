@@ -385,7 +385,7 @@ const IslandMonsters = (() => {
     const film=mob.step&&frames.length===16&&frames[0][0].startsWith('kungfu-santa-');
     if(film&&mob.strideStep!==mob.step){mob.strideStep=mob.step;mob.stride=mob.stride?0:1;}
     let time=film?(mob.stride+Math.min(.999,phase))*total/2:mob.step?Math.min(.999,phase)*total:action?
-      Math.max(0,Math.min(.999,(now-action.start)/(action.end-action.start)))*total:(now+mob.phase)%total,index=0;
+      (action.sword?.hits?Math.max(0,Math.min(.999999,(now-action.start)/(action.end-action.start)))*action.sword.hits%1:Math.max(0,Math.min(.999,(now-action.start)/(action.end-action.start))))*total:(now+mob.phase)%total,index=0;
     while(index<frames.length-1&&time>=frames[index][5])time-=frames[index++][5];
     // 人物 PNG 內含位移，必須沿用真人的影格與位移抵消，否則每格會滑回原點。
     if(mob.spawn.bot&&mob.step&&mob.fp.look.avatar){
@@ -415,7 +415,7 @@ const IslandMonsters = (() => {
   }
   function respawnMob(mob){
     mob.hp=mob.spawn.npc.hp;mob.x=mob.homeX;mob.y=mob.homeY;
-    IslandNpcAi.reset(mob);mob.reward=null;mob.death=null;
+    IslandNpcAi.reset(mob);window.BossCombat?.sword?.reset(mob);mob.reward=null;mob.death=null;
   }
   // A scheduled scene repaint and the idle animation loop can share one display frame.
   let paintedAt,paintedView;
@@ -476,7 +476,7 @@ const IslandMonsters = (() => {
       else mob.lastDrawn={file,sheet,cut,fx,fy,sw,sh,sx,sy,cx,cy,hd};
       mob.lastDrawnAt=frameDrawnAt;
       const density=hd?hd[0]:mob.spawn.petPreview?MythicPets.density(file):1;
-      const spriteScale=scale*(mob.spawn.shadow?window.OilParasolAppearance.renderScale:mob.fp?.look?.renderScale??1);
+      const spriteScale=scale*(mob.spawn.shadow?window.OilParasolAppearance.renderScale:mob.fp?.look?.renderScale??1)*(mob.spawn.npc.bodyScale??1);
       const flight=mob.hp&&mob.spawn.petPreview&&islandMonsterFrames[mob.spawn.npc.gfx]['d'+mob.heading+'/fly'];
       let lift=0;
       if(flight){
@@ -498,6 +498,7 @@ const IslandMonsters = (() => {
         pen.beginPath();pen.ellipse(x,y,Math.max(12,width*.36),6,0,0,Math.PI*2);
         pen.strokeStyle='#f0bc65';pen.lineWidth=2;pen.stroke();
       }
+      window.SwordAura?.draw(pen,mob,x,y,spriteScale,now,false); // 劍氣環後半圈
       if(mob.spawn.shadow){pen.save();pen.globalAlpha=.66;pen.filter='grayscale(1) sepia(1) hue-rotate(190deg) saturate(2)';}
       let strikeX=0,strikeY=0;
       if(mob.spawn.petPreview&&mob.action?.clip==='attack'&&now<mob.action.end){
@@ -516,6 +517,7 @@ const IslandMonsters = (() => {
         pen.imageSmoothingEnabled=false;
       }else pen.drawImage(sheet,sx,sy,sw,sh,left+strikeX,top+strikeY,width,height); // 紅名只有名字紅色，身體不染色（使用者 2026-11-14）
       if(mob.spawn.shadow)pen.restore();
+      window.SwordAura?.draw(pen,mob,x,y,spriteScale,now,true); // 前半圈
       if(morph)window.SantaKi?.morph(pen,morph,now,x,y,width,height);
       if(mob.spawn.petPreview&&mob.action?.clip==='cast'&&now<mob.action.end){
         const [tx,ty]=project(mob.action.target.x,mob.action.target.y);
@@ -752,7 +754,7 @@ const IslandMonsters = (() => {
     const phase=step?Math.max(0,Math.min(1,(movementTime()-step.start)/(step.end-step.start))):0;
     const [px,py]=step?project(mob.x+(step.x-mob.x)*phase,mob.y+(step.y-mob.y)*phase):project(mob.x,mob.y);
     const x=px*view.zoom+view.ox,y=py*view.zoom+view.oy;
-    const frame=mob.lastDrawn,scale=characterRenderScale()*(mob.fp?.look?.renderScale??1);
+    const frame=mob.lastDrawn,scale=characterRenderScale()*(mob.fp?.look?.renderScale??1)*(mob.spawn.npc.bodyScale??1);
     const left=x+((frame?.fx||0)-(frame?.cx||0))*scale,top=y+((frame?.fy||0)-(frame?.cy||0))*scale;
     return left<view.width&&top<view.height&&left+(frame?.sw||1)*scale>0&&top+(frame?.sh||1)*scale>0;
   }

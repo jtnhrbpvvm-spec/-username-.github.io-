@@ -97,5 +97,48 @@ window.BossCombat=(()=>{
   const own=k?radii[k.id]||Math.max(...(k.area||[]),0):0;if(!world(m))return own;
   return k?k.type===1||k.type===2&&!special(k)&&k.spell?.damage?.some(Boolean)?Math.max(WIDE,own):own:SPREAD;
  }
- return {is,world,sure,WAVE,rage,strength,scale,radius,active,list,clear,cast,special,reach,tick,splash,get morph(){return active('poly')?effects.get('poly').value:null;}};
+ // 劍神宮六 BOSS 普攻被動。以怪物實例為單位計算；連擊不額外累計揮劍次數。
+ const swordIds=new Set([148338,148339,148340,148341,148345,990943]);
+ const swordConfig=Object.freeze({stackEvery:100,comboChance:.10,minHits:3,maxHits:6,minInterval:180});
+ const swordEligible=m=>swordIds.has(m?.spawn?.npcId)&&!m.spawn.ally&&!m.spawn.bot&&!m.spawn.minion&&!m.spawn.resident;
+ const swordNormal=(m,k)=>swordEligible(m)&&(!k||k.type===1&&k.id===0&&!k.ki&&!k.spell&&(!k.clip||k.clip==='attack'));
+ const swordMultiplier=count=>1+Math.floor(count/swordConfig.stackEvery);
+ function swordNotice(m,p){
+  if(p.count&&p.count%swordConfig.stackEvery===0&&p.count>(m.swordNoticeCount||0)){
+   m.swordNoticeCount=p.count;window.GameChat?.say?.(`${m.spawn.npc.name}｜劍心通明：普通攻擊 ×${swordMultiplier(p.count)}`,'sys');
+  }
+  if(p.hits)window.GameChat?.say?.(`${m.spawn.npc.name}｜劍意無雙：${p.hits} 連擊！`,'sys');
+ }
+ function swordBegin(m,k,rng=Math.random){
+  if(!swordNormal(m,k))return null;
+  const count=(m.swordCount||0)+1,hits=rng()<swordConfig.comboChance?swordConfig.minHits+Math.floor(rng()*(swordConfig.maxHits-swordConfig.minHits+1)):0;
+  m.swordCount=count;const p={count,hits};swordNotice(m,p);return p;
+ }
+ function swordPacket(m,action){return swordEligible(m)?[m.swordCount||0,action?.sword?.hits||0]:null;}
+ function swordRead(m,k,packet,notify=false){
+  if(!swordEligible(m)||!Array.isArray(packet)||!Number.isSafeInteger(packet[0])||packet[0]<0||packet[0]>1000000)return null;
+  const count=packet[0];m.swordCount=Math.max(m.swordCount||0,count);
+  if(!swordNormal(m,k)||!count)return null;
+  const hits=Number.isInteger(packet[1])&&packet[1]>=swordConfig.minHits&&packet[1]<=swordConfig.maxHits?packet[1]:0,p={count,hits};
+  if(notify)swordNotice(m,p);return p;
+ }
+ const swordDuration=(base,p)=>p?.hits?Math.max(base,p.hits*swordConfig.minInterval):base;
+ const swordHitDelay=(duration,p,fraction=.45)=>duration*(p?.hits?fraction/p.hits:fraction);
+ function swordDamage(m,k,amount,p){return swordNormal(m,k)&&p?Math.floor(amount*swordMultiplier(p.count)):amount;}
+ function swordCombo(m,k,p,duration,hit,valid=()=>true){
+  if(!swordNormal(m,k)||!p?.hits)return false;
+  const owner=window.activeCharacterId,map=window.activeMapId,life=m.swordLife||0,interval=duration/p.hits;
+  let stopped=false;
+  const strike=()=>{
+   if(stopped||!m.hp||(m.swordLife||0)!==life||owner!==window.activeCharacterId||map!==window.activeMapId||m.spawn.arena&&(!window.ArenaBattle?.active||window.ArenaBattle.state?.phase!=='fight')||!valid()){stopped=true;return;}
+   const npc=window.ClassBuffs?.targetNpc?.(m)||m.spawn.npc;
+   // 以每次揮劍的防禦前普通攻擊值算真傷；不重新判定普攻被動。
+   const r=NativeCombatRules.physical(npc,{ac:10,dodge:0,reduction:0,role:''},Math.random,k,true);
+   const amount=swordDamage(m,k,scale(m,k,r.raw),p);if(amount>0)hit(amount);
+  };
+  strike();for(let i=1;i<p.hits;i++)setTimeout(strike,Math.round(i*interval));return true;
+ }
+ function swordReset(m){if(!swordEligible(m))return;m.swordCount=0;m.swordNoticeCount=0;m.swordLife=(m.swordLife||0)+1;}
+ const sword=Object.freeze({config:swordConfig,eligible:swordEligible,normal:swordNormal,begin:swordBegin,packet:swordPacket,read:swordRead,duration:swordDuration,hitDelay:swordHitDelay,damage:swordDamage,combo:swordCombo,reset:swordReset,multiplier:swordMultiplier});
+ return {is,world,sure,WAVE,rage,strength,scale,radius,active,list,clear,cast,special,reach,tick,splash,sword,get morph(){return active('poly')?effects.get('poly').value:null;}};
 })();

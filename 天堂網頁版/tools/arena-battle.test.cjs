@@ -70,6 +70,18 @@ test('自己負責的怪物跑 AI 並回報；別人負責的只跟隨位置',as
  const o=s.sentLog.at(-1).o[0];assert.deepEqual(o.slice(0,4),[101,33504,32730,4]);assert.equal(o[4][1],'attack');assert.equal(o[4][2],2);
  g.row=[101,7,1000,1000,33507,32730,2,3,null,null];await s.run();g.ArenaBattle.advance(mob,3000,()=>{thinks++;});assert.equal(thinks,1);assert.equal(mob.step.x,33505);
 });
+test('六劍仙普通攻擊連擊與劍心計數：沿用現有動作封包交接給下一位操作者',async()=>{
+ const s=start(),{g}=s,sync=g.TmCloud.arenaSync;vm.runInContext(read('boss-combat.js'),g);
+ g.Colosseum.battle.world=true;g.IslandMonsters.preload=()=>{};g.NPC_EFFECT_DATA={};g.TmCloud.worldSync=async(...a)=>({...await sync(...a),world:true,power:1});
+ g.islandMonsterTemplates[148338]={...g.islandMonsterTemplates[7],name:'劍寧兒'};g.row=[1,148338,3000000,3000000,33505,32730,4,0,null,null];
+ await s.run();const mob=g.ArenaBattle.mobs[0];mob.swordCount=99;
+ g.ArenaBattle.advance(mob,2000,m=>{const sword=g.BossCombat.sword.begin(m,null,()=>0);m.action={clip:'attack',sword};});await s.run();
+ const act=s.sentLog.at(-1).o[0][4];assert.deepEqual(act[5],[100,3]);assert.ok(JSON.stringify(act).length<120);
+ const later=[act[0]+1,'attack',null,33505,32730,[110,6]];g.row=[1,148338,3000000,3000000,33505,32730,4,3,later,null];await s.run();
+ assert.equal(mob.swordCount,110);assert.equal(mob.action.sword.hits,6);
+ g.row=[1,148338,3000000,3000000,33505,32730,4,0,later,null];await s.run();assert.equal(mob.own,true);
+ const next=g.BossCombat.sword.begin(mob,null,()=>.99);assert.equal(next.count,111);assert.equal(next.hits,0);
+});
 test('怪物不重疊：被佔住就繞到空位，四周站滿就等待',async()=>{
  const s=start(),{g}=s,dirs=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];await s.run();const A=g.ArenaBattle,mob=A.mobs[0];mob.nav={};
  assert.equal(A.taken(mob,mob.x,mob.y),false,'自己不算');assert.equal(A.taken({},mob.x,mob.y),true);

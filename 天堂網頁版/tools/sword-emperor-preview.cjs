@@ -39,7 +39,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  await page.evaluate(()=>{window.__emperorTest.owner=0;});
  await page.waitForFunction(()=>ArenaBattle.mobs[0]?.own);
  console.log('Boss drawn in actual arena');
- for(const [clip,phase] of [['emperor-array',20000000],['emperor-ultimate',10000000]]){
+ for(const [clip,phase] of [['emperor-array',20000000],['emperor-ultimate',11000000],['emperor-void',10000000]]){
   await page.evaluate(({clip,phase})=>{const q=window.__emperorTest,m=ArenaBattle.mobs[0];q.serverHp=phase;m.hp=phase;m.ready=0;m.windup=null;m.skillUse.clear();m.alert=true;m.angry=true;m.action=null;hp=50000;stats();},{clip,phase});
   await page.waitForFunction(clip=>ArenaBattle.mobs[0]?.action?.clip===clip,clip,{timeout:20000});
   await page.waitForTimeout(700);
@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  // Replay another seat's synced cast using the actual receive()/play() implementation.
  await page.evaluate(()=>{const q=window.__emperorTest;q.owner=1;q.action=null;});
  await page.waitForFunction(()=>!ArenaBattle.mobs[0]?.own);
- for(const [clip,order,id] of [['emperor-array',1,9000001],['emperor-ultimate',0,9000002]]){
+ for(const [clip,order,id] of [['emperor-array',1,9000001],['emperor-ultimate',0,9000002],['emperor-void',2,9000003]]){
   await page.evaluate(({clip,order,id})=>{const q=window.__emperorTest;hp=50000;stats();q.action=[id,clip,order,33504,32738];},{clip,order,id});
   await page.waitForFunction(clip=>window.__emperorTest.hits.some(h=>h.owner===1&&h.clip===clip&&h.after<h.before),clip,{timeout:12000});
   console.log('Remote actor replay landed',clip);
@@ -62,7 +62,7 @@ const server=http.createServer((req,res)=>{const url=new URL(req.url,'http://loc
  const result=await page.evaluate(()=>({hits:window.__emperorTest.hits,worldRequests:window.__emperorTest.sent.length,casts:window.__emperorTest.sent.flatMap(d=>d.o||[]).map(o=>o[4]?.[1]).filter(Boolean),effectFiles:[...new Set(window.__emperorTest.frames.map(f=>f.url.split('/').at(-1)))],serverHp:window.__emperorTest.serverHp}));
  assert.ok(result.effectFiles.some(f=>f.includes('array'))&&result.effectFiles.some(f=>f.includes('ultimate')),'both exact effect atlas images drawn');
  assert.ok(result.effectFiles.some(f=>/sword-emperor-v1-(se-s|e-ne|n-nw|w-sw)/.test(f)),'original body atlas drawn');
- assert.ok(result.casts.includes('emperor-array')&&result.casts.includes('emperor-ultimate'),'both casts sent through arena sync');
+ assert.ok(result.casts.includes('emperor-array')&&result.casts.includes('emperor-ultimate')&&result.casts.includes('emperor-void'),'both casts sent through arena sync');
  console.log(JSON.stringify({result,errors},null,2));
  if(errors.length)throw Error(errors.join('\n'));
  fs.writeFileSync(path.join(out,'result.json'),JSON.stringify(result,null,2));

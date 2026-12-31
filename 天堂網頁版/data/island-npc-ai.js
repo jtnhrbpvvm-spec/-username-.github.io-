@@ -80,7 +80,7 @@ const IslandNpcAi = (() => {
     });
   }
 
-  function strike(mob, skill, now, quiet = false) { // quiet：特效已由 arena-battle.js 播過，只算傷害
+  function strike(mob, skill, now, quiet = false, sword = mob.action?.sword,swordDuration=mob.action?.swordDuration) { // quiet：特效已由 arena-battle.js 播過，只算傷害
     const npc = mob.spawn.npc;
     const world=window.BossCombat?.world?.(mob);
     if(world&&!skill&&!quiet)IslandMonsters.playEffect(BossCombat.WAVE,worldX,worldY,now,{heading:0});
@@ -92,9 +92,14 @@ const IslandNpcAi = (() => {
     if ([11,29,33,76].includes(skill?.id)) {applyNegativeStatus(mob,skill,now);return;}
     if(skill&&window.BossCombat?.is(mob)&&BossCombat.special(skill)){BossCombat.cast(mob,skill,now);return;}
     if(skill&&!supportedSpell(skill))return;
+    const swordRules=window.BossCombat?.sword;
+    if(swordRules?.combo(mob,skill,sword,swordDuration||mob.spawn.npc.attack||1000,
+      damage=>CharacterActions.damage(damage,{animate:false,trueDamage:true}),
+      ()=>!CharacterActions.dead&&window.gameFlowState==='playing'&&(window.IslandMonsters?.hasMob?.(mob)??true)))return;
     window.BossCombat?.splash(mob,skill);
     const result=NativeCombatRules.resolve(mob,skill);
     if(window.BossCombat)result.damage=BossCombat.scale(mob,skill,result.damage);
+    if(swordRules)result.damage=swordRules.damage(mob,skill,result.damage,sword);
     if(result.oilEvade)IslandMonsters.playParasol('evade',worldX,worldY,now,{toward:{x:mob.x,y:mob.y}});
     if(!result.hit||result.damage<=0)return;
     const incoming=window.MonsterCards?.incoming(mob,result.damage)??result.damage,dealt=window.ClassBuffs?ClassBuffs.onHurt(mob,incoming,skill):incoming;if(dealt<=0)return;
@@ -167,13 +172,14 @@ const IslandNpcAi = (() => {
     const npc=mob.spawn.npc;
     const rage=window.BossCombat?.rage(mob);
     if(rage&&!mob.enraged){mob.enraged=true;window.toast?.(npc.name+" 進入狂暴！");}
-    const duration = (skill?.ms || (skill?.type === 2 ? npc.cast || swing(npc) : swing(npc)))*(rage&&skill&&!skill.ki ? .8 : 1);
+    const baseDuration = (skill?.ms || (skill?.type === 2 ? npc.cast || swing(npc) : swing(npc)))*(rage&&skill&&!skill.ki ? .8 : 1);
+    const sword=window.BossCombat?.sword?.begin(mob,skill),duration=window.BossCombat?.sword?.duration(baseDuration,sword)??baseDuration;
     if (skill) {
       const use = mob.skillUse.get(skill.order);
       mob.skillUse.set(skill.order, {count: (use?.count || 0) + 1, ready: now + Math.max(skill.reuse, skill.spell?.reuse || 0)});
       mob.mp -= skill.spell?.mp || 0;
     }
-    mob.action = {clip: skill?.clip || (skill?.type === 2 ? 'cast' : skill?.action === 30 ? 'special' : 'attack'), start: now, end: now + duration, order: skill?.order};
+    mob.action = {clip: skill?.clip || (skill?.type === 2 ? 'cast' : skill?.action === 30 ? 'special' : 'attack'), start: now, end: now + duration, order: skill?.order,...(sword?{sword,swordDuration:duration}:{})};
     CombatSound.monsterAttack(mob,skill,duration);
     if(skill?.ki)IslandMonsters.playKi(skill.ki,mob,worldX,worldY,now,duration);
     return duration;
@@ -200,7 +206,7 @@ const IslandNpcAi = (() => {
     if(gap>(window.ClassBuffs?.vision?.(mob)??14)&&window.ClassBuffs?.vision?.(mob)===1){mob.windup=null;return false;}
     if (mob.step) return true;
     // 攻擊最小距離 1 格：跟玩家同一格（重疊）時先退到旁邊空格再出手
-    if (gap === 0) {
+    if (gap === 0 && !mob.windup?.skill?.hits) {
       const first = Math.floor(Math.random() * steps.length);
       for (let i = 0; i < steps.length; i++) { const [dx, dy] = steps[(first + i) % steps.length]; if (stepToward(mob, mob.x + dx * 2, mob.y + dy * 2, now)) break; }
       return true;
@@ -211,7 +217,10 @@ const IslandNpcAi = (() => {
       if (now >= hit.at) {
         mob.windup = null;
         // 世界 BOSS 出手後，跑開或躲到障礙物後面也會被打中
-        if (window.BossCombat?.sure?.(mob) || clear && gap <= hit.range) strike(mob, hit.skill, now);
+        if (window.BossCombat?.sure?.(mob) || clear && gap <= hit.range) strike(mob, hit.skill, now,false,hit.sword);
+        // 多段技能（skill.hits）：排入下一段，直到打完、BOSS 倒下或玩家倒下
+        const next=(hit.step||0)+1,times=hit.skill?.hits;
+        if(times?.[next]!==undefined&&mob.hp>0&&!CharacterActions.dead)mob.windup={...hit,step:next,at:hit.start+hit.duration*times[next]};
       }
       return true;
     }
@@ -222,7 +231,7 @@ const IslandNpcAi = (() => {
       const heading = steps.findIndex(([x, y]) => x === dx && y === dy);
       if (heading >= 0) mob.heading = heading;
       const duration=beginAttack(mob,skill,now);
-      mob.windup = {skill, range: skill ? castRange(mob,skill,basicRange) : basicRange, at: now + duration * (skill?.hit || .45)};
+      mob.windup = {skill, start:now, duration, range: skill ? castRange(mob,skill,basicRange) : basicRange, sword:mob.action.sword,at: now + (window.BossCombat?.sword?.hitDelay(duration,mob.action.sword,skill?.hit||.45)??duration*(skill?.hit||.45))};
       mob.ready = now + duration * (window.ClassBuffs?.slowed(mob) ? 1.33 : 1);
     } else if (!window.ClassBuffs?.rooted(mob)) {
       stepToward(mob, worldX, worldY, now);
