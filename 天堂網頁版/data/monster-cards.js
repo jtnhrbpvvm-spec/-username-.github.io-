@@ -274,7 +274,7 @@ window.MonsterCards=(()=>{
  function outgoing(mob,amount){
   if(!(amount>0)||!mob?.spawn)return amount;
   const s=active().special;
-  let pct=s.allDmg||0;
+  let pct=(s.allDmg||0)+(window.ClassBuffs?.attackBuff?.('damage')||0); // 王族君臨天下
   if(!mob.spawn.bot&&!mob.spawn.resident)pct+=(s['vs'+race(mob)]||0)+(s[mob.spawn.npc.size==='large'?'vsLarge':'vsSmall']||0);
   return pct?Math.floor(amount*(1+pct/100)):amount;
  }

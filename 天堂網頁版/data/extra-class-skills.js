@@ -4,3 +4,7 @@ Object.assign(playerSkillData.books,{"49102":{"skill":181,"min":{"龍騎士":15}
 
 Object.assign(playerSkillData.skills,OilParasolRules.skills);
 Object.assign(playerSkillData.books,OilParasolRules.books);
+if(window.ClassAttackBuffs){
+ Object.assign(playerSkillData.skills,ClassAttackBuffs.skills);
+ Object.assign(playerSkillData.books,ClassAttackBuffs.books);
+}

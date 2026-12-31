@@ -17,6 +17,9 @@
 const ClassBuffs=(()=>{
  const sk=id=>playerSkillData.skills[id];
  const oil=OilParasolRules.skillIds;
+ // 王族、騎士、戰士、法師的攻擊觸發 BUFF（data/class-unparalleled-rules.js）
+ const attackBuffs=window.ClassAttackBuffs||{roles:{},skills:{}};
+ let lastAttackBuffRoll=-Infinity;
  let oilShield=0,oilShieldMax=0,oilShieldBroken=false,oilShieldRechargeAt=0,oilShieldDollBonus=0;
  const buffs=new Map(),cooldowns=new Map();let debuffs=new WeakMap();let owner=null,cubes=[],dots=[],barrierSet=false;
  const now=()=>movementTime();
@@ -73,6 +76,7 @@ const ClassBuffs=(()=>{
  // 使用者 2026-12-31：這 7 招改為被動。學會後每次攻擊有 3% 機率觸發，不看命中、不判定抗性，BOSS 相同。效果仍寫在 TARGET。
  const ATTACK_PASSIVES=[112,133,153,183,188,193,217],ATTACK_PASSIVE_RATE=.03;
  for(const id of ATTACK_PASSIVES)PASSIVE[id]=1;
+ for(const [id,s] of Object.entries(attackBuffs.skills)){SELF[id]=s.buff;PASSIVE[id]=1;}
  const handles=id=>!!(SELF[id]||TARGET[id]||AREA_TARGET[id]||ATTACK[id]||AREA[id]||PASSIVE[id]||UTIL[id]||oilArea[id]||id===oil.decoy);
  let invisible=false;
  const active=()=>[...buffs.keys()].filter(on).map(id=>SELF[id]||{});
@@ -140,6 +144,17 @@ const ClassBuffs=(()=>{
   }
  }
  const warGodDamage=()=>on(oil.warGod)?shieldLeft():0;
+ // 攻擊觸發 BUFF：每次出手判定一次（範圍技能同一次出手不重複判定），再觸發時刷新時間。
+ const attackBuff=key=>{const id=typeof job==='string'&&attackBuffs.roles[job];return id&&on(id)?attackBuffs.skills[id].effect[key]||0:0;};
+ function rollAttackBuff(){
+  const id=typeof job==='string'&&attackBuffs.roles[job],t=now();
+  if(!id||owner!==window.activeCharacterId||CharacterActions.dead||!(hp>0)||!knows(id)||t-lastAttackBuffRoll<50)return;
+  lastAttackBuffRoll=t;
+  if(Math.random()>=attackBuffs.RATE)return;
+  if(!on(id))window.logMessage?.('「'+sk(id).name+'」發動。');
+  buffs.set(id,t+sk(id).duration*1000);window.stats?.();
+ }
+ const partyMate=mob=>!!mob?.fp?.partyOwner&&mob.fp.partyOwner===window.activeCharacterId;
  const hasShieldMastery=()=>level()>=32&&knows(oil.shieldMastery);
  function oilShieldCapacity(profile,bonus){
   return OilParasolRules.shieldCapacity(profile.level,profile.attributes.wis,profile.weapon,hasShieldMastery())+bonus;
@@ -351,6 +366,7 @@ const ClassBuffs=(()=>{
  }
  // 普攻、攻擊技能或攻擊魔法出手時呼叫，每個目標各判定一次。
  function attackPassives(mob){
+  if(mob?.hp>0&&!mob.spawn.ally)rollAttackBuff();
   if(!mob?.hp||mob.spawn.ally||mob.spawn.peer||mob.spawn.resident&&!(mob.spawn.npc.hp>0)||mob.spawn.bot&&!window.FakePlayers?.canAttack(mob))return;
   const t=now();
   for(const id of ATTACK_PASSIVES){
@@ -540,7 +556,8 @@ const ClassBuffs=(()=>{
    if(e.speed&&!(mob.spawn?.ally&&id===43))out.speed=true;if(e.immune)out.immune=true;if(e.spirit)out.spirit=true;out.hpr+=e.hpr||0;}
   return any?out:null;
  }
- function allyOut(mob,amount){const m=allyMods(mob);if(!m||!(amount>0))return amount;let v=amount+m.dmg+Math.floor(m.str/2)+Math.floor(m.dex/5);if(m.speed)v*=1.25;return Math.max(0,Math.floor(v));}
+ function allyOut(mob,amount){const pct=partyMate(mob)?attackBuff('damage'):0,v=allyOutBase(mob,amount);return pct&&v>0?Math.max(1,Math.floor(v*(1+pct/100))):v;} // 君臨天下：隊友傷害
+ function allyOutBase(mob,amount){const m=allyMods(mob);if(!m||!(amount>0))return amount;let v=amount+m.dmg+Math.floor(m.str/2)+Math.floor(m.dex/5);if(m.speed)v*=1.25;return Math.max(0,Math.floor(v));}
  function allyIn(mob,amount){const m=allyMods(mob);if(!m||!(amount>0))return amount;if(m.dodge>0&&Math.random()<m.dodge*.02)return 0;let v=amount-m.red-Math.floor(-m.ac/2);if(m.immune)v/=2;if(m.spirit)v*=.83;return Math.max(0,Math.floor(v));}
  setInterval(()=>{for(const mob of [...(window.Summons?.mobs||[]),...(window.NpcSocial?.party||[]),...(IslandMonsters.support?[IslandMonsters.support]:[])]){const m=allyMods(mob);if(!m?.hpr||!(mob.hp>0))continue;mob.hp=Math.min(Number(mob.spawn.npc.hp)||mob.hp,mob.hp+m.hpr);}},5000);
  // 魔法卷軸（data/item-effects.js）：不用學會、不耗魔力，直接得到自身輔助效果（照技能持續時間）
@@ -580,15 +597,16 @@ const ClassBuffs=(()=>{
 
  // ---- timers, reset and status bar ----
  const bar=document.createElement('div');bar.className='class-buff-bar';bar.hidden=true;
- const style=document.createElement('style');style.textContent='.class-buff-bar{position:absolute;left:8px;top:96px;z-index:30;display:flex;flex-wrap:wrap;gap:3px;max-width:240px;pointer-events:none}.class-buff-bar[hidden]{display:none!important}.class-buff-bar img{width:26px;height:26px;border:1px solid #b79b5a;border-radius:3px;background:#0b1410}';
+ const style=document.createElement('style');style.textContent='.class-buff-bar{position:absolute;left:8px;top:96px;z-index:30;display:flex;flex-wrap:wrap;gap:3px;max-width:240px;pointer-events:none}.class-buff-bar[hidden]{display:none!important}.class-buff-bar img{width:26px;height:26px;border:1px solid #b79b5a;border-radius:3px;background:#0b1410}.class-buff-bar img.buff-idle{filter:grayscale(.75) brightness(.9)}.class-buff-bar img.buff-lit{border-color:#ffe08a;box-shadow:0 0 6px 2px #ffc94d}';
  style.textContent+='.game.spell-daylight::after{content:"";position:absolute;left:50%;top:45%;width:min(60vw,600px);height:min(60vw,600px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,#ffec9e18,transparent 68%);backdrop-filter:brightness(1.15);mask-image:radial-gradient(ellipse,#000,transparent 70%);pointer-events:none;z-index:2}';
  document.head.append(style);document.querySelector('.game')?.append(bar);
  let vitalsKey='';
- function reset(){document.querySelector('.game')?.classList.remove('spell-daylight');const hadVitals=on(226)||on(79);buffs.clear();cooldowns.clear();oilShield=oilShieldMax=oilShieldRechargeAt=0;oilShieldBroken=false;cubes=[];dots=[];invisible=false;focused=null;debuffs=new WeakMap();
+ function reset(){document.querySelector('.game')?.classList.remove('spell-daylight');const hadVitals=on(226)||on(79);buffs.clear();cooldowns.clear();lastAttackBuffRoll=-Infinity;oilShield=oilShieldMax=oilShieldRechargeAt=0;oilShieldBroken=false;cubes=[];dots=[];invisible=false;focused=null;debuffs=new WeakMap();
   if(barrierSet&&window.playerItemState){playerItemState.absoluteBarrier=false;}barrierSet=false;if(hadVitals)vitals();}
  function detailDescription(id){
   if(OilParasolRules.buffs[id])return OilParasolRules.buffs[id].description;
-  if(id===oil.unparalleled)return sk(id).description;
+  if(id===oil.unparalleled||attackBuffs.skills[id])return sk(id).description;
+  if(ATTACK_PASSIVES.includes(id))return '每次攻擊有 3% 機率觸發：'+(window.PlayerSkills?.description?.(id)?.effect||sk(id).name);
   const e=SELF[id]||{},values=[];
   const labels={ac:'防禦 AC',dmg:'近距離傷害',bow:'遠距離傷害',hit:'近距離命中',bowHit:'遠距離命中',dodge:'迴避',mpr:'魔力回復',mr:'魔法防禦',sp:'魔攻'};
   for(const [key,label] of Object.entries(labels))if(e[key])values.push(label+(e[key]>0?' +':' ')+e[key]);
@@ -620,9 +638,13 @@ const ClassBuffs=(()=>{
   // 到期那一刻的最後一跳也要算（9 秒每 3 秒＝3 跳）
   for(const h of dots)if(t>=h.next&&h.next<=h.until&&h.mob.hp){h.next+=h.every;IslandMonsters.damage(h.mob,window.TransformCombat?.statusDamage(h.dmg)??h.dmg);}
   dots=dots.filter(h=>h.next<=h.until&&h.mob.hp);
-  const ids=[...buffs.keys()].filter(on);if(unparalleledReady())ids.unshift(oil.unparalleled); // 常駐圖示
-  const key=ids.join(',');
-  if(key!==barKey){barKey=key;bar.replaceChildren(...ids.map(id=>{const img=document.createElement('img');const oilBuff=OilParasolRules.buffs[id];img.alt=img.title=(oilBuff||sk(id)).name;img.dataset.buffDescription=detailDescription(id);img.src=oilBuff?.icon||interfaceCatalog.skills.find(s=>s.id===id)?.icon||'';return img;}));}
+  // 常駐圖示：學會的攻擊觸發技能一直顯示，平常變暗，觸發期間亮起（減益類看目前目標身上是否還有效果）。
+  const own=typeof job==='string'&&attackBuffs.roles[job],mob=IslandMonsters.target;
+  const standing=[...(own&&knows(own)?[own]:[]),...ATTACK_PASSIVES.filter(id=>knows(id))];
+  const lit=id=>id===own?on(id):!!mob?.hp&&targetDebuffActive(mob,id);
+  const ids=[...standing,...[...buffs.keys()].filter(id=>on(id)&&!standing.includes(id))];if(unparalleledReady())ids.unshift(oil.unparalleled); // 常駐圖示
+  const key=ids.map(id=>id+(standing.includes(id)&&!lit(id)?'-':'')).join(',');
+  if(key!==barKey){barKey=key;bar.replaceChildren(...ids.map(id=>{const img=document.createElement('img');const oilBuff=OilParasolRules.buffs[id];img.alt=img.title=(oilBuff||sk(id)).name;img.dataset.buffDescription=detailDescription(id);if(standing.includes(id))img.className=lit(id)?'buff-lit':'buff-idle';img.src=oilBuff?.icon||window.BuffStatusIcons?.[id]||interfaceCatalog.skills.find(s=>s.id===id)?.icon||'';return img;}));}
   bar.hidden=!ids.length;
   window.NativePotions?.layout?.();
  }
@@ -631,5 +653,5 @@ const ClassBuffs=(()=>{
   if(owner!==window.activeCharacterId||CharacterActions.dead)return [];
   return cubes.filter(c=>illusionCubes.has(c.id)&&c.mapId===(window.activeMapId||0)&&t<c.until);
  }
- return {exclusiveWith,partyRemaining,receiveParty,dispelBoss(){for(const id of buffs.keys())if(SELF[id]&&!PASSIVE[id])buffs.delete(id);clearHaste();},visibleIllusionCubes,targetDebuffActive,supportTarget,allyHasted,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,attackPassives,unparalleled,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,restoreParasolShield,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
+ return {attackBuff,exclusiveWith,partyRemaining,receiveParty,dispelBoss(){for(const id of buffs.keys())if(SELF[id]&&(!PASSIVE[id]||attackBuffs.skills[id]))buffs.delete(id);clearHaste();},visibleIllusionCubes,targetDebuffActive,supportTarget,allyHasted,allyOut,allyIn,allyBuffs:mob=>{const map=mob&&allyBuffs.get(mob);return map?[...map].filter(([,u])=>u>now()).map(([id])=>id):[];},handles,attackArea,parasolAutoReady,parasolAreaTargets,isPassive:id=>!!PASSIVE[id],implemented:id=>handles(id),cast,grant,afterCast,invisible:()=>invisible,reveal:()=>{invisible=false;},hpr,maxWeight,statusResistances,targetNpc,attackPassives,unparalleled,consumeErase,vision,canUsePotions,focusTarget,clearTarget:mob=>{debuffs.delete(mob);if(focused===mob)focused=null;},resistances,rangedHitBonus,meleeHitBonus,damageBonus,reduction,oilShieldStatus,restoreParasolShield,rechargeOilShield,absorbOilParasolDamage,ac,dodge,oilDodgeBonus,mpr,mr,sp,stats,maxHp:maxHpBonus,maxMp:maxMpBonus,onHit,onHurt,blocksNegative,clearHaste,silenced,rooted,slowed,mark,active:id=>on(id),selfBuff:id=>!!SELF[id]&&!PASSIVE[id]&&!UTIL[id]&&(sk(id)?.duration||0)>0};
 })();window.ClassBuffs=ClassBuffs;

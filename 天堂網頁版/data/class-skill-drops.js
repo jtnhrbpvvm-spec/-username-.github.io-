@@ -18,6 +18,7 @@
  for(const [id,b] of Object.entries(books)){
   const sk=skills[b.skill];if(!sk||sk.circle<=10)continue;
   if(+id===980054)continue; // 千磯無雙只由四大龍掉落
+  if(+id>=980055&&+id<=980058)continue; // 王族、騎士、戰士、法師的攻擊觸發 BUFF 技能書只由四大龍掉落
   const item=+id,lv=Math.min(...Object.values(b.min));
   let chance=lv>=50?3000:lv>=30?5000:10000;if(RARE.has(item))chance=Math.max(1,Math.round(chance*RARE_RATE));
   for(const list of Object.values(drops))for(const d of list)if(d.id===item&&RARE.has(item))d.chance=Math.min(d.chance,chance);
@@ -38,6 +39,6 @@
  // 使用者 2026-12-31：改為攻擊被動的技能書比照破壞盔甲，不分首領與一般怪一律 0.05%。
  const HARD_BOOKS=new Set([40241,40242,49104,49109,49114,49133]);
  window.SkillBookDrops={chance:drop=>HARD_BOOKS.has(drop.id)&&drop.chance>0?500:drop.chance};
- // 千磯無雙秘笈：四大龍，機率同破壞盔甲，不受週末倍率影響。
- for(const npcId of [45681,45682,45683,45684])(drops[npcId]??=[]).push({id:980054,min:1,max:1,chance:500,fixedRate:true});
+ // 千磯無雙秘笈、王族／騎士／戰士／法師的攻擊觸發 BUFF 技能書：四大龍，機率同破壞盔甲，不受週末倍率影響。
+ for(const npcId of [45681,45682,45683,45684])for(const id of [980054,980055,980056,980057,980058])if(books[id])(drops[npcId]??=[]).push({id,min:1,max:1,chance:500,fixedRate:true});
 })();

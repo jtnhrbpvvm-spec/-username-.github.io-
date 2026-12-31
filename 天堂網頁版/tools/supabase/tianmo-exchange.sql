@@ -697,7 +697,7 @@ language sql immutable set search_path='' as $$
  ('etcitem',360101,360101,true),
  ('etcitem',360151,360157,true),
  ('etcitem',360159,360160,true),
- ('etcitem',980054,980054,true),
+ ('etcitem',980054,980058,true),
  ('etcitem',990105,990105,true)
 -- END ITEMS
  ) as ranges(kind,lo,hi,stackable)

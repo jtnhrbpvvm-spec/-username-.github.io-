@@ -24,10 +24,11 @@ window.PlayerAbilityRules=(()=>{
  }
  function manaCost(skill,profile=PlayerClassStats.read()){
   const base=Math.max(0,Number(skill.mp)||0);if(!base)return 0;
-  if(skill.fixedMp)return base;
+  const half=n=>window.ClassBuffs?.attackBuff?.('halfMana')?Math.ceil(n/2):n; // 法師奧術湧動
+  if(skill.fixedMp)return half(base);
   let cost=Math.floor(base*(100-manaReduction(profile.attributes.int))/100);
   if(helmetSkills().includes(skill.id))cost=Math.floor(cost/2);
-  return Math.max(1,cost-originalManaReduction(window.initialPlayerAttributes?.int??window.playerAttributes?.int));
+  return half(Math.max(1,cost-originalManaReduction(window.initialPlayerAttributes?.int??window.playerAttributes?.int)));
  }
  function magicHitBonus(mob){const items=window.OwnedInventory?.items||[],soul=window.SoulRings?.bonuses()||{};return items.filter(e=>e.slot).reduce((n,e)=>n+(Number(e.item.sourceRules?.magic_hit_modifier)||0),0)+(window.PlayerClassStats?.read()?.equipmentSets?.magic_hit_modifier||0)+(soul.magicHit||0)+(window.activeTransformCard?.magicHitBonus||0)+(mob?.spawn?.bot?window.activeTransformCard?.specialBonuses?.pkMagicHit||0:0);}
  function statusChance(skill,mob,{profile=PlayerClassStats.read()}={}){
