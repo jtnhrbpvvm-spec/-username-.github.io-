@@ -124,7 +124,7 @@ const ClassBuffs=(()=>{
   extendShield(t+(mastery?10000:sk(oil.shield).duration*1000));
   IslandMonsters.playParasol('shield',worldX,worldY,t,{follow:'player'});
  }
- // 千磯無雙：每次攻擊或受到傷害時各判定一次。鎮國生效中不重複觸發，避免護盾疊倍；軍神每 20 秒最多觸發一次。
+ // 千磯無雙：每次攻擊或受到傷害時各判定一次。鎮國生效中不重複觸發，避免護盾疊倍；軍神不看剩餘 HP（使用者 2027-01-01），每 20 秒最多觸發一次。
  const unparalleledReady=()=>OwnedInventory.equippedWeaponType==='parasol'&&owner===window.activeCharacterId&&job==='油傘女'&&!CharacterActions.dead&&hp>0&&knows(oil.unparalleled)&&knows(oil.shield);
  function unparalleled(){
   if(!unparalleledReady())return;
@@ -137,7 +137,7 @@ const ClassBuffs=(()=>{
    buffs.set(oil.ward,t+10000);oilShield*=2;extendShield(t+10000);
    window.logMessage?.('鎮國無雙發動，護盾提升到 '+oilShield+' 點。');
   }
-  if(t>=(cooldowns.get(oil.warGod)||0)&&hp<maxHp*.7&&Math.random()<.03){
+  if(t>=(cooldowns.get(oil.warGod)||0)&&Math.random()<.03){
    if(!(shieldLeft()>0))raiseShield(PlayerClassStats.read(),t);
    buffs.set(oil.warGod,t+5000);cooldowns.set(oil.warGod,t+20000);oilShield=shieldCap();extendShield(t+5000);
    window.logMessage?.('軍神無雙發動，5 秒內不受傷害。');

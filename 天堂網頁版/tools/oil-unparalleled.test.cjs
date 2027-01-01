@@ -26,14 +26,13 @@ test('5% 免費開啟張傘護身，已開啟時只刷新時間、不補滿護�
 test('鎮國無雙：護盾 80% 以上才判定，加倍 10 秒且不重複疊倍，結束回到上限',()=>{
  const f=setup();f.roll(.01);f.b.absorbOilParasolDamage(Math.ceil(cap*.21));f.roll(.99,0);assert.equal(f.b.active(oil.ward),false);
  const g=setup();g.roll(.01,.0299);assert.deepEqual({...g.status()},{current:cap*2,max:cap*2});
- g.roll(.99,0,0);assert.equal(g.status().current,cap*2);g.tick();assert.deepEqual(g.icons(),['千磯無雙','張傘護身','鎮國無雙']);
+ g.roll(.99,0,0);assert.equal(g.status().current,cap*2);g.tick();assert.deepEqual(g.icons(),['千磯無雙','張傘護身','鎮國無雙','軍神無雙']);
  g.tick(9000);g.roll(.01);g.tick(1001);assert.deepEqual({...g.status()},{current:cap,max:cap});
  const h=setup();h.roll(.01,.0299);assert.equal(h.b.absorbOilParasolDamage(cap*2+7),7);assert.equal(h.b.active(oil.ward),false);
 });
-test('軍神無雙：HP 低於 70% 觸發，護盾全滿、5 秒不受傷、攻擊追加護盾值，可與鎮國並存',()=>{
- const f=setup();f.c.hp=701;f.roll(.99,0,0);assert.equal(f.b.active(oil.warGod),false);
- f.c.hp=700;f.roll(.99,0,0);assert.equal(f.b.active(oil.warGod),false);
- f.c.hp=699;f.roll(.99,.03);assert.equal(f.b.active(oil.warGod),false);
+test('軍神無雙：不看剩餘 HP，滿血也能觸發，護盾全滿、5 秒不受傷、攻擊追加護盾值，可與鎮國並存',()=>{
+ for(const hp of [1000,700,1]){const h=setup();h.c.hp=hp;h.roll(.99,.0299);assert(h.b.active(oil.warGod),hp);}
+ const f=setup();f.roll(.99,.03);assert.equal(f.b.active(oil.warGod),false);
  f.roll(.99,.0299);assert.equal(f.status().current,cap);
  assert.equal(f.b.absorbOilParasolDamage(99999),0);assert.equal(f.status().current,cap);assert.equal(f.b.onHit(f.mob,false),cap);
  f.tick(5001);f.roll(.99,.99,0);f.roll(.99,.99,0,0,0);assert.equal(f.b.active(oil.warGod),false);f.b.absorbOilParasolDamage(0);
