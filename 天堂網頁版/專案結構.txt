@@ -1102,3 +1102,5 @@ NPC 穿衣服（2026-11-13）：
 2027-01-01 軍神無雙取消 HP 低於 70% 的條件（v20270101c）：class-buffs.js unparalleled() 只看 3% 機率與 20 秒冷卻；說明在 oil-parasol-rules.js，測試 tools/oil-unparalleled.test.cjs。
 
 2027-01-01 油傘女可裝備武器 1003 真．死亡君主爆炎之劍（v20270101d）：oil-parasol-rules.js 結尾把油傘女加入該武器 allowed，要再開放其他武器時在同一行加編號；測試 tools/oil-sword.test.cjs。
+
+2027-01-01 GM 專用超限強化贈品（v20270101e）：gm.html、gm-admin.js 改為數字輸入；指定 GM／admin 帳號角色可超限至資料庫整數上限，其他收件人及全服保留 +15／耶誕鈴鐺 +9。先部署 tools/supabase/tianmo-online-account-safety.sql，再部署 tianmo-gm-inbox.sql（V2）；領取時重新核對 GM 身分，owned-inventory.js 保存 gmGiftEnchant，正常強化規則不變。

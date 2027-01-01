@@ -539,29 +539,30 @@ function resolveGiftItem(value){
 function giftLabel(key){
  return catalog.get(key)||({'etcitem:990203':'喚醒石',diamonds:'鑽石',raffle_tickets:'鑽石抽獎卷'})[key];
 }
-// 強化值上限：遊戲與後台都是 +15，耶誕鈴鐺 +9；打洞器等可堆疊的消耗品不能強化
+// 一般贈品仍遵守原上限；指定 GM／admin 角色由伺服器核對資格後可超限。
+const gmGiftMaxEnchant=2147483647;
 function giftEnchantLimit(key){
  return !gearCatalog.has(key)||/^armor:3700[1-5]$/.test(key)?0:key==='armor:21230'?9:15;
 }
 if(giftPreview){
  const field=giftForm.elements.namedItem('item');
- const row=document.querySelector('#gift-enchant'),note=document.querySelector('#gift-enchant-note'),level=row.querySelector('select');
+ const row=document.querySelector('#gift-enchant'),note=document.querySelector('#gift-enchant-note'),level=row.querySelector('input');
  let enchantKey='';
  field.oninput=()=>{
   const key=resolveGiftItem(field.value),label=giftLabel(key);
   if(key!==enchantKey){ // 換一件道具就回到 +0，避免沿用上一件的強化值
    enchantKey=key;const limit=giftEnchantLimit(key);
    row.hidden=level.disabled=!limit;
-   level.replaceChildren(...Array.from({length:limit+1},(_,n)=>new Option('+'+n,String(n))));
-   note.textContent=key!=='armor:21230'&&gearCatalog.get(key)?.sourceRules?.safenchant<0?'提醒：這件裝備在遊戲內不能用卷軸強化。':'';
+   level.value='0';level.max=String(gmGiftMaxEnchant);
+   note.textContent=limit?'一般玩家及全服上限 +'+limit+'；指定 GM／admin 角色可輸入更高強化值，由後端驗證。'+(key!=='armor:21230'&&gearCatalog.get(key)?.sourceRules?.safenchant<0?' 此裝備不能用卷軸強化。':''):'';
   }
   giftPreview.textContent=!field.value.trim()?'':typeof label==='string'?label+'（'+key+'）':'查不到唯一道具，請選擇清單中的完整編號。';
  };
  field.oninput();
 }
 // 舊版後台會忽略強化值、直接寄出 +0，所以先確認支援才發放
-async function requireGiftEnchant(){
- try{await rpc('tm_gm_gift_enchant_limit',{});}
+async function requireGiftEnchant(enchant){
+ try{const limit=await rpc('tm_gm_gift_enchant_limit',{});if(Number(limit)<enchant)throw Error('尚未發放：後台尚未支援 GM 超限強化，請先更新 Supabase SQL。');}
  catch(error){
   if(/tm_gm_gift_enchant_limit|PGRST202/.test(error.message))throw Error('尚未發放：後台還不支援強化值，請先在 Supabase 執行 tianmo-gm-inbox.sql。');
   throw error;
@@ -677,8 +678,8 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
   if(typeof giftLabel(payload.item)!=='string'){
    statusLine.textContent='請選擇遊戲道具，或輸入完整道具編號，例如 etcitem:40011。';return;
   }
-  const enchant=Number(payload.enchant||0);
-  if(!Number.isInteger(enchant)||enchant<0||enchant>giftEnchantLimit(payload.item)){statusLine.textContent='強化值超過這件道具的上限。';return;}
+  const enchant=Number(payload.enchant||0),normalLimit=giftEnchantLimit(payload.item);
+  if(!Number.isSafeInteger(enchant)||enchant<0||enchant>gmGiftMaxEnchant||(!normalLimit&&enchant>0)||(payload.scope==='all'&&enchant>normalLimit)){statusLine.textContent='強化值無效；全服贈送及消耗品仍遵守原上限。';return;}
   if(enchant)payload.enchant=String(enchant);else delete payload.enchant;
  }
  if (action==='gift'&&payload.scope==='one') {
@@ -705,7 +706,7 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
  button.disabled=true;
  retries.set(form,{signature,id});
  try {
-  if(action==='gift'&&payload.enchant)await requireGiftEnchant();
+  if(action==='gift'&&payload.enchant)await requireGiftEnchant(Number(payload.enchant));
   const result=await rpc('tm_gm_action',{p_request_id:id,p_kind:action,p_payload:payload});
   if(broadcastStatus&&result?.recorded!==true)throw Error('後端未確認公告已寫入。');
   retries.delete(form);
@@ -715,7 +716,7 @@ for (const form of document.querySelectorAll('form[data-kind]')) form.onsubmit=a
    '廣播已寫入後端。';
   if(broadcastStatus)broadcastStatus.textContent='公告已送出。遊戲畫面通常會在 45 秒內顯示。';
  } catch(error) {
-  if(action==='gift'&&error.message==='TM_FORMAT')statusLine.textContent='贈禮失敗，請確認伺服器支援此道具與數量。';
+  if(action==='gift'&&error.message==='TM_FORMAT')statusLine.textContent=Number(payload.enchant||0)>giftEnchantLimit(payload.item)?'超限贈送只限指定 GM／admin 帳號角色，請確認收件人權限及後端更新。':'贈禮失敗，請確認伺服器支援此道具與數量。';
   else showError(error);
   if(broadcastStatus)broadcastStatus.textContent='公告送出失敗：'+statusLine.textContent;
  }

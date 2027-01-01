@@ -32,6 +32,8 @@ async function start(){
 test('三種異常各自觸發；只刪持有的角色，正常裝備、GM 發送、倉庫、GM 帳號不受影響',async()=>{
  const s=await start(),{db,add,world,hit,names,one}=s;try{
  assert.equal(s.last.status,'TM_GEAR_GUARD_V1');assert.ok(Number(s.last.no_enchant)>900&&Number(s.last.no_source)>1000);
+ const maxViolation=await one('select tm_gear_violations($1,$2) r',[JSON.stringify([{uid:'huge',key:'weapon:41',enchant:2147483647}]),id(3)]);
+ assert.equal(maxViolation[0].enchant,2147483647);assert.ok(maxViolation[0].rules.includes(3));
  await add(1,[['weapon:7',0],['armor:340000',9]]);          // 六芒星護身符：不能強化
  await add(2,[['weapon:41',9]],[['weapon:954',0]]);           // 潘朵拉魔杖(31天)：沒有取得方式，在另一角色
  await add(3,[['weapon:41',16]]);

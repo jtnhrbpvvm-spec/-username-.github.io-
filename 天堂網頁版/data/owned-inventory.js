@@ -64,6 +64,8 @@ window.OwnedInventory=(()=>{
    }
    if(typeof row.enchant!=='number')return row;
    const limit=window.ItemEffects?.equipmentEnchantLimit?.(definition(row))??Infinity;
+   // GM 郵件的超限裝備保留伺服器發放的強化值；一般存檔與卷軸上限不變。
+   if(Number.isInteger(row.gmGiftEnchant)&&row.gmGiftEnchant===row.enchant&&row.enchant<=2147483647)return row;
    return row.enchant>limit?{...row,enchant:limit}:row;
   });
   // 舊存檔原本固定右格，依原欄位順序往左補齊，保留UID及所有強化資料。

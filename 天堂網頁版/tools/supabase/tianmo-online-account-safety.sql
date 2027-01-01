@@ -20,6 +20,13 @@ begin
  end if;
 end; $$;
 
+-- Only accounts with an authoritative staff role can keep GM-only enhanced gifts.
+create or replace function public.tm_gm_staff_refinement_allowed(p_user uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.tm_staff_roles where user_id=p_user and role in ('gm','admin'));
+$$;
+revoke all on function public.tm_gm_staff_refinement_allowed(uuid) from public,anon,authenticated;
+
 create or replace function public.tm_gear_over_online_limit(p_items jsonb)
 returns boolean language sql immutable set search_path='' as $$
  select exists(
@@ -371,7 +378,8 @@ begin
 
  -- Verify only the current revision; old devices may still have a copy of legacy gear.
  select * into assets from public.tm_beta_account_assets where user_id=actor for update;
- if assets.revision is null or assets.revision=p_revision then
+ if (assets.revision is null or assets.revision=p_revision) and not public.tm_gm_staff_refinement_allowed(actor) then
+  if exists(select 1 from jsonb_array_elements(bag) item where item ? 'gmGiftEnchant') then raise exception 'TM_FORMAT'; end if;
   select key into offender from jsonb_each(p_snapshot->'characters')
   where public.tm_gear_over_online_limit(value->'inventory') and
    (value->'inventory' is distinct from assets.snapshot#>array['characters',key,'inventory']);
@@ -431,6 +439,7 @@ begin
  if p_hourly_price is null or p_hourly_price not between 1 and 500 or
   jsonb_typeof(p_snapshot) is distinct from 'object' or pg_column_size(p_snapshot)>8192 then raise exception 'TM_FORMAT'; end if;
  if public.tm_gear_over_online_limit(p_snapshot->'equipment') then
+  if public.tm_gm_staff_refinement_allowed(actor) then raise exception 'TM_MERC_INVALID_EQUIPMENT'; end if;
   return public.tm_lock_online_account(actor,p_character_id,'傭兵登記提交的武器或防具強化值超過 +15');
  end if;
  if (case when jsonb_typeof(p_snapshot->'level')='number' then (p_snapshot->>'level')::numeric>100 else false end)

@@ -109,7 +109,7 @@ select public.tm_credit_wallet(
 
 ## GM 贈送強化裝備
 
-重新執行 [tianmo-gm-inbox.sql](tianmo-gm-inbox.sql)，成功回報 `TM_GM_GIFT_ENCHANT_V1`。可重複執行，不影響既有信件。未執行時，GM 後台會擋下 +1 以上的贈送。
+先重新執行 [tianmo-online-account-safety.sql](tianmo-online-account-safety.sql)，再執行 [tianmo-gm-inbox.sql](tianmo-gm-inbox.sql)（成功回報 `TM_GM_GIFT_ENCHANT_V2`），最後重跑 [tianmo-gear-guard.sql](tianmo-gear-guard.sql) 以驗證十位數強化。可重複執行，不影響既有信件。指定 GM／admin 帳號角色可超過正常強化上限（儲存整數最大值 2147483647）；一般角色、全服、消耗品以及正常強化規則不變。超限 GM 裝備不供交易或傭兵登記使用。未部署新版時不會開放超限贈送。
 
 ## 世界 BOSS 每次可打時間
 

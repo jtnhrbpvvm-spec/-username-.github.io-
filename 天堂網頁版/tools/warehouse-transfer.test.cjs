@@ -18,6 +18,7 @@ function fixture(inventory, storage = []) {
     activeCharacterId:'hero',activeCharacterLevel:60,gameFlowState:'playing',job:'騎士',hp:100,mp:20,worldX:0,worldY:0,
     INTERFACE_CATALOG:{items:[{kind:'weapon',id:1,cursed:true},{kind:'etcitem',id:40308},{kind:'etcitem',id:2}]},
     ITEM_USE_RULES:{...itemRules.window.ITEM_USE_RULES,definitions:rules,handlers:{}},
+    ItemEffects:{equipmentEnchantLimit:()=>15,elementInfo:()=>null},
     DBGameRules:{syncVitals(){},automaticSkills:(role, level, skills)=>skills},
     CharacterActions:{weapon:'unarmed',available:{weapons:['unarmed']},dead:false,reset(){}},
     GameEntry:{saveActive:()=>!failSave},
@@ -54,6 +55,18 @@ test('裝備存入與領出保留強化、祝福狀態、鑑定、覺醒及附�
   const restored=bag.snapshot.find(item=>item.uid==='gear');
   assert.equal(JSON.stringify(restored),JSON.stringify(gear));
   assert.equal(bag.snapshot.find(item=>item.uid==='coins').count,900);
+});
+
+test('GM 贈送超限裝備保留原值與 UID，普通裝備仍限制 +15',()=>{
+  const staffGear={uid:'gm-gear',key:'weapon:1',count:1,slot:null,enchant:1000,gmGiftEnchant:1000};
+  const ordinaryGear={uid:'ordinary-gear',key:'weapon:1',count:1,slot:null,enchant:1000};
+  const {bag}=fixture([money,staffGear,ordinaryGear]);
+  assert.equal(bag.snapshot.find(e=>e.uid==='ordinary-gear').enchant,15);
+  assert.equal(bag.snapshot.find(e=>e.uid==='gm-gear').enchant,1000);
+  assert.equal(bag.transfer('gm-gear',false,100),'');
+  assert.equal(bag.storedItems[0].enchant,1000);
+  assert.equal(bag.transfer('gm-gear',true,100),'');
+  assert.equal(bag.snapshot.find(e=>e.uid==='gm-gear').gmGiftEnchant,1000);
 });
 
 test('倉庫只合併同狀態堆疊，且存檔失敗不扣取件費',()=>{

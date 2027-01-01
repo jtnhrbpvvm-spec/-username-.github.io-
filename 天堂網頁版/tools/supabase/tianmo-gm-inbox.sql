@@ -6,7 +6,10 @@ alter table public.tm_gm_warehouse_deliveries
  add column if not exists claimed_amount numeric not null default 0,
  add column if not exists claim_by_mail boolean not null default false,
  add column if not exists claimed_character_id text,
- add column if not exists enchant smallint not null default 0 check(enchant between 0 and 15);
+ add column if not exists enchant integer not null default 0;
+alter table public.tm_gm_warehouse_deliveries drop constraint if exists tm_gm_warehouse_deliveries_enchant_check;
+alter table public.tm_gm_warehouse_deliveries alter column enchant type integer;
+alter table public.tm_gm_warehouse_deliveries add constraint tm_gm_warehouse_deliveries_enchant_check check(enchant>=0);
 alter table public.tm_gm_warehouse_deliveries alter column claim_by_mail set default true;
 
 create index if not exists tm_gm_warehouse_deliveries_user_idx
@@ -74,7 +77,7 @@ declare
  selection record;
  item_key text;
  amount numeric;
- refinement smallint := 0;
+ refinement integer := 0;
  processed integer := 0;
  pending integer := 0;
  action_result jsonb;
@@ -107,11 +110,16 @@ begin
   if item_key is null
    or (item_key<>'diamonds' and public.tm_gm_item_stackable(item_key) is null)
    then raise exception 'TM_FORMAT'; end if;
-  -- Refinement: weapons and armor only, same +15 cap as the game and the online account check.
-  if coalesce(p_payload->>'enchant','0') !~ '^([0-9]|1[0-5])$' then raise exception 'TM_FORMAT'; end if;
-  refinement:=coalesce(p_payload->>'enchant','0')::smallint;
+  -- 超過一般上限僅限指定 GM／admin 角色，且須先部署線上存檔保護。
+  if coalesce(p_payload->>'enchant','0') !~ '^[0-9]{1,10}$' then raise exception 'TM_FORMAT'; end if;
+  if coalesce(p_payload->>'enchant','0')::numeric>2147483647 then raise exception 'TM_FORMAT'; end if;
+  refinement:=coalesce(p_payload->>'enchant','0')::integer;
   if refinement>0 and (item_key !~ '^(weapon|armor):' or public.tm_gm_item_stackable(item_key) is distinct from false
-   or item_key='armor:21230' and refinement>9) then raise exception 'TM_FORMAT'; end if;
+   ) then raise exception 'TM_FORMAT'; end if;
+  if refinement>(case when item_key='armor:21230' then 9 else 15 end) then
+   if target_user is null or to_regprocedure('public.tm_gm_staff_refinement_allowed(uuid)') is null then raise exception 'TM_FORMAT'; end if;
+   if not public.tm_gm_staff_refinement_allowed(target_user) then raise exception 'TM_FORMAT'; end if;
+  end if;
   for selection in
    select r.user_id,c.id as character_id from public.tm_player_rosters r
    cross join lateral (select slot->>'id' as id from jsonb_array_elements(r.characters) with ordinality s(slot,n)
@@ -192,6 +200,10 @@ begin
   where user_id=actor and request_id=p_request_id for update;
  if not found or not delivery.claim_by_mail then raise exception 'TM_MAIL_UNAVAILABLE'; end if;
  if delivery.delivered then return jsonb_build_object('alreadyClaimed',true); end if;
+ if delivery.enchant>(case when delivery.item_key='armor:21230' then 9 else 15 end) then
+  if to_regprocedure('public.tm_gm_staff_refinement_allowed(uuid)') is null then raise exception 'TM_MAIL_UNAVAILABLE'; end if;
+  if not public.tm_gm_staff_refinement_allowed(actor) then raise exception 'TM_MAIL_UNAVAILABLE'; end if;
+ end if;
  bag:=assets.snapshot#>bag_path;
  if assets.revision is null or assets.revision is distinct from p_assets_revision
   or jsonb_typeof(bag) is distinct from 'array' then raise exception 'TM_MAIL_SYNC'; end if;
@@ -231,7 +243,8 @@ begin
   slots_needed:=least(remaining,200-jsonb_array_length(bag))::integer;
   if slots_needed>0 then
    bag:=bag||(select jsonb_agg(jsonb_build_object('uid',gen_random_uuid(),'key',delivery.item_key,
-    'count',1,'slot',null)||case when delivery.enchant>0 then jsonb_build_object('enchant',delivery.enchant) else '{}'::jsonb end)
+    'count',1,'slot',null)||case when delivery.enchant>0 then jsonb_build_object('enchant',delivery.enchant) else '{}'::jsonb end
+    ||case when delivery.enchant>(case when delivery.item_key='armor:21230' then 9 else 15 end) then jsonb_build_object('gmGiftEnchant',delivery.enchant) else '{}'::jsonb end)
     from generate_series(1,slots_needed));
    taken:=slots_needed;
   end if;
@@ -250,7 +263,7 @@ create or replace function public.tm_gm_gift_enchant_limit()
 returns integer language plpgsql security definer set search_path='' as $$
 begin
  perform public.tm_require_gm();
- return 15;
+ return case when to_regprocedure('public.tm_gm_staff_refinement_allowed(uuid)') is not null then 2147483647 else 15 end;
 end; $$;
 revoke all on function public.tm_gm_gift_enchant_limit() from public,anon,authenticated;
 grant execute on function public.tm_gm_gift_enchant_limit() to authenticated;
@@ -263,4 +276,4 @@ revoke all on function public.tm_claim_gm_inbox_message(text,uuid,bigint) from p
 grant execute on function public.tm_claim_gm_inbox_message(text,uuid,bigint) to authenticated;
 notify pgrst,'reload schema';
 commit;
-select 'TM_GM_GIFT_ENCHANT_V1' as feature;
+select 'TM_GM_GIFT_ENCHANT_V2' as feature;

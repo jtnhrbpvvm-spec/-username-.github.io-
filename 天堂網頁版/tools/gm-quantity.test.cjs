@@ -7,8 +7,9 @@ const sql=name=>fs.readFileSync(__dirname+'/supabase/tianmo-gm-'+name+'.sql','ut
  create function tm_require_gm() returns uuid language sql as $$ select auth.uid() $$;
  create function tm_economy_actor(text) returns uuid language sql as $$ select auth.uid() $$;
  create table tm_gm_actions(request_id uuid primary key,operator_id uuid,kind text,payload jsonb,result jsonb,created_at timestamptz default now());
- create table tm_gm_warehouse_deliveries(request_id uuid,user_id uuid,item_key text,quantity integer check(quantity>0),delivered boolean,primary key(request_id,user_id));
+ create table tm_gm_warehouse_deliveries(request_id uuid,user_id uuid,item_key text,quantity integer check(quantity>0),delivered boolean,enchant smallint not null default 0 check(enchant between 0 and 15),primary key(request_id,user_id));
  create table tm_player_rosters(user_id uuid,characters jsonb);
+ create table tm_staff_roles(user_id uuid,role text);
  insert into tm_player_rosters values(auth.uid(),'[{"id":"a"}]');
  create table tm_beta_account_assets(user_id uuid,snapshot jsonb,revision bigint,updated_at timestamptz);
  insert into tm_beta_account_assets values(auth.uid(),'{"characters":{"a":{"diamonds":2147483645,"inventory":[]}}}',1);`);
@@ -46,7 +47,23 @@ const sql=name=>fs.readFileSync(__dirname+'/supabase/tianmo-gm-'+name+'.sql','ut
  await db.exec(sql('inbox')); // 重跑一次不影響既有信件
  const plus=async(item,quantity,enchant)=>{const id=crypto.randomUUID();await scalar("select tm_gm_action($1,'gift',$2)",[id,JSON.stringify({scope:'all',reason:'test',item,quantity,enchant})]);return id;};
  for(const [item,e] of [['weapon:1','16'],['weapon:1','-1'],['weapon:1','1.5'],['weapon:1','x'],['etcitem:39287','1'],['armor:37001','1'],['diamonds','1'],['armor:21230','10']])await assert.rejects(plus(item,'1',e),/TM_FORMAT/,item+e);
- assert.equal(await scalar('select tm_gm_gift_enchant_limit()'),15);
+  assert.equal(await scalar('select tm_gm_gift_enchant_limit()'),15);
+  // 部署線上保護後，僅有指定且具真正 staff 身分的收件人可收到超限裝備。
+  const safety=fs.readFileSync(__dirname+'/supabase/tianmo-online-account-safety.sql','utf8');
+  await db.exec(safety.slice(safety.indexOf('create or replace function public.tm_gm_staff_refinement_allowed'),safety.indexOf('create or replace function public.tm_gear_over_online_limit')));
+  assert.equal(await scalar('select tm_gm_gift_enchant_limit()'),2147483647);
+  const staffGift=async(item,enchant)=>{const id=crypto.randomUUID();await scalar("select tm_gm_action($1,'gift',$2)",[id,JSON.stringify({scope:'one',userId:'10000000-0000-0000-0000-000000000001',characterId:'a',reason:'staff test',item,quantity:'1',enchant})]);return id;};
+  await assert.rejects(staffGift('weapon:1','1000'),/TM_FORMAT/);
+  await db.exec("insert into tm_staff_roles values(auth.uid(),'gm')");
+  await assert.rejects(plus('weapon:1','1','1000'),/TM_FORMAT/);
+  await assert.rejects(staffGift('weapon:1','2147483648'),/TM_FORMAT/);
+  await assert.rejects(staffGift('diamonds','1000'),/TM_FORMAT/);
+  const staffSword=await staffGift('weapon:1','1000'),staffBell=await staffGift('armor:21230','100'),pendingStaff=await staffGift('weapon:1','2147483647');
+  await db.exec("update tm_beta_account_assets set snapshot=jsonb_set(snapshot,'{characters,a,inventory}','[]'),revision=30");
+  assert.equal((await claim(staffSword,30)).inventory[0].gmGiftEnchant,1000);
+  assert.equal((await claim(staffBell,31)).inventory.at(-1).enchant,100);
+  await db.exec("delete from tm_staff_roles");
+  await assert.rejects(claim(pendingStaff,32),/TM_MAIL_UNAVAILABLE/);
  await db.exec("update tm_beta_account_assets set snapshot=jsonb_set(snapshot,'{characters,a,inventory}','[]'),revision=20");
  const sword=await plus('weapon:1','2','9'),bell=await plus('armor:21230','1','9'),zero=await plus('armor:20001','1','0');
  assert.equal((await scalar('select tm_get_gm_inbox()')).find(m=>m.id===sword).enchant,9);

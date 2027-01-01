@@ -33,7 +33,7 @@ end loop;end$$;
 create or replace function public.tm_gear_violations(p_items jsonb,p_user uuid) returns jsonb
 language sql stable set search_path='' as $$
  with gear as (
-  select i->>'uid' uid,i->>'key' k,case when i->>'enchant' ~ '^-?[0-9]{1,9}$' then (i->>'enchant')::integer else 0 end e
+  select i->>'uid' uid,i->>'key' k,case when i->>'enchant' ~ '^-?[0-9]{1,10}$' then (i->>'enchant')::numeric else 0 end e
   from jsonb_array_elements(case when jsonb_typeof(p_items)='array' then p_items else '[]'::jsonb end) i where i->>'key' ~ '^(weapon|armor):[0-9]+$'
    and not exists(select 1 from public.tm_gear_exemptions x where x.user_id=p_user and x.item_key=i->>'key')
  ),found as (
