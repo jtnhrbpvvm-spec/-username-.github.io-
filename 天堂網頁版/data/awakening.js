@@ -25,6 +25,17 @@ window.Awakening=(()=>{
   {name:'超脫',color:'#ffda74',damage:6,hit:3,ac:-3,hp:100}
  ];
  const safe=e=>Number(e.item.sourceRules?.safenchant??0);
+ // 安定值「無法強化」、但由專屬方式升級的裝備（使用者 2027-01-01 開放）：回傳實際強化階級，其他回傳 null
+ const stages=[[70220,70246,n=>n%9],[301030,301059,n=>n%10],[404170,404179,n=>n+1],[404180,404209,n=>n%10],[600350,600353,n=>n+7],[600354,600365,n=>n%3+10]];
+ function stage(e){
+  if(e.item.kind!=='armor')return null;
+  if(e.item.id===21230)return e.enchant||0; // 耶誕鈴鐺由聖誕精靈強化
+  const row=stages.find(([from,to])=>e.item.id>=from&&e.item.id<=to);
+  return row?row[2](e.item.id-row[0]):null;
+ }
+ const level=e=>safe(e)<0?stage(e)??(e.enchant||0):e.enchant||0;
+ // 豐天戒指升階、+10 光龍臂章製作覺醒臂章、+9 格蘭肯戰盔兌換雷厲的魔法頭盔時，原裝備是材料，覺醒不會轉到新裝備
+ const losesOnCraft=e=>e.item.kind==='armor'&&(e.item.id>=404170&&e.item.id<=404178||[600353,301039,301049,301059].includes(e.item.id));
  const equipment=e=>!e?.item?.drillRate&&['weapon','armor'].includes(e?.item?.kind);
  function describe(e,n=e.awakening||0){
   const t=tiers[n],parts=[];
@@ -48,7 +59,10 @@ window.Awakening=(()=>{
  function reason(e){
   if(!equipment(e)||e.count!==1)return '請選擇一件武器或防具。';
   if(e.weaponBlessing==='damaged'||e.unid)return '請先修復或鑑定裝備。';
-  if(safe(e)<0)return '此裝備無法強化，不能覺醒。';
+  if(safe(e)<0){
+   const n=stage(e);
+   return n===null?'此裝備無法強化，不能覺醒。':n<6?'裝備須達 +6 或 6 階以上才能覺醒。':'';
+  }
   if(!Number.isInteger(e.enchant)||e.enchant<6)return '裝備須強化至 +6 以上才能覺醒。';
   return '';
  }
@@ -100,5 +114,5 @@ window.Awakening=(()=>{
    if(e.item.kind==='weapon')b.classList.add('aw-inlay');
   }
  }
- return {x,y,id,key,icon,describe,safe,tiers,reason,nearby,commit,present,decorate,equipment};
+ return {x,y,id,key,icon,describe,safe,level,losesOnCraft,tiers,reason,nearby,commit,present,decorate,equipment};
 })();

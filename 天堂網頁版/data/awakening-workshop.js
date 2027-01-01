@@ -13,7 +13,7 @@ window.AwakeningWorkshop=(()=>{
   const stones=items.reduce((sum,e)=>sum+(e.key===A.key?e.count:0),0);
   dialog.innerHTML='<div class="aw-header"><strong>奇岩 · 覺醒工坊</strong><button type="button">關閉 ×</button></div>'+
    '<img class="aw-art" src="assets/interface/awakener-giran-art.png" alt="奇岩喚醒師"><select aria-label="選擇武器或防具"></select><div class="aw-card"></div>'+
-   '<small>每次消耗喚醒石 × 1。強化 +6 以上（含 +6）才能覺醒。四種結果各 25%，重新覺醒會覆蓋舊效果，可能降階。</small>'+
+   '<small>每次消耗喚醒石 × 1。強化 +6 或 6 階以上才能覺醒。四種結果各 25%，重新覺醒會覆蓋舊效果，可能降階。</small>'+
    '<div class="aw-list"></div><footer><span><img class="aw-stone" src="'+A.icon+'" alt="">喚醒石 × '+stones+'</span><button id="aw-submit">覺醒</button></footer><output aria-live="polite"></output>';
   const find=s=>dialog.querySelector(s),select=find('select'),submit=find('#aw-submit'),out=find('output');
   const stone=find('.aw-stone'),holder=stone.parentNode;
@@ -27,13 +27,14 @@ window.AwakeningWorkshop=(()=>{
    submit.disabled=true;
    if(!e){card.textContent='背包中沒有武器或防具。';return;}
    const icon=document.createElement('div');icon.append(itemIcon(e.item));A.decorate(icon,e);
-   card.append(icon,document.createTextNode(A.describe(e)+'　目前強化 '+((e.enchant||0)>=0?'+':'')+(e.enchant||0)+' / 需求 +6'));
+   card.append(icon,document.createTextNode(A.describe(e)+'　目前強化 '+(A.level(e)>=0?'+':'')+A.level(e)+' / 需求 +6'));
    A.tiers.slice(1).forEach((t,i)=>{const line=document.createElement('div');line.textContent=A.describe(e,i+1);line.style.color=t.color;list.append(line)});
+   if(A.losesOnCraft(e)){const note=document.createElement('div');note.textContent='注意：這件裝備拿去製作或兌換時會被當成材料，覺醒效果不會保留。';note.style.color='#ffb36b';list.append(note);}
    const err=A.reason(e)||(!stones?'缺少喚醒石。':'');
    out.textContent=err;submit.disabled=!!err;submit.textContent=e.awakening?'重新覺醒':'覺醒';
    submit.onclick=()=>{
     if(submit.disabled)return;
-    if(!confirm('消耗 1 顆喚醒石，覺醒「'+OwnedInventory.displayName(e,{showZero:true})+'」？'+(e.awakening?'原有覺醒將被覆蓋，可能降階。':'')))return;
+    if(!confirm('消耗 1 顆喚醒石，覺醒「'+OwnedInventory.displayName(e,{showZero:true})+'」？'+(e.awakening?'原有覺醒將被覆蓋，可能降階。':'')+(A.losesOnCraft(e)?'之後拿去製作或兌換時，覺醒效果會消失。':'')))return;
     submit.disabled=true;
     render(e.uid,A.commit(e.uid,e.awakening||0,owner));
    };
