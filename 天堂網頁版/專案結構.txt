@@ -1100,3 +1100,5 @@ NPC 穿衣服（2026-11-13）：
 2027-01-01 劍天辰、劍帝等級暫時調為 140（v20270101c）：data/sword-palace-arena.js rows 的等級欄，原本劍天辰 150、劍帝 180；改回時同步更新 tools/arena-battle.test.cjs、sword-palace-gm.test.cjs、sword-emperor.test.cjs 的等級，並更換 index.html、gm.html 的 ?v=。
 
 2027-01-01 軍神無雙取消 HP 低於 70% 的條件（v20270101c）：class-buffs.js unparalleled() 只看 3% 機率與 20 秒冷卻；說明在 oil-parasol-rules.js，測試 tools/oil-unparalleled.test.cjs。
+
+2027-01-01 油傘女可裝備武器 1003 真．死亡君主爆炎之劍（v20270101d）：oil-parasol-rules.js 結尾把油傘女加入該武器 allowed，要再開放其他武器時在同一行加編號；測試 tools/oil-sword.test.cjs。

@@ -110,4 +110,6 @@ else {
     INTERFACE_CATALOG.skills.push({...skill,level:book.minLevel});
   }
   Object.assign(ITEM_USE_RULES.definitions,OilParasolRules.itemRules);
+  // 油傘女也能裝備的非傘武器（使用者 2027-01-01）：1003 真．死亡君主爆炎之劍。傘類技能仍須拿傘。
+  for(const item of INTERFACE_CATALOG.items)if(item.kind==='weapon'&&[1003].includes(item.id)&&!item.allowed.includes('油傘女'))item.allowed.push('油傘女');
 }
