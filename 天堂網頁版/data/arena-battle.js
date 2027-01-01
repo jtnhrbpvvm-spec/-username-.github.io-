@@ -182,7 +182,7 @@ window.ArenaBattle=(()=>{
   // 多段技能逐段結算；其他招式維持一次命中
   for(const at of skill?.hits||[null])setTimeout(()=>{
    if(token!==game||!mob.hp)return;const self=skill?.spell?.target==='none',cx=self?mob.x:tx,cy=self?mob.y:ty,t=movementTime();
-   IslandMonsters.playEffect(skill?skill.gfx||skill.spell?.gfx:BossCombat.WAVE,cx,cy,t,{heading:skill?mob.heading:0});
+   IslandMonsters.playEffect(skill?skill.gfx||skill.spell?.gfx:BossCombat.WAVE,cx,cy,t,{heading:skill?mob.heading:0,origin:{x:mob.x,y:mob.y}});
    // BOSS 範圍技：站在範圍內的每位玩家各自承受傷害；世界 BOSS 的普通攻擊也會擴散，而且障礙物擋不住
    const radius=window.BossCombat?.is(mob)&&!(skill&&BossCombat.special(skill))?BossCombat.radius(skill,mob):0;
     if(radius&&!CharacterActions.dead&&Math.max(Math.abs(worldX-cx),Math.abs(worldY-cy))<=radius&&(BossCombat.sure?.(mob)||IslandCombat.clearShot(mob.x,mob.y,worldX,worldY)))IslandNpcAi.strike(mob,skill,t,true,sword,duration);

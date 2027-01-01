@@ -607,6 +607,26 @@ const IslandMonsters = (() => {
         continue;
       }
       if(effect.weaponMagic){drawWeaponMagic(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale);continue;}
+      if(effect.swordPalace){
+        const x=px*view.zoom+view.ox,y=py*view.zoom+view.oy;
+        // The six original frames use the regular bounded sheet cache. Never
+        // hide the attack during its first download, or if the CDN is down.
+        let remaining=elapsed;
+        const frame=effect.frames?.find(f=>(remaining-=f[5])<0)||effect.frames?.at(-1);
+        if(frame){
+          const [file,fx,fy,sw,sh,,sx,sy]=frame,left=x+fx*scale,top=y+fy*scale;
+          if(left+sw*scale<0||top+sh*scale<0||left>view.width||top>view.height)continue;
+          const image=loadSheet(file);
+          if(image.complete&&image.naturalWidth&&decodedSheets.has(image)){
+            pen.save();pen.imageSmoothingEnabled=true;
+            pen.drawImage(image,sx,sy,sw,sh,left,top,sw*scale,sh*scale);pen.restore();continue;
+          }
+        }
+        const [sx,sy]=effect.origin?project(effect.origin.x,effect.origin.y):[px-1,py];
+        const fallback=window.SwordPalaceSkillEffects;
+        fallback?.draw(pen,effect,elapsed/effect.duration*fallback.duration(effect.gfx),x,y,scale,view,Math.atan2(py-sy,px-sx));
+        continue;
+      }
       if(effect.nativeScreen&&window.NpcEffectRenderer){NpcEffectRenderer.draw(pen,effect,elapsed,px*view.zoom+view.ox,py*view.zoom+view.oy,scale,view);continue;}
       let remaining=elapsed;
       const frame=effect.frames.find(f=>(remaining-=f[5])<0)||effect.frames.at(-1);
@@ -694,10 +714,21 @@ const IslandMonsters = (() => {
     // 2026-11-20 有 8 方向的技能特效（光箭等，skill-effect-data.js）：沒指定方向就用玩家→目標的方向（天堂 heading 0＝北，順時針）
     if(options.heading===undefined&&(x!==worldX||y!==worldY)){const dx=Math.sign(x-worldX),dy=Math.sign(y-worldY);options={...options,heading:[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].findIndex(([a,b])=>a===dx&&b===dy)};}
     const native=typeof NPC_EFFECT_DATA!=='undefined'&&NPC_EFFECT_DATA[gfx],frames=native?.directions['d'+(options.heading||0)+'/idle']||native?.directions['d0/idle']||islandMonsterFrames[gfx]?.['d0/idle'];
-    if(frames){const effect={gfx,heading:options.heading||0,nativeScreen:native?.attribute===8,frames,attribute:native?.attribute||0,x,y,start:now,follow:options.follow,owner:window.activeCharacterId,map:window.activeMapId||0,duration:frames.reduce((sum,f)=>sum+f[5],0)};effects.push(effect);
+    if(frames&&!native?.palaceSource){const effect={gfx,heading:options.heading||0,nativeScreen:native?.attribute===8,frames,attribute:native?.attribute||0,x,y,start:now,follow:options.follow,owner:window.activeCharacterId,map:window.activeMapId||0,duration:frames.reduce((sum,f)=>sum+f[5],0)};effects.push(effect);
       if(effect.nativeScreen&&window.NpcEffectRenderer?.preload){effect.waiting=true;NpcEffectRenderer.preload(gfx,effect.heading).then(ready=>{effect.failed=!ready;effect.waiting=false;effect.start=movementTime();if(effects.includes(effect))schedule();});}
     }
-    let played=!!frames;
+    let played=!!frames&&!native?.palaceSource;
+    // A real atlas is preferred; the sprite-free version covers missing or
+    // temporarily unavailable art, using the same lifetime and effect limit.
+    const swordDuration=!played&&window.SwordPalaceSkillEffects?.duration(gfx);
+    if(swordDuration){
+      const map=window.activeMapId||0,owner=window.activeCharacterId;
+      const current=effects.filter(e=>e.swordPalace&&e.map===map&&e.owner===owner);
+      if(current.length>=12)effects.splice(effects.indexOf(current[0]),1);
+      effects.push({swordPalace:true,gfx,x,y,frames,origin:options.origin,follow:options.follow,start:now,duration:frames?.reduce((sum,f)=>sum+f[5],0)||swordDuration,owner,map});
+      if(frames?.[0]?.[0])loadSheet(frames[0][0]);
+      played=true;
+    }
     for(const child of native?.attribute===8?[]:native?.parts||[])if(playEffect(child,x,y,now,{...options,visited}))played=true;
     return played;
   }

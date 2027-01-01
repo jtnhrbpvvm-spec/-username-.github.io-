@@ -8,5 +8,19 @@ self.TM_ASSET_VERSIONS={
  "assets/interface/awakener-giran-art.png": "8d3c271c17d0571ebedc6deb",
  "assets/interface/awakening-stone.webp": "1ee934629ac06285c55702e6",
  "assets/interface/card-pack.webp": "7079bbbe5ddad4c81e0f7c60",
- "assets/interface/card-pack-open.mp4": "7f38e5cb3251755f5513ec32"
+ "assets/interface/card-pack-open.mp4": "7f38e5cb3251755f5513ec32",
+ "assets/region-background/4001/sword-palace.webp": "b8779ab16b975692a7ea9af3",
+ "assets/region-background/4002/sword-palace.webp": "b2b17b2da65d0d6949e5b012",
+ "assets/region-background/4003/sword-palace.webp": "94fc742e148a30f6effa6666",
+ "assets/region-background/4004/sword-palace.webp": "3083d399db311e5ae62f0d9c",
+ "assets/region-background/4005/sword-palace.webp": "3ba44b5d162ef9b940ec131b",
+ "assets/region-background/4006/sword-palace.webp": "28fe660a12264395ca7bf3b9",
+ "assets/region-background/4007/sword-palace.webp": "8aae63360665aee84910578a",
+ "assets/region-background/4008/sword-palace.webp": "3556339f3d2b6de3952e1179",
+ "assets/region-background/4001/sword-palace-overview.webp": "086a320115548ff205ecdb35",
+ "assets/skill-effects/sword-palace-skill-20039-v1.webp": "ca27fe018faf477c5d623f76",
+ "assets/skill-effects/sword-palace-skill-20048-v1.webp": "7fd3c94df964ffe070b3ff55",
+ "assets/skill-effects/sword-palace-skill-20093-v1.webp": "0e50cf07cd2d8b637fa925a5",
+ "assets/skill-effects/sword-palace-skill-20225-v1.webp": "899f2f10c2c2f085e5247a9e",
+ "assets/skill-effects/sword-palace-skill-20226-v1.webp": "0f8c7c01cac78cee3a8802dd"
 };

@@ -86,7 +86,7 @@ const IslandNpcAi = (() => {
     if(world&&!skill&&!quiet)IslandMonsters.playEffect(BossCombat.WAVE,worldX,worldY,now,{heading:0});
     if (skill && !quiet) {
       const self=window.BossCombat?.is(mob)&&skill.spell?.target==='none';
-      IslandMonsters.playEffect(skill.gfx || skill.spell?.gfx, self?mob.x:worldX, self?mob.y:worldY, now, {heading:mob.heading});
+      IslandMonsters.playEffect(skill.gfx || skill.spell?.gfx, self?mob.x:worldX, self?mob.y:worldY, now, {heading:mob.heading,origin:{x:mob.x,y:mob.y}});
       IslandMonsters.playEffect(skill.spell?.gfx2, worldX, worldY, now);
     }
     if ([11,29,33,76].includes(skill?.id)) {applyNegativeStatus(mob,skill,now);return;}

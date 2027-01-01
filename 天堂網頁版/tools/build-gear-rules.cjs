@@ -15,9 +15,11 @@ function collect(){
  for(const rows of Object.values(NATIVE_NPC_DIALOGS.shops))for(const r of rows)add(r[0],r[5]);
  for(const r of islandNpcServiceData.shop||[])add(Array.isArray(r)?r[0]:r.id);
  for(const role of ['王族','騎士','妖精','法師','黑妖','戰士','龍騎士','幻術師','油傘女'])for(const e of DBGameRules.starter(role,[]))add(e.key.split(':')[1]);
- for(const q of LEVEL_QUESTS)for(const [id] of q.reward||[])add(id);
+ for(const q of LEVEL_QUESTS){for(const [id] of q.reward||[])add(id);for(const t of q.targets||[])add(t.item);for(const m of q.spawns||[])for(const d of killRewardData.drops[m.npcId]||[])add(d.id);} // 獎勵、收集品與任務怪掉落
  for(const p of DIAMOND_SHOP_PRODUCTS)for(const m of JSON.stringify(p).matchAll(/\d{4,}/g))add(m[0]);
  add(21230); // 耶誕鈴鐺：聖誕活動，由活動系統強化
+ // 使用者 2027-01-01 指定為正常裝備：滅龍奪魂T恤 +0～+9（滅龍奪魂強化卷軸，近戰／遠攻／魔法）。麥斯特耳環只能用麥斯特強化卷軸升「階」（換成下一階的道具），有「+」值就是用了一般飾品卷，算異常
+ for(const i of items)if(i.kind==='armor'&&/滅龍奪魂T恤/.test(i.name))add(i.id);
  const boxes=[...DBGameRules.rows('etcitem_box'),...DBGameRules.rows('etcitem_boxs')],recipes=DBGameRules.craftRecipes();
  const ids=v=>String(v??'').split(',').filter(Boolean).map(Number),chain=/麥斯特的|15週年紀念戒指/;
  for(let size=-1;size!==found.size;){

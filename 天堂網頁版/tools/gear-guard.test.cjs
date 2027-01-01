@@ -35,14 +35,14 @@ test('三種異常各自觸發；只刪持有的角色，正常裝備、GM 發�
  await add(1,[['weapon:7',0],['armor:340000',9]]);          // 六芒星護身符：不能強化
  await add(2,[['weapon:41',9]],[['weapon:954',0]]);           // 潘朵拉魔杖(31天)：沒有取得方式，在另一角色
  await add(3,[['weapon:41',16]]);
- await add(4,[['weapon:41',15],['armor:21230',9],['weapon:115',0],['weapon:903',0],['weapon:269',0],['armor:20028',0],['weapon:410213',10],['armor:404179',0]],[['weapon:999999',12]],[['armor:340000',9]]);
- await add(5,[['weapon:193',0],['armor:20374',9]]);await add(99,[['armor:340000',9]]);
+ await add(4,[['weapon:41',15],['armor:21230',9],['weapon:115',0],['weapon:903',0],['weapon:269',0],['armor:20028',0],['weapon:410213',10],['armor:404179',0],['armor:404196',0],['armor:404189',0],['armor:404200',0],['armor:70223',0],['armor:70237',0],['armor:70238',0]],[['weapon:999999',12]],[['armor:340000',9]]);
+ await add(6,[['armor:70238',1]]);await add(5,[['weapon:193',0],['armor:20374',9]]);await add(99,[['armor:340000',9]]);
  await db.exec(`insert into tm_gm_actions values('${id(700)}','${id(99)}','gift','{}');insert into tm_gm_warehouse_deliveries(request_id,user_id,item_key,quantity,enchant) values('${id(700)}','${id(4)}','weapon:193',1,0),('${id(700)}','${id(5)}','armor:20374',1,9)`);
- for(const n of [1,2,3,4,5,99]){await world(n,'enter');await hit(n);}
+ for(const n of [1,2,3,4,5,6,99]){await world(n,'enter');await hit(n);}
  assert.deepEqual(await names(1),[null,null,'乙1',null]);assert.deepEqual(await names(2),['甲2',null,null,null]);assert.deepEqual(await names(3),[null,null,'乙3',null]);
- for(const n of [4,5,99])assert.deepEqual(await names(n),['甲'+n,null,'乙'+n,null]);
+ assert.deepEqual(await names(6),[null,null,'乙6',null]);for(const n of [4,5,99])assert.deepEqual(await names(n),['甲'+n,null,'乙'+n,null]);
  const rows=(await db.query('select character_id c,violations v from tm_removed_characters order by 1')).rows;
- assert.deepEqual(rows.map(r=>[r.c,r.v[0].rules.at(-1)]),[['c1',2],['c3',3],['d2',2]]);assert.deepEqual(rows[0].v[0].rules,[1,2]);
+ assert.deepEqual(rows.map(r=>[r.c,r.v[0].rules.at(-1)]),[['c1',2],['c3',3],['c6',1],['d2',2]]);assert.deepEqual(rows[0].v[0].rules,[1,2]);
  const snap=await one('select snapshot r from tm_beta_account_assets where user_id=$1',[id(1)]);assert.deepEqual(Object.keys(snap.characters),['d1']);
  assert.equal((await db.query('select count(*)::int n from tm_character_progress where user_id=$1',[id(1)])).rows[0].n,0);
  await assert.rejects(hit(1),/TM_ARENA_GONE/);await assert.rejects(world(1,'status'),/TM_CHARACTER/);assert.equal((await hit(4)).phase,'fight');
@@ -51,8 +51,8 @@ test('三種異常各自觸發；只刪持有的角色，正常裝備、GM 發�
 });
 test('個別排除只對該帳號的該裝備有效',async()=>{
  const s=await start(),{db,add,world,hit,names}=s;try{
- await add(1,[['armor:404196',0]]);await add(2,[['armor:404196',0]]);await add(3,[['armor:404196',0]],[['armor:340000',9]]);
- await db.query("insert into tm_gear_exemptions(user_id,item_key) values($1,'armor:404196'),($2,'armor:404196')",[id(1),id(3)]);
+ await add(1,[['armor:402021',0]]);await add(2,[['armor:402021',0]]);await add(3,[['armor:402021',0]],[['armor:340000',9]]);
+ await db.query("insert into tm_gear_exemptions(user_id,item_key) values($1,'armor:402021'),($2,'armor:402021')",[id(1),id(3)]);
  for(const n of [1,2,3]){await world(n,'enter');await hit(n);}
  assert.equal((await names(1))[0],'甲1');assert.equal((await names(2))[0],null);assert.deepEqual(await names(3),['甲3',null,null,null]);
  }finally{await db.close();}
@@ -95,7 +95,7 @@ test('清單不含目前掉落、商店、任務與新手裝備；玩家端與 G
  for(const f of ['native-npc-dialog-data','kill-reward-data','level-quest-data'])vm.runInContext(read('../data/'+f+'.js'),c);
  const listed=new Map([...sql.match(/\$list\$([^$]*)\$list\$/)[1].matchAll(/([wa])(\d+)([!?]?)/g)].map(m=>[(m[1]==='w'?'weapon:':'armor:')+m[2],m[3]]));
  const none=[...listed].filter(([,f])=>f).map(([k])=>Number(k.split(':')[1])),live=new Set();
- for(const l of Object.values(vm.runInContext('NATIVE_NPC_DIALOGS.shops',c)))for(const r of l)live.add(r[0]);for(const q of vm.runInContext('LEVEL_QUESTS',c))for(const [n]of q.reward||[])live.add(n);
+ for(const l of Object.values(vm.runInContext('NATIVE_NPC_DIALOGS.shops',c)))for(const r of l)live.add(r[0]);for(const q of vm.runInContext('LEVEL_QUESTS',c)){for(const [n]of q.reward||[])live.add(n);for(const t of q.targets||[])live.add(t.item);}
  const removed=new Set(read('../data/removed-items.js').match(/REMOVED_ITEM_IDS=new Set\(\[([\d,]+)\]/)[1].split(',').map(Number));for(const n of removed)live.delete(n);
  assert.ok(live.size>500);assert.deepEqual(none.filter(n=>live.has(n)),[]);assert.equal(listed.has('armor:21230'),false);
  assert.match(read('../data/colosseum.js'),/TM_WORLD_IP:'同一個網路/);assert.match(read('../data/cloud-account.js'),/error\?\.message==='TM_CHARACTER'\)await dropRemoved/);

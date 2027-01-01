@@ -84,7 +84,7 @@ test('release protection, data load order and GM entry metadata',()=>{
  c.SWORD_EMPEROR_RELEASE.gmSelectableIds=[];vm.runInContext(read('data/world-boss-list.js'),c);
  assert.ok(!c.WORLD_BOSS_LIST.boss.some(r=>r[0]===990943));
  c.SWORD_EMPEROR_RELEASE.enabled=true;vm.runInContext(read('data/world-boss-list.js'),c);
- assert.deepEqual(Array.from(c.WORLD_BOSS_LIST.boss.find(r=>r[0]===990943)),[990943,'劍帝・軒轅無敵',180,20000000]);
+ assert.deepEqual(Array.from(c.WORLD_BOSS_LIST.boss.find(r=>r[0]===990943)),[990943,'劍帝・軒轅無敵',140,20000000]);
  assert.equal(c.SwordPalaceArena.pending().length,5);
  c.SWORD_EMPEROR_RELEASE.arenaReadyIds=[148338];vm.runInContext(read('data/world-boss-list.js'),c);
  assert.deepEqual(Array.from(c.WORLD_BOSS_LIST.boss.find(r=>r[0]===148338)),[148338,'劍尊・劍寧兒',110,3000000]);

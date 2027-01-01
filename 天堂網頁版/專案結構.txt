@@ -1085,9 +1085,18 @@ NPC 穿衣服（2026-11-13）：
 
 【2027-01-01 異常裝備刪除角色、世界 BOSS 同 IP 上限（v20270101a）】
 - 後台：tools/supabase/tianmo-gear-guard.sql（TM_GEAR_GUARD_V1）。tm_world_damage 有傷害時觸發檢查，每人最多每 60 秒一次；查帳號所有角色的背包，共用倉庫不查。
-- 規則：1 安定值「無法強化」卻有強化值（耶誕鈴鐺除外）2 沒有任何取得方式 3 強化值超過 +15（耶誕鈴鐺 +9）。GM 帳號、GM 發送過的裝備除外；清單沒有的新裝備不會被判異常。
+- 規則：1 安定值「無法強化」卻有強化值（耶誕鈴鐺除外）2 沒有任何取得方式 3 強化值超過 +15（耶誕鈴鐺 +9）。GM 帳號、GM 發送過的裝備除外；清單沒有的新裝備不會被判異常。使用者指定為正常：滅龍奪魂T恤 +0～+9 三系列；麥斯特耳環只能用麥斯特強化卷軸升階，有「+」值算異常。tm_gear_exemptions 可個別排除帳號的某件裝備。
 - 清單由 tools/build-gear-rules.cjs 依掉落、商店、寶箱、製作、等級任務、新手裝備計算。改裝備來源或安定值後必須重跑並重新執行 SQL，否則會誤刪。
 - 刪除時備份到 tm_removed_characters（30 天），名冊與存檔版本各 +1；玩家裝置的舊存檔不能再登記同一角色。玩家端收到 TM_CHARACTER 後由 cloud-account.js 的 dropRemoved 讀回名冊並退回選角。
 - GM「封鎖名單」顯示「角色刪除」並可恢復，異常裝備不放回。
 - 世界 BOSS 同 IP：tm_world_fighters.ip，同時最多 2 個帳號（所有房間合計），第 3 個回報 TM_WORLD_IP。查不到 IP 時不擋。
 - 測試 tools/gear-guard.test.cjs。
+
+2027-01-01 覺醒工坊開放六類專屬升級裝備（v20270101b）：
+- data/awakening.js stages／stage(e)／level(e)：安定值<0 但由專屬方式升級的裝備改看實際階級，達 6 即可覺醒：耶誕鈴鐺 21230（看 enchant）、麥斯特耳環 70220～70246、格蘭肯戰盔 301030～301059、豐天戒指 404170～404179、滅龍奪魂T恤 404180～404209、光龍臂章 600350～600365。其他安定值<0 的裝備仍不可覺醒；消耗、機率、效果不變。
+- losesOnCraft(e)：豐天戒指升階、+10 光龍臂章製作覺醒臂章、+9 格蘭肯戰盔兌換時原裝備是材料，覺醒不保留；awakening-workshop.js 在卡片與確認視窗提醒。
+- 測試 tools/awakening-stages.test.cjs。
+
+2027-01-01 劍天辰、劍帝等級暫時調為 140（v20270101c）：data/sword-palace-arena.js rows 的等級欄，原本劍天辰 150、劍帝 180；改回時同步更新 tools/arena-battle.test.cjs、sword-palace-gm.test.cjs、sword-emperor.test.cjs 的等級，並更換 index.html、gm.html 的 ?v=。
+
+2027-01-01 軍神無雙取消 HP 低於 70% 的條件（v20270101c）：class-buffs.js unparalleled() 只看 3% 機率與 20 秒冷卻；說明在 oil-parasol-rules.js，測試 tools/oil-unparalleled.test.cjs。
